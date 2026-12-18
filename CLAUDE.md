@@ -1,0 +1,28 @@
+# llm-cost-optimizer
+
+@AGENTS.md
+
+## Purpose
+Take-home build: a web app that grades an LLM workload's spend and shows sourced savings per lever. Design and plan live in `docs/`; read both before any task.
+
+## Run / test
+- `npm run dev` — dev server on :3000
+- `npm run lint` — Biome
+- `npm run typecheck` — `tsc --noEmit`
+- `npm test` — Vitest; no secrets, no network
+- `npm run build` — production build
+
+## Debug
+- Dev server says Ready but every request hangs: `rm -rf .next`, restart.
+- A test cannot resolve `@/…`: the alias is set in `vitest.config.ts`, not read from `tsconfig.json`.
+
+## Landmines
+- `src/engine/` must stay pure: no `next`, `react`, `ai`, database, or `fetch` imports.
+- AI is called in one file only: `src/intake/call.ts`.
+- Every price and tier entry needs `sourceUrl` and `checkedOn`; never enter a number from memory.
+- `.gitignore` ignores `.env*` except `.env.example`.
+- Vitest 5 needs `@types/node` 22 or 24+; the scaffold's `^20` breaks `npm install`.
+- Commits: Conventional Commits, no AI trailers.
+
+## Last updated
+2026-12-18
