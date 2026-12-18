@@ -1,0 +1,103 @@
+import { describe, expect, it } from "vitest";
+import {
+  draftWorkloadSchema,
+  leadSchema,
+  lineSchema,
+  type WorkloadLine,
+  workloadSchema,
+} from "@/schema/workload";
+
+const line: WorkloadLine = {
+  id: "line-1",
+  label: "Support bot",
+  modelId: "gpt-5-mini",
+  requestsPerMonth: 1_000_000,
+  inputTokens: 1_500,
+  outputTokens: 300,
+  task: "chat",
+  quality: "good_enough",
+  cachedPrefixShare: 0.6,
+  batchableShare: 0,
+  usesCaching: true,
+  usesBatch: false,
+};
+
+const lead = {
+  email: "ana@example.com",
+  kind: "save_report",
+  wantsCall: false,
+  reportId: "r_123",
+  website: "",
+};
+
+describe("lineSchema", () => {
+  it("parses a valid line", () => {
+    expect(lineSchema.parse(line)).toEqual(line);
+  });
+
+  it.each([
+    ["negative", -1],
+    ["above 10 billion", 1e11],
+    ["fractional", 1.5],
+  ])("rejects a %s requestsPerMonth", (_, requestsPerMonth) => {
+    const result = lineSchema.safeParse({ ...line, requestsPerMonth });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual(["requestsPerMonth"]);
+  });
+
+  it("rejects cachedPrefixShare above 1", () => {
+    const result = lineSchema.safeParse({ ...line, cachedPrefixShare: 1.2 });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual(["cachedPrefixShare"]);
+  });
+});
+
+describe("workloadSchema", () => {
+  it("accepts 1 and 10 lines", () => {
+    expect(workloadSchema.safeParse({ lines: [line] }).success).toBe(true);
+    const ten = Array.from({ length: 10 }, () => line);
+    expect(workloadSchema.safeParse({ lines: ten }).success).toBe(true);
+  });
+
+  it.each([0, 11])("rejects %i lines", (count) => {
+    const lines = Array.from({ length: count }, () => line);
+    const result = workloadSchema.safeParse({ lines });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual(["lines"]);
+  });
+});
+
+describe("draftWorkloadSchema", () => {
+  it("accepts an unknown model and volume with the inferred fields listed", () => {
+    const draft = {
+      lines: [
+        {
+          ...line,
+          modelId: null,
+          requestsPerMonth: null,
+          inferred: ["inputTokens"],
+        },
+      ],
+    };
+    expect(draftWorkloadSchema.safeParse(draft).success).toBe(true);
+    expect(workloadSchema.safeParse(draft).success).toBe(false);
+  });
+});
+
+describe("leadSchema", () => {
+  it("parses a valid lead", () => {
+    expect(leadSchema.safeParse(lead).success).toBe(true);
+  });
+
+  it("rejects a filled honeypot website", () => {
+    const result = leadSchema.safeParse({ ...lead, website: "spam.example" });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual(["website"]);
+  });
+
+  it("rejects a bad email", () => {
+    const result = leadSchema.safeParse({ ...lead, email: "not-an-email" });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual(["email"]);
+  });
+});
