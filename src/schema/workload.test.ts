@@ -10,7 +10,7 @@ import {
 const line: WorkloadLine = {
   id: "line-1",
   label: "Support bot",
-  modelId: "gpt-5-mini",
+  modelId: "big",
   requestsPerMonth: 1_000_000,
   inputTokens: 1_500,
   outputTokens: 300,
@@ -81,6 +81,24 @@ describe("draftWorkloadSchema", () => {
     };
     expect(draftWorkloadSchema.safeParse(draft).success).toBe(true);
     expect(workloadSchema.safeParse(draft).success).toBe(false);
+  });
+
+  it("keeps the real bounds on draft numbers", () => {
+    const draft = { lines: [{ ...line, requestsPerMonth: -1, inferred: [] }] };
+    const result = draftWorkloadSchema.safeParse(draft);
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual([
+      "lines",
+      0,
+      "requestsPerMonth",
+    ]);
+  });
+
+  it("rejects an inferred name that is not a line field", () => {
+    const draft = { lines: [{ ...line, inferred: ["notAField"] }] };
+    const result = draftWorkloadSchema.safeParse(draft);
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual(["lines", 0, "inferred", 0]);
   });
 });
 
