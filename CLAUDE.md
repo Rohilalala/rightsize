@@ -8,7 +8,7 @@ Take-home build: a web app that grades an LLM workload's spend and shows sourced
 ## Run / test
 - `npm run dev` — dev server on :3000
 - `npm run lint` — Biome
-- `npm run typecheck` — `tsc --noEmit`
+- `npm run typecheck` — `next typegen && tsc --noEmit`
 - `npm test` — Vitest; no secrets, no network
 - `npm run build` — production build
 
@@ -22,6 +22,7 @@ Take-home build: a web app that grades an LLM workload's spend and shows sourced
 - Every price and tier entry needs `sourceUrl` and `checkedOn`; never enter a number from memory.
 - `.gitignore` ignores `.env*` except `.env.example`.
 - Vitest 5 needs `@types/node` 22 or 24+; the scaffold's `^20` breaks `npm install`.
+- Bare `tsc --noEmit` fails on a fresh clone (`Cannot find name 'LayoutProps'`): Next generates those global types. Always use `npm run typecheck`.
 - Commits: Conventional Commits, no AI trailers.
 
 ## Last updated
