@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "LLM Cost Optimizer",
+  title: "Rightsize",
   description: "See what your LLM workload costs today and what it could cost.",
 };
 

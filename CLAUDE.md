@@ -1,4 +1,4 @@
-# llm-cost-optimizer
+# rightsize
 
 @AGENTS.md
 

@@ -1,4 +1,4 @@
-# LLM Cost Optimizer
+# Rightsize
 
 A free tool that grades an LLM workload's spend and shows, with sources, how much each change would save. Work in progress: see `docs/` for the design and build plan, and `BUILD_LOG.md` for daily progress.
 
