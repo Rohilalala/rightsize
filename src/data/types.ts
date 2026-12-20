@@ -28,6 +28,8 @@ export interface ModelPrice {
   batchSourceUrl?: string;
   sourceUrl: string;
   checkedOn: string;
+  retiresOn?: string; // YYYY-MM-DD, the provider's published shutdown date
+  note?: string; // one sentence: any judgment or caveat behind this entry
 }
 
 export interface PriceSnapshot {
