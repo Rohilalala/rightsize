@@ -1,15 +1,21 @@
-import type { EngineData, ModelPrice } from "@/data/types";
+import type { EngineData } from "@/data/types";
 import type { Allocation } from "@/engine/cost";
-import type { Lever, LineResult, MathStep } from "@/engine/run";
+import type { Config, Lever, LineResult, MathStep } from "@/engine/run";
 import { ALLOWED_TIERS, modelOf, tierOf } from "@/engine/select";
 import type { WorkloadLine } from "@/schema/workload";
 
-// Words and the math trail for a line. Every number here comes from run.ts.
+// Words and the math trail for a line. Every cost here comes from run.ts.
 
-export type Inputs = Record<string, number | string>;
+type Inputs = Record<string, number | string>;
+export interface StepNumbers {
+  config: Config; // the model split and switches this step priced
+  hitRates: Record<string, number>; // per model ID
+  costs: Inputs; // the step's costs, from run.ts
+  alsoFrom?: Allocation[]; // models priced before the step (sources only)
+}
 
 const LONG_PROMPT = 100_000; // input tokens
-const TRADE_OFF = {
+export const TRADE_OFF = {
   current: "No change.",
   sameProvider:
     "Same provider and SDK: only the model ID changes, so test quality on your own prompts first.",
@@ -18,108 +24,125 @@ const TRADE_OFF = {
   openWeight:
     "Open-weight model on a hosted provider: a new account and rate limits, and output can vary between hosts.",
 };
+const LEVER_WORDS: Record<Lever, string> = {
+  downgrade: "the model switch",
+  routing: "routing",
+  caching: "caching",
+  batch: "batch",
+};
+const and = (xs: string[]) => new Intl.ListFormat("en").format(xs);
+const or = (xs: string[]) =>
+  new Intl.ListFormat("en", { type: "disjunction" }).format(xs);
 
-// Steps priced at the batch and caching used today show list prices.
-const listPrice = {
-  inputs: (m: ModelPrice): Inputs => ({
-    inputPerM: m.inputPerM,
-    outputPerM: m.outputPerM,
-  }),
-  urls: (m: ModelPrice) => [m.sourceUrl, m.caching.sourceUrl, m.batchSourceUrl],
+const PRICING =
+  " Cost = Σ over models of requests × share × per-request cost. Per-request list cost = (input tokens × input $/1M + output tokens × output $/1M) ÷ 1M. With batch on, the batchable share pays list × (1 − batch discount) and gets no caching. On the other requests, where caching applies, the cached prefix (input tokens × prefix share) pays hit rate × cache read $/1M + (1 − hit rate) × cache write $/1M; explicit caching is skipped if that costs more than list. Hit rate = 1 − e^(−real-time requests per month ÷ 2,592,000 × cache lifetime in seconds).";
+const FORMULA: Record<MathStep["step"], string> = {
+  baseline: `Today: the current model with the batch and caching used today.${PRICING}`,
+  downgrade: `Every request moves to the recommended model, batch and caching unchanged; always applied.${PRICING}`,
+  routing: `The routed share of requests moves to the routed model; kept only if it lowers the cost.${PRICING}`,
+  caching: `Explicit caching turned on; kept only if it lowers the cost. Weighed before batch because batched requests give up caching.${PRICING}`,
+  batch: `The batchable share goes through the batch API; kept only if it lowers the cost that already includes caching.${PRICING}`,
+  meterline:
+    "Meterline saving = optimised cost × committed-capacity discount; cost = optimised cost − Meterline saving.",
 };
-// Per step: the formula shown, each model's numbers, and their sources.
-const STEPS: Record<
-  MathStep["step"],
-  {
-    formula: string;
-    inputs: (m: ModelPrice) => Inputs;
-    urls: (m: ModelPrice) => (string | undefined)[];
+
+// Every number the step's cost uses, read from the line, the config and the
+// price data; per-model keys are prefixed with the model ID.
+function configInputs(
+  line: WorkloadLine,
+  { alloc, opts }: Config,
+  hitRates: Record<string, number>,
+  data: EngineData,
+): Inputs {
+  const inputs: Inputs = {
+    requestsPerMonth: line.requestsPerMonth,
+    inputTokens: line.inputTokens,
+    outputTokens: line.outputTokens,
+    batch: opts.batch ? "on" : "off",
+    batchableShare: line.batchableShare,
+    explicitCaching: opts.explicitCaching ? "on" : "off",
+    cachedPrefixShare: line.cachedPrefixShare,
+  };
+  for (const { modelId, share } of alloc) {
+    const m = modelOf(modelId, data);
+    const { kind, readPerM, writePerM, ttlSeconds } = m.caching;
+    const put = (key: string, v: number | string) => {
+      inputs[`${m.id}.${key}`] = v;
+    };
+    put("share", share);
+    put("inputPerM", m.inputPerM);
+    put("outputPerM", m.outputPerM);
+    put("batchDiscount", m.batchDiscount ?? "none");
+    put("caching", kind);
+    if (kind === "automatic" || (kind === "explicit" && opts.explicitCaching)) {
+      put("cacheReadPerM", readPerM ?? m.inputPerM);
+      put("cacheWritePerM", writePerM ?? m.inputPerM);
+      put("cacheTtlSeconds", ttlSeconds ?? 0);
+      put("cacheHitRate", hitRates[m.id]);
+    }
   }
-> = {
-  baseline: {
-    formula:
-      "requests × (input tokens × input $/1M + output tokens × output $/1M) ÷ 1M, with the batch and caching used today",
-    ...listPrice,
-  },
-  downgrade: {
-    formula:
-      "the same requests priced on the recommended model, batch and caching unchanged",
-    ...listPrice,
-  },
-  routing: {
-    formula:
-      "routed share of requests on the routed model + the rest on the recommended model",
-    ...listPrice,
-  },
-  batch: {
-    formula:
-      "batchable share at list price × (1 − batch discount); batched requests get no caching",
-    inputs: (m) => ({ batchDiscount: m.batchDiscount ?? "none" }),
-    urls: (m) => [m.sourceUrl, m.batchSourceUrl],
-  },
-  caching: {
-    formula:
-      "cached prefix of real-time requests at hit rate × read $/1M + (1 − hit rate) × write $/1M, hit rate = 1 − e^(−requests per cache lifetime)",
-    inputs: ({ caching: c, inputPerM }): Inputs =>
-      c.kind === "none"
-        ? { caching: "none" }
-        : {
-            caching: c.kind,
-            readPerM: c.readPerM ?? inputPerM,
-            writePerM: c.writePerM ?? inputPerM,
-            ttlSeconds: c.ttlSeconds ?? 0,
-          },
-    urls: (m) => [m.sourceUrl, m.caching.sourceUrl],
-  },
-  meterline: {
-    formula: "optimised cost × committed-capacity discount",
-    inputs: () => ({}),
-    urls: (m) => [m.sourceUrl],
-  },
-};
+  return inputs;
+}
 
 export function mathStep(
   step: MathStep["step"],
-  alloc: Allocation[],
-  extra: Inputs,
+  line: WorkloadLine,
+  n: StepNumbers,
   data: EngineData,
-  extraUrls: string[] = [],
 ): MathStep {
-  const models = [...new Set(alloc.map((a) => modelOf(a.modelId, data)))];
-  const inputs: Inputs = { ...extra };
-  for (const m of models)
-    for (const [k, v] of Object.entries(STEPS[step].inputs(m)))
-      inputs[`${m.id}.${k}`] = v;
-  const urls = models.flatMap(STEPS[step].urls).concat(extraUrls);
+  const { alloc } = n.config;
+  const models = [
+    ...new Set(
+      [...(n.alsoFrom ?? []), ...alloc].map((a) => modelOf(a.modelId, data)),
+    ),
+  ];
+  const urls: (string | undefined)[] = models.flatMap((m) => [
+    m.sourceUrl,
+    m.caching.sourceUrl,
+    m.batchSourceUrl,
+  ]);
+  if (step === "routing") urls.push(data.routingSourceUrl);
+  if (step === "downgrade")
+    urls.push(
+      data.tiers.find(
+        (t) => t.modelId === alloc[0].modelId && t.task === line.task,
+      )?.sourceUrl,
+    );
   return {
     step,
-    formula: STEPS[step].formula,
-    inputs,
+    formula: FORMULA[step],
+    inputs: { ...configInputs(line, n.config, n.hitRates, data), ...n.costs },
     sourceUrls: [...new Set(urls.filter((u): u is string => !!u))],
     checkedOn: models.reduce((d, m) => (m.checkedOn > d ? m.checkedOn : d), ""),
   };
 }
 
+// `applied`: the levers actually kept on the recommended model's run.
 export function reasonFor(
   line: WorkloadLine,
   r: Pick<LineResult, "recommendedModelId" | "currentCost" | "optimisedCost">,
+  applied: Lever[],
   pool: string[],
   data: EngineData,
 ) {
   const cur = modelOf(line.modelId, data).name;
-  const need = `tier ${ALLOWED_TIERS[line.quality].join(" or ")} for ${line.task} tasks`;
   const pct =
     r.currentCost > 0
       ? Math.round((100 * (r.currentCost - r.optimisedCost)) / r.currentCost)
       : 0;
+  const saved =
+    applied.length > 0
+      ? `with ${and(applied.map((l) => LEVER_WORDS[l]))}, this line costs ${pct}% less`
+      : "no other lever lowers this line's cost";
   if (r.recommendedModelId !== line.modelId) {
     const rec = modelOf(r.recommendedModelId, data).name;
     const tier = tierOf(r.recommendedModelId, line.task, data);
-    return `Switch from ${cur} to ${rec}: it is rated tier ${tier} for ${line.task} tasks, which meets the requirement, and with every lever applied this line costs ${pct}% less.`;
+    return `Switch from ${cur} to ${rec}, rated tier ${tier} for ${line.task} tasks, which meets the requirement; ${saved}.`;
   }
+  const need = `tier ${or(ALLOWED_TIERS[line.quality])} for ${line.task} tasks`;
   return pool.includes(line.modelId)
-    ? `Keep ${cur}: it is the cheapest model rated ${need}; the other levers cut this line's cost by ${pct}%.`
-    : `Keep ${cur}: no model rated ${need} would cost less; the other levers cut this line's cost by ${pct}%.`;
+    ? `Keep ${cur}: it is the cheapest model rated ${need}; ${saved}.`
+    : `Keep ${cur}: no model rated ${need} would cost less; ${saved}.`;
 }
 
 // `paidOffBy`: the levers that absorbed a costlier model switch, if any.
@@ -133,19 +156,22 @@ export function notesFor(
   const rec = modelOf(recId, data);
   const allowed = ALLOWED_TIERS[line.quality];
   const tier = tierOf(cur.id, line.task, data);
+  const kept = recId === cur.id;
   const notes: string[] = [];
-  if (recId === cur.id && tier !== undefined && !allowed.includes(tier)) {
+  if (kept && (cur.role === "legacy" || tier === undefined))
+    notes.push(
+      `No public tier evidence exists for ${cur.name} on ${line.task} tasks; it was kept because no rated model that meets the requirement costs less.`,
+    );
+  else if (kept && tier !== undefined && !allowed.includes(tier)) {
     const rated = tier === "none" ? "not recommended" : `tier ${tier}`;
     notes.push(
-      `${cur.name} is rated ${rated} for ${line.task} tasks, below the tier ${allowed.join(" or ")} this line asks for, and was kept.`,
+      `${cur.name} is rated ${rated} for ${line.task} tasks, below the tier ${or(allowed)} this line asks for, and was kept.`,
     );
   }
-  if (paidOffBy.length > 0) {
-    const levers = new Intl.ListFormat("en").format(paidOffBy);
+  if (paidOffBy.length > 0)
     notes.push(
-      `${rec.name} costs more than ${cur.name} on its own, before the other levers, and pays off through ${levers}.`,
+      `${rec.name} costs more than ${cur.name} on its own, before the other levers, and pays off through ${and(paidOffBy.map((l) => LEVER_WORDS[l]))}.`,
     );
-  }
   if (line.inputTokens > LONG_PROMPT)
     notes.push(
       "Prompts are over 100,000 tokens: some providers charge more for long prompts, and this estimate uses base rates, so it may be low.",

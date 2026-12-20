@@ -8,7 +8,8 @@ export const ALLOWED_TIERS: Record<QualityReq, Tier[]> = {
   cheapest: ["A", "B", "C"],
 };
 
-const TIE = 1e-9; // USD; closer costs count as equal
+// Costs closer than this count as equal (relative, so large lines tie too).
+export const tolerance = (cost: number) => 1e-9 * Math.max(1, Math.abs(cost));
 
 export function modelOf(id: string, data: EngineData): ModelPrice {
   const m = data.snapshot.models.find((model) => model.id === id);
@@ -39,6 +40,9 @@ export function candidates(line: WorkloadLine, data: EngineData): string[] {
 }
 
 // Cheapest tier-C-or-better model for the task, each priced alone at `opts`.
+// ponytail: picked greedily at today's batch and caching flags, not after the
+// later levers; a model that is only cheapest once batched is not considered.
+// Searching (routed model × flags) jointly would close that gap.
 export function routedModel(
   line: WorkloadLine,
   opts: CostOptions,
@@ -64,8 +68,9 @@ export function byCost(line: WorkloadLine, data: EngineData) {
     b: { recommendedModelId: string; optimisedCost: number },
   ) => {
     const [x, y] = [a.recommendedModelId, b.recommendedModelId];
-    if (Math.abs(a.optimisedCost - b.optimisedCost) > TIE)
-      return a.optimisedCost - b.optimisedCost;
+    const gap = a.optimisedCost - b.optimisedCost;
+    if (Math.abs(gap) > tolerance(Math.max(a.optimisedCost, b.optimisedCost)))
+      return gap;
     return rank(x) - rank(y) || (x < y ? -1 : x > y ? 1 : 0);
   };
 }
