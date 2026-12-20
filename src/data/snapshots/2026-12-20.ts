@@ -222,7 +222,7 @@ export const snapshot: PriceSnapshot = {
       sourceUrl:
         "https://platform.claude.com/docs/en/about-claude/pricing#model-pricing",
       checkedOn: "2026-12-20",
-      note: "Requests over 100,000 prompt tokens (cache reads and writes count) are billed entirely at $0.50 input and $2.50 output per 1M.",
+      note: "Requests over 100,000 prompt tokens (cache reads and writes count) are billed at the higher band ($0.50 input, $0.05 cache read, $0.625 5-minute cache write, $2.50 output per 1M).",
     },
     {
       id: "claude-sonnet-4-6",
