@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import type { EngineData, ModelPrice } from "@/data/types";
 import { fixtureData } from "@/engine/fixture";
 import { runLine } from "@/engine/run";
-import type { WorkloadLine } from "@/schema/workload";
+import { TASKS, type WorkloadLine } from "@/schema/workload";
 
 const base = {
   id: "l",
@@ -178,4 +178,57 @@ test("savings are never negative and sum to the total on varied lines", () => {
     const sum = s.reduce((a, b) => a + b, 0);
     expect(sum).toBeCloseTo(r.currentCost - r.optimisedCost, 6);
   }
+});
+
+test("a costlier switch that pays off through later levers is recommended", () => {
+  const cur: ModelPrice = {
+    id: "cur",
+    provider: "openai",
+    name: "Cur",
+    role: "mid",
+    inputPerM: 2,
+    outputPerM: 6,
+    caching: { kind: "none" },
+    batchDiscount: null,
+    sourceUrl: "https://example.com/cur",
+    checkedOn: "2026-01-01",
+  };
+  const data: EngineData = {
+    ...fixtureData,
+    snapshot: {
+      ...fixtureData.snapshot,
+      models: [
+        ...fixtureData.snapshot.models.map((m) =>
+          m.id === "mid" ? { ...m, inputPerM: 2.2, outputPerM: 6.6 } : m,
+        ),
+        cur,
+      ],
+    },
+    tiers: [
+      ...fixtureData.tiers,
+      ...TASKS.map((task) => ({
+        modelId: "cur",
+        task,
+        tier: "B" as const,
+        sourceUrl: "https://example.com/cur",
+        judgment: false,
+      })),
+    ],
+  };
+  const r = runLine(
+    { ...base, modelId: "cur", quality: "good_enough", batchableShare: 1 },
+    data,
+  );
+  expect(r.currentCost).toBeCloseTo(320, 6);
+  expect(r.recommendedModelId).toBe("mid");
+  expect(r.routedModelId).toBe("small");
+  expect(r.optimisedCost).toBeCloseTo(104, 6);
+  expect(r.savings.downgrade).toBe(0);
+  expect(r.savings.routing).toBeCloseTo(128, 6);
+  expect(r.savings.batch).toBeCloseTo(88, 6);
+  expect(r.savings.caching).toBe(0);
+  const sum = Object.values(r.savings).reduce((a, b) => a + b, 0);
+  expect(sum).toBeCloseTo(216, 6);
+  expect(r.options[0].modelId).toBe("mid");
+  expect(r.notes.join(" ")).toContain("pays off");
 });
