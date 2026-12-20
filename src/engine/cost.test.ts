@@ -60,6 +60,14 @@ test("automatic caching is always included", () => {
   expect(costOf(l, all("mid"), off, fixtureData)).toBeLessThan(
     2_592 * 2 + 518.4 * 6,
   );
+  // At one request per 300 s lifetime, misses (no write price) pay inputPerM.
+  const h = 1 - Math.exp(-1);
+  expect(
+    costOf({ ...l, requestsPerMonth: 8_640 }, all("mid"), off, fixtureData),
+  ).toBeCloseTo(
+    (8_640 * (1000 + 500 * (h * 0.5 + (1 - h) * 2) + 1200)) / 1e6,
+    6,
+  );
 });
 
 test("hit rate counts only the allocation's non-batched requests", () => {

@@ -49,7 +49,8 @@ export function costOf(
     if (kind === "automatic" || (kind === "explicit" && opts.explicitCaching)) {
       const prefix = inputTokens * line.cachedPrefixShare;
       const h = cacheHitRate(realtime, ttlSeconds ?? 0);
-      // A missing read price or TTL (data tests forbid both) means no saving.
+      // Assumes kind !== "none" implies readPerM and ttlSeconds are set (the
+      // src/data tests are to enforce it); if not, these fallbacks give no saving.
       const prefixPerM =
         h * (readPerM ?? m.inputPerM) + (1 - h) * (writePerM ?? m.inputPerM);
       const cached =
