@@ -32,10 +32,13 @@ const heavy = (color: string, px: number) => ({
   WebkitTextStroke: `${px}px ${color}`,
 });
 
-// Width of the text column beside the badge, and a conservative average glyph
-// width for Geist Regular (measured about 0.47 em in rendered cards).
+// Width of the text column beside the badge, and the sub's font size.
 const COLUMN = 740;
 const SUB_SIZE = 30;
+// Average glyph width of a sub, in em. Letters measure about 0.47 em in
+// rendered cards, but a digit-heavy sub ("Now $10,000,000/month · …") about
+// 0.57, so the width is judged at the digit rate or a figure wraps mid-way.
+const SUB_EM_PER_CHAR = 0.58;
 
 // A dollar headline breaks after "a year": "$26,789 a year" / "could be saved".
 export function headlineLines(headline: string): string[] {
@@ -46,7 +49,9 @@ export function headlineLines(headline: string): string[] {
 // The sub on one line when it fits; otherwise each " · " part on its own
 // line without the separator, so no line ends in "·".
 export function subLines(sub: string): string[] {
-  return sub.length * SUB_SIZE * 0.52 <= COLUMN ? [sub] : sub.split(" · ");
+  return sub.length * SUB_SIZE * SUB_EM_PER_CHAR <= COLUMN
+    ? [sub]
+    : sub.split(" · ");
 }
 
 // The largest headline size (px), up to 84, at which every line fits.

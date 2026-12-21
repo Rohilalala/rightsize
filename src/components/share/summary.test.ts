@@ -355,6 +355,10 @@ describe("card lines", () => {
     for (const sub of [
       "Now $150,000,000/month · could be $47,119,176/month",
       "Inefficient, but not worth fixing yet · $80.00/month today",
+      // 46 and 47 characters, digit-heavy: about 0.57 em a character, so
+      // they wrap mid-figure in the image if kept on one line.
+      "Now $1,000,000/month · could be $100,000/month",
+      "Now $10,000,000/month · could be $100,000/month",
     ]) {
       const lines = subLines(sub);
       expect(lines).toEqual(sub.split(" · "));

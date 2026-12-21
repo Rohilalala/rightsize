@@ -14,8 +14,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  // Makes the generated preview-image URLs absolute. Falls back to the local
-  // dev origin when NEXT_PUBLIC_SITE_URL is unset or not an absolute URL.
+  // Makes the generated preview-image URLs absolute. When NEXT_PUBLIC_SITE_URL
+  // is unset or not an absolute http(s) URL, falls back to Vercel's production
+  // host (VERCEL_PROJECT_PRODUCTION_URL), then to the local dev origin.
   metadataBase: siteUrl(process.env.NEXT_PUBLIC_SITE_URL),
   title: "Rightsize",
   description: "See what your LLM workload costs today and what it could cost.",
