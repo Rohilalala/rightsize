@@ -22,8 +22,14 @@ test("formatUsd shows cents under $100 and whole dollars from $100", () => {
 test("formatUsd never shows -$0", () => {
   expect(formatUsd(-0)).toBe("$0");
   expect(formatUsd(-1e-9)).toBe("$0");
-  expect(formatUsd(-0.004)).toBe("$0");
-  expect(formatUsd(0.004)).toBe("$0");
+});
+
+test("formatUsd: a real amount under a cent is <$0.01, never $0", () => {
+  expect(formatUsd(1e-7)).toBe("$0"); // floating-point dust, not an amount
+  expect(formatUsd(0.000_002_8)).toBe("<$0.01");
+  expect(formatUsd(0.001)).toBe("<$0.01");
+  expect(formatUsd(0.004_999)).toBe("<$0.01");
+  expect(formatUsd(0.005)).toBe("$0.01");
 });
 
 test("formatPct rounds a share to a whole percent", () => {
@@ -33,15 +39,23 @@ test("formatPct rounds a share to a whole percent", () => {
   expect(formatPct(-0)).toBe("0%");
 });
 
-test("formatInput shows money keys to the cent and other numbers to 4 places", () => {
+test("formatInput: each math-trail value in its unit", () => {
   expect(formatInput("cost", 380.00000001061863)).toBe("$380.00");
   expect(formatInput("costIfApplied", 12.36)).toBe("$12.36");
   expect(formatInput("meterlineSaving", 1236)).toBe("$1,236.00");
   expect(formatInput("finalCostWithRouting", 140.024656)).toBe("$140.02");
+  expect(formatInput("cost", 0.000_002_8)).toBe("$0.0000028");
+  expect(formatInput("gpt-4o.inputPerM", 2.5)).toBe("$2.50");
+  expect(formatInput("gpt-6-luna.cacheWritePerM", 0.125)).toBe("$0.125");
+  expect(formatInput("cachedPrefixShare", 0.6)).toBe("60%");
+  expect(formatInput("gpt-4o.share", 0.75)).toBe("75%");
+  expect(formatInput("gpt-4o.cacheHitRate", 0.95123456)).toBe("95.12%");
+  expect(formatInput("gpt-4o.batchDiscount", 0.5)).toBe("50%");
+  expect(formatInput("meterlineDiscount", 0.2)).toBe("20%");
   expect(formatInput("requestsPerMonth", 200000)).toBe("200,000");
-  expect(formatInput("gpt-4o.cacheHitRate", 0.95123456)).toBe("0.9512");
-  expect(formatInput("gpt-4o.inputPerM", 2.5)).toBe("2.5");
+  expect(formatInput("gpt-4o.cacheTtlSeconds", 300)).toBe("300");
   expect(formatInput("batch", "on")).toBe("on");
+  expect(formatInput("gpt-4o.batchDiscount", "none")).toBe("none");
 });
 
 test("formatUsdShort: whole figures below $10M, compact from there", () => {
@@ -54,7 +68,8 @@ test("formatUsdShort: whole figures below $10M, compact from there", () => {
 test("isZeroUsd: anything that shows as $0", () => {
   expect(isZeroUsd(0)).toBe(true);
   expect(isZeroUsd(-1e-9)).toBe(true);
-  expect(isZeroUsd(0.004)).toBe(true);
+  expect(isZeroUsd(1e-7)).toBe(true);
+  expect(isZeroUsd(0.004)).toBe(false);
   expect(isZeroUsd(0.005)).toBe(false);
 });
 

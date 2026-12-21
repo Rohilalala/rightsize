@@ -18,6 +18,7 @@ export interface StepNumbers {
 const LONG_PROMPT = 100_000; // input tokens
 export const TRADE_OFF = {
   current: "Keep this model and apply the other changes.",
+  unchanged: "No change needed.",
   sameProvider:
     "Same provider and SDK: only the model ID changes, so test quality on your own prompts first.",
   otherProvider:
@@ -174,7 +175,9 @@ export function notesFor(
   else if (kept && tier !== undefined && !allowed.includes(tier)) {
     const need = accepts(line.quality);
     const below =
-      allowed.length === 1 ? `the ${need}` : `the rating of ${need}`;
+      allowed.length === 1
+        ? `the ${need}`
+        : `the ${need.replaceAll(" ", "-")} rating`;
     notes.push(
       `${cur.name} is rated ${TIER_WORDS[tier]} for ${TASK_WORDS[line.task]}, below ${below} this line asks for. It was kept because no model that meets the requirement costs less.${hasOptions ? " The options listed for this line show the cheapest one that does." : ""}`,
     );
@@ -200,12 +203,15 @@ export function notesFor(
   return notes;
 }
 
+// `cheaper`: the option ends below today's cost for the line.
 export function tradeOff(
   line: WorkloadLine,
   id: string,
   data: EngineData,
+  cheaper: boolean,
 ): string {
-  if (id === line.modelId) return TRADE_OFF.current;
+  if (id === line.modelId)
+    return cheaper ? TRADE_OFF.current : TRADE_OFF.unchanged;
   const { provider } = modelOf(id, data);
   if (provider === modelOf(line.modelId, data).provider)
     return TRADE_OFF.sameProvider;

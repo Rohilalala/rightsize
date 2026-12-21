@@ -284,7 +284,12 @@ export function runLine(line: WorkloadLine, data: EngineData): LineResult {
       modelId: r.recommendedModelId,
       monthlyCost: r.optimisedCost,
       tier: tierOf(r.recommendedModelId, line.task, data) ?? "none",
-      tradeOff: tradeOff(line, r.recommendedModelId, data),
+      tradeOff: tradeOff(
+        line,
+        r.recommendedModelId,
+        data,
+        r.optimisedCost < r.currentCost - tolerance(r.currentCost),
+      ),
     }));
   const result = { ...chosen, savings };
   return {

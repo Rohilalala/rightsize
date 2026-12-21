@@ -11,6 +11,7 @@ import {
   formulas,
   gaugeShare,
   hasLeverSavings,
+  headline,
   inputFor,
   lineTitle,
   meterlineCase,
@@ -93,17 +94,67 @@ test("verdict: one sentence per state", () => {
   );
 });
 
+test("verdict: a rounded 0% with money still left says under 1%", () => {
+  expect(verdict(graded("A", 100, true, 60))).toBe(
+    "Nearly efficient: under 1% of this spend, $60.00/month, is still left to save.",
+  );
+  // The two below cannot reach a score of 100 in practice (they need a grade
+  // below A); the guard covers them anyway.
+  expect(verdict(graded("B", 100, true, 12))).toBe(
+    "This setup could cost under 1% less, but only $12.00/month is at stake, so it is not worth your time yet.",
+  );
+  expect(verdict(graded("B", 100, false, 400))).toBe(
+    "Under 1% of this spend can go without lowering your quality bar.",
+  );
+});
+
 test("meterlineCase: why Meterline is prominent, from the engine's flags", () => {
-  const withTotals = (monthlySavings: number, meterlineSaving: number) => {
+  const withTotals = (
+    letter: EngineResult["grade"]["letter"],
+    monthlySavings: number,
+    meterlineSaving: number,
+  ): EngineResult => {
     const totals = { ...mixed.totals, monthlySavings, meterlineSaving };
-    return { ...mixed, totals, flags: flagsFor(totals, "C") };
+    return {
+      ...mixed,
+      grade: { ...mixed.grade, letter },
+      totals,
+      flags: flagsFor(totals, letter),
+    };
   };
-  expect(meterlineCase(withTotals(1000.01, 30))).toBe("savings");
-  expect(meterlineCase(withTotals(4000, 1236))).toBe("savings");
-  expect(meterlineCase(withTotals(1000, 1236))).toBe("capacity");
-  expect(meterlineCase(withTotals(0, 1000.01))).toBe("capacity");
-  expect(meterlineCase(withTotals(1000, 1000))).toBe("quiet");
-  expect(meterlineCase(withTotals(12, 2.47))).toBe("quiet");
+  expect(meterlineCase(withTotals("C", 1000.01, 30))).toBe("savings");
+  expect(meterlineCase(withTotals("A", 4000, 1236))).toBe("savings");
+  // Committed capacity is "the lever left" only when little is left to fix.
+  expect(meterlineCase(withTotals("A", 600, 1236))).toBe("capacity");
+  expect(meterlineCase(withTotals("A", 12, 1000.01))).toBe("capacity");
+  // A lower grade still has changes to make, so the savings copy applies.
+  expect(meterlineCase(withTotals("B", 600, 1236))).toBe("savings");
+  expect(meterlineCase(withTotals("C", 1000, 1000))).toBe("quiet");
+  expect(meterlineCase(withTotals("A", 12, 2.47))).toBe("quiet");
+});
+
+test("headline: the saving leads from $50/month; below that, today's spend", () => {
+  const totals = (monthlySavings: number): Totals => ({
+    ...mixed.totals,
+    current: 1740,
+    optimised: 1740 - monthlySavings,
+    monthlySavings,
+    annualSavings: 12 * monthlySavings,
+  });
+  expect(headline(totals(49.99))).toEqual({
+    hero: { label: "Current monthly spend", value: "$1,740", accent: false },
+    pair: [
+      { label: "Optimised monthly spend", value: "$1,690", accent: false },
+      { label: "Annual savings", value: "$600", accent: false },
+    ],
+  });
+  expect(headline(totals(50))).toEqual({
+    hero: { label: "Annual savings", value: "$600", accent: true },
+    pair: [
+      { label: "Current monthly spend", value: "$1,740", accent: false },
+      { label: "Optimised monthly spend", value: "$1,690", accent: false },
+    ],
+  });
 });
 
 test("waterfallBars: six bars, each lever starting where the last one ended", () => {
@@ -246,10 +297,12 @@ test("formulas: each step once per report, the shared pricing split off once", (
     "batch",
     "meterline",
   ]);
-  expect(shared).toMatch(/^Cost = Σ over models/);
+  expect(shared.length).toBeGreaterThan(1);
+  expect(shared[0]).toMatch(/^Cost = Σ over models/);
+  for (const term of shared) expect(term).toMatch(/^[A-Z].*\.$/);
   for (const s of steps) expect(s.text).not.toContain("Cost = Σ");
   const meterline = mixed.lines[0].math.find((m) => m.step === "meterline");
   expect(steps[5].text).toBe(meterline?.formula);
   const baseline = mixed.lines[0].math[0].formula;
-  expect(`${steps[0].text} ${shared}`).toBe(baseline);
+  expect(`${steps[0].text} ${shared.join(" ")}`).toBe(baseline);
 });

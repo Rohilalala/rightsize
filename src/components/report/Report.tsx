@@ -1,6 +1,5 @@
 import type { EngineResult } from "@/engine";
 import type { Workload } from "@/schema/workload";
-import { Gauges } from "./Gauges";
 import { GradeBadge } from "./GradeBadge";
 import { Headline } from "./Headline";
 import { EfficientBlock, MeterlineBlock } from "./HonestBlocks";
@@ -31,9 +30,6 @@ export function Report(props: {
         <div className="border-t border-hairline pt-6 sm:pt-8">
           <Headline totals={totals} />
         </div>
-        <div className="border-t border-hairline pt-6 sm:pt-8">
-          <Gauges gauges={grade.gauges} />
-        </div>
       </section>
 
       {stands !== "savings" && <EfficientBlock standing={stands} />}
@@ -42,7 +38,7 @@ export function Report(props: {
         saving={totals.meterlineSaving}
       />
 
-      <Waterfall totals={totals} />
+      <Waterfall totals={totals} gauges={grade.gauges} />
 
       <section aria-labelledby="report-lines" className="flex flex-col gap-4">
         <h2 id="report-lines" className="mt-4 text-lg font-semibold">

@@ -11,15 +11,15 @@ const EFFICIENT: Record<
 > = {
   efficient: {
     title: "Already efficient",
-    body: "The next real saving is more likely to come from a provider price change than from anything to do today.",
+    body: "Nothing in this setup needs changing today.",
   },
   nearly: {
     title: "Nearly efficient",
-    body: "The rest of the saving is in the lines below; after that, provider price changes are the other place savings will come from.",
+    body: "What is left is in the lines below.",
   },
   "small-stakes": {
     title: "Not worth your time yet",
-    body: "The next real saving is more likely to come from a provider price change than from anything to do today.",
+    body: "The changes below are real but small.",
   },
 };
 
@@ -35,7 +35,10 @@ export function EfficientBlock(props: {
       <h2 id="report-efficient" className="text-lg font-semibold">
         {title}
       </h2>
-      <p className="mt-2">{body}</p>
+      <p className="mt-2">
+        {body} Prices change often; we can tell you when they drop for the
+        models you use.
+      </p>
       <a
         href="#save"
         className="mt-3 inline-flex min-h-11 items-center font-medium underline underline-offset-4"

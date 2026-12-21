@@ -37,7 +37,7 @@ export function LineBreakdown(props: {
           <p className="mt-1 text-sm text-muted">
             {TASK_LABELS[input.task]} · {QUALITY_TEXT[input.quality][0]}
           </p>
-          <p className="mt-0.5 font-mono text-[13px] tabular-nums text-muted">
+          <p className="mt-0.5 text-[13px] tabular-nums text-muted">
             {[
               `${plural(input.requestsPerMonth, "request")} a month`,
               `${plural(input.inputTokens, "token")} in`,
@@ -152,6 +152,7 @@ export function LineBreakdown(props: {
       <MathDetails
         steps={line.math}
         priceNotes={[...new Set(line.priceNotes)]}
+        names={props.names}
         title={title}
       />
     </section>

@@ -165,6 +165,31 @@ test("never recommends a pricier model", () => {
   expect(noA.notes).toContain(kept);
 });
 
+test("the 'below' note names the rating the line asks for, in words", () => {
+  const kept = (rating: string) =>
+    `Small is rated not recommended for agentic or multi-step, below the ${rating} this line asks for. It was kept because no model that meets the requirement costs less. The options listed for this line show the cheapest one that does.`;
+  const line = { ...base, modelId: "small", task: "agentic" } as const;
+  const good = runLine({ ...line, quality: "good_enough" }, fixtureData);
+  expect(good.recommendedModelId).toBe("small");
+  expect(good.notes).toContain(kept("strong-or-better rating"));
+  const cheapest = runLine({ ...line, quality: "cheapest" }, fixtureData);
+  expect(cheapest.recommendedModelId).toBe("small");
+  expect(cheapest.notes).toContain(kept("adequate-or-better rating"));
+});
+
+test("the current model's option says what keeping it involves", () => {
+  // Frontier, nothing to batch or cache: keeping Big changes nothing.
+  const same = runLine(base, fixtureData);
+  expect(same.options.find((o) => o.modelId === "big")?.tradeOff).toBe(
+    "No change needed.",
+  );
+  // Frontier but fully batchable: keeping Big still saves through batch.
+  const cheaper = runLine({ ...base, batchableShare: 1 }, fixtureData);
+  const big = cheaper.options.find((o) => o.modelId === "big");
+  expect(big?.monthlyCost).toBeLessThan(cheaper.currentCost);
+  expect(big?.tradeOff).toBe("Keep this model and apply the other changes.");
+});
+
 test("top three options are sorted by cost and meet the requirement", () => {
   const r = runLine({ ...base, quality: "cheapest" }, fixtureData);
   expect(r.options.map((o) => o.modelId)).toEqual(["small", "mid", "big"]);

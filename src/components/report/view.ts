@@ -28,32 +28,69 @@ export function standing({ grade, flags, totals }: EngineResult): Standing {
   return flags.efficient ? "small-stakes" : "savings";
 }
 
-// One honest sentence under the grade.
+// One honest sentence under the grade. The score is rounded, so a cut that
+// rounds to 0% while money is still left reads "under 1%".
 export function verdict(result: EngineResult): string {
-  const cut = 100 - result.grade.score;
-  const left = formatUsd(result.totals.monthlySavings);
+  const { grade, totals } = result;
+  const cut = 100 - grade.score;
+  const pct =
+    cut === 0 && !isZeroUsd(totals.monthlySavings)
+      ? "under 1%"
+      : `about ${cut}%`;
+  const left = formatUsd(totals.monthlySavings);
   switch (standing(result)) {
     case "efficient":
       return "Already efficient: there is nothing meaningful left to fix yourself.";
     case "nearly":
-      return `Nearly efficient: about ${cut}% of this spend, ${left}/month, is still left to save.`;
+      return `Nearly efficient: ${pct} of this spend, ${left}/month, is still left to save.`;
     case "small-stakes":
-      return `This setup could cost about ${cut}% less, but only ${left}/month is at stake, so it is not worth your time yet.`;
+      return `This setup could cost ${pct} less, but only ${left}/month is at stake, so it is not worth your time yet.`;
     case "savings":
-      return `About ${cut}% of this spend can go without lowering your quality bar.`;
+      return `${pct.charAt(0).toUpperCase()}${pct.slice(1)} of this spend can go without lowering your quality bar.`;
   }
 }
 
-// Why Meterline is shown prominently, if it is: large do-it-yourself savings,
-// or only the committed-capacity line is large. "quiet" is one muted line.
-export function meterlineCase({
-  flags,
-  totals,
-}: EngineResult): "savings" | "capacity" | "quiet" {
-  if (!flags.meterlineProminent) return "quiet";
-  return totals.monthlySavings > PROMINENT_SAVINGS_ABOVE
-    ? "savings"
-    : "capacity";
+// Why Meterline is shown prominently, if it is. "capacity" (committed
+// capacity is the lever left) only when the setup is already efficient or
+// nearly so and do-it-yourself savings are not large; otherwise there are
+// changes to make and "savings" applies. "quiet" is one muted line.
+export function meterlineCase(
+  result: EngineResult,
+): "savings" | "capacity" | "quiet" {
+  if (!result.flags.meterlineProminent) return "quiet";
+  const fixed = ["efficient", "nearly"].includes(standing(result));
+  return fixed && result.totals.monthlySavings <= PROMINENT_SAVINGS_ABOVE
+    ? "capacity"
+    : "savings";
+}
+
+export interface Figure {
+  label: string;
+  value: string;
+  accent: boolean;
+}
+
+// The headline figures: from $50/month of savings, the annual saving leads in
+// the accent colour; below that, today's spend leads and all three stay ink.
+export function headline(totals: Totals): { hero: Figure; pair: Figure[] } {
+  const current = {
+    label: "Current monthly spend",
+    value: formatUsd(totals.current),
+    accent: false,
+  };
+  const optimised = {
+    label: "Optimised monthly spend",
+    value: formatUsd(totals.optimised),
+    accent: false,
+  };
+  const annual = (accent: boolean) => ({
+    label: "Annual savings",
+    value: formatUsd(totals.annualSavings),
+    accent: accent && !isZeroUsd(totals.annualSavings),
+  });
+  return totals.monthlySavings < EFFICIENT_BELOW
+    ? { hero: current, pair: [optimised, annual(false)] }
+    : { hero: annual(true), pair: [current, optimised] };
 }
 
 export interface Bar {
@@ -181,7 +218,7 @@ const STEPS = Object.keys(STEP_NAMES) as MathStep["step"][];
 // paragraph: it is split off (from the first full sentence the first two
 // share) and shown once.
 export function formulas(result: EngineResult): {
-  shared: string;
+  shared: string[]; // the shared pricing, one sentence (term) each
   steps: { step: MathStep["step"]; text: string }[];
 } {
   const byStep = new Map<MathStep["step"], string>();
@@ -203,9 +240,9 @@ export function formulas(result: EngineResult): {
   const tail = a.slice(a.length - n);
   const start = tail.indexOf(". ");
   const shared = start === -1 ? "" : tail.slice(start + 2);
-  if (shared.length < 40) return { shared: "", steps: all };
+  if (shared.length < 40) return { shared: [], steps: all };
   return {
-    shared,
+    shared: shared.split(/(?<=\.) (?=[A-Z])/),
     steps: all.map(({ step, text }) => ({
       step,
       text: text.endsWith(` ${shared}`)

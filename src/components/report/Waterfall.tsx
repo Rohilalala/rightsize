@@ -1,5 +1,6 @@
-import type { Totals } from "@/engine";
+import type { Lever, Totals } from "@/engine";
 import { isZeroUsd } from "./format";
+import { Gauges } from "./Gauges";
 import { Money } from "./Money";
 import {
   type Bar,
@@ -76,7 +77,7 @@ function Columns({ bars, scale, title }: Chart) {
               x={cx}
               y={top - 9}
               textAnchor="middle"
-              className={`font-mono tabular-nums ${FONT} ${textFill(b)}`}
+              className={`tabular-nums ${FONT} ${textFill(b)}`}
             >
               {barLabel(b)}
             </text>
@@ -159,7 +160,7 @@ function Rows({ bars, scale, title }: Chart) {
               x={MW}
               y={cy + 4.5}
               textAnchor="end"
-              className={`font-mono tabular-nums ${FONT} ${textFill(b)}`}
+              className={`tabular-nums ${FONT} ${textFill(b)}`}
             >
               {barLabel(b)}
             </text>
@@ -176,8 +177,15 @@ interface Chart {
   title: string;
 }
 
-export function Waterfall({ totals }: { totals: Totals }) {
+// The lever gauges, then the chart; with no lever saving, one sentence and
+// the table instead.
+export function Waterfall(props: {
+  totals: Totals;
+  gauges: Record<Lever, number>;
+}) {
+  const { totals } = props;
   const bars = waterfallBars(totals);
+  const saves = hasLeverSavings(totals);
   const chart: Chart = {
     bars,
     scale: totals.current > 0 ? 1 / totals.current : 0,
@@ -191,13 +199,16 @@ export function Waterfall({ totals }: { totals: Totals }) {
       <h2 id="report-waterfall" className="text-lg font-semibold">
         Where the savings come from
       </h2>
-      {hasLeverSavings(totals) ? (
+      {saves ? (
         <>
           <p className="mt-1 text-sm text-muted">
             Monthly spend, then each change in turn. Every step starts where the
             last one ended, so no saving is counted twice.
           </p>
           <div className="mt-6">
+            <Gauges gauges={props.gauges} />
+          </div>
+          <div className="mt-8">
             <Columns {...chart} />
             <Rows {...chart} />
           </div>
@@ -209,7 +220,7 @@ export function Waterfall({ totals }: { totals: Totals }) {
       )}
       <details className="mt-4">
         <summary className="cursor-pointer py-2 text-sm font-medium">
-          Chart data as a table
+          {saves ? "Chart data as a table" : "Savings by lever as a table"}
         </summary>
         <table className="mt-2 w-full text-sm">
           <thead>
