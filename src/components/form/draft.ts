@@ -209,14 +209,28 @@ export function formErrors(
 }
 
 // A workload row's status, in words: "Ready", "N values to check", or what
-// is missing first ("Needs a model", else the first error's own message).
+// to fix first, named by its field ("Needs a model", "Needs requests per
+// month" when it is empty, "Check output tokens" when its value is wrong).
+// It never repeats the field's own error message, which shows at the field.
+const STATUS_NAMES: Partial<Record<keyof WorkloadLine, string>> = {
+  label: "the label",
+  requestsPerMonth: "requests per month",
+  inputTokens: "input tokens",
+  outputTokens: "output tokens",
+};
 export function lineStatus(
   line: DraftLine,
   errors: Partial<Record<keyof WorkloadLine, string>>,
 ): { kind: "ready" | "check" | "missing"; text: string } {
-  const first = Object.values(errors)[0];
   if (errors.modelId) return { kind: "missing", text: "Needs a model" };
-  if (first) return { kind: "missing", text: first };
+  const field = Object.keys(errors)[0] as keyof WorkloadLine | undefined;
+  if (field) {
+    const value = line[field];
+    const empty =
+      value === null || (typeof value === "number" && Number.isNaN(value));
+    const name = STATUS_NAMES[field] ?? "the values";
+    return { kind: "missing", text: `${empty ? "Needs" : "Check"} ${name}` };
+  }
   const n = line.inferred.length;
   if (n > 0)
     return {

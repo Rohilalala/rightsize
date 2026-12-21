@@ -248,7 +248,7 @@ describe("contextErrors and formErrors", () => {
 
 describe("lineStatus", () => {
   const line = filled().lines[0];
-  it("says what is missing first, a model before anything else", () => {
+  it("names what to fix first, a model before anything else, without repeating the field's message", () => {
     expect(
       lineStatus(line, {
         requestsPerMonth: "Enter requests per month",
@@ -256,8 +256,20 @@ describe("lineStatus", () => {
       }),
     ).toEqual({ kind: "missing", text: "Needs a model" });
     expect(
-      lineStatus(line, { requestsPerMonth: "Enter requests per month" }),
-    ).toEqual({ kind: "missing", text: "Enter requests per month" });
+      lineStatus(
+        { ...line, requestsPerMonth: null },
+        { requestsPerMonth: "Enter requests per month" },
+      ),
+    ).toEqual({ kind: "missing", text: "Needs requests per month" });
+    expect(
+      lineStatus(
+        { ...line, outputTokens: Number.NaN },
+        { outputTokens: "Enter a number of tokens" },
+      ),
+    ).toEqual({ kind: "missing", text: "Needs output tokens" });
+    expect(
+      lineStatus(line, { inputTokens: "These requests would not fit …" }),
+    ).toEqual({ kind: "missing", text: "Check input tokens" });
   });
   it("counts unconfirmed values, then says ready", () => {
     expect(lineStatus(line, {})).toEqual({
