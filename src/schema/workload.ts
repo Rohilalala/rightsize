@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { LEAD_LIMITS } from "./leadLimits";
 
 export const TASKS = [
   "chat",
@@ -77,16 +78,16 @@ export const draftWorkloadSchema = z.object({
 export type DraftWorkload = z.infer<typeof draftWorkloadSchema>;
 
 export const leadSchema = z.object({
-  email: z.email().max(254),
+  email: z.email().max(LEAD_LIMITS.email),
   company: z
     .string()
-    .max(120)
+    .max(LEAD_LIMITS.company)
     .regex(noControl)
     .refine(isWellFormedText)
     .optional(),
   role: z
     .string()
-    .max(120)
+    .max(LEAD_LIMITS.role)
     .regex(noControl)
     .refine(isWellFormedText)
     .optional(),

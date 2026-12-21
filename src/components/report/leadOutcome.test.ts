@@ -1,4 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
+import { LEAD_LIMITS } from "@/schema/leadLimits";
+import { leadSchema } from "@/schema/workload";
 import { saveLeadWith } from "@/server/leads";
 import { emailProblem, leadFrom, leadOutcome } from "./leadOutcome";
 
@@ -50,6 +52,77 @@ describe("leadOutcome: what the form shows for an answer", () => {
     });
     expect(emailProblem("")).not.toBeNull();
     expect(emailProblem("ana@example.com")).toBeNull();
+  });
+});
+
+// The browser's check is plain code (no zod on the report page). It may be
+// looser than the server's schema, never stricter: an address the schema
+// accepts must never be turned away in the browser.
+describe("emailProblem against the real lead schema", () => {
+  const atLimit = (n: number) => {
+    const domain = "@example.com";
+    return `${"a".repeat(n - domain.length)}${domain}`;
+  };
+  const addresses = [
+    "ana@example.com",
+    "Ana.Lopez@Example.COM",
+    "first.last+tag@sub.example.co.uk",
+    "user_name-1@example.io",
+    "o'neil@example.com",
+    "a@b.co",
+    "x@example.museum",
+    "1234567890@example.com",
+    atLimit(LEAD_LIMITS.email),
+    atLimit(LEAD_LIMITS.email + 1),
+    "",
+    "   ",
+    "not-an-email",
+    "a@b",
+    "@example.com",
+    "ana@",
+    "ana@example.",
+    "ana@.com",
+    "ana @example.com",
+    "ana@exa mple.com",
+    "ana@@example.com",
+    "a@b@example.com",
+    "ana.@example.com",
+    "ana..lopez@example.com",
+    "ana@example.c",
+    "ana@-example.com",
+    "\tana@example.com",
+  ];
+
+  test.each(addresses)("never stricter than the schema: %j", (address) => {
+    const schema = leadSchema.shape.email.safeParse(address).success;
+    const browser = emailProblem(address) === null;
+    if (schema) expect(browser).toBe(true);
+  });
+
+  test("still turns away the plainly wrong", () => {
+    for (const address of [
+      "",
+      "   ",
+      "not-an-email",
+      "a@b",
+      "@example.com",
+      "ana@",
+      "ana @example.com",
+      "ana@@example.com",
+      "a@b@example.com",
+      atLimit(LEAD_LIMITS.email + 1),
+    ])
+      expect(emailProblem(address)).not.toBeNull();
+  });
+
+  test("uses the schema's own length limit", () => {
+    expect(
+      leadSchema.shape.email.safeParse(atLimit(LEAD_LIMITS.email)).success,
+    ).toBe(true);
+    expect(
+      leadSchema.shape.email.safeParse(atLimit(LEAD_LIMITS.email + 1)).success,
+    ).toBe(false);
+    expect(emailProblem(atLimit(LEAD_LIMITS.email))).toBeNull();
   });
 });
 

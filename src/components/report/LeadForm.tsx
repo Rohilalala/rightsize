@@ -3,7 +3,9 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { saveLead } from "@/app/actions";
-import { aria, Check, control, Field } from "@/components/form/Field";
+import { control } from "@/components/control";
+import { aria, Check, Field } from "@/components/formParts";
+import { LEAD_LIMITS } from "@/schema/leadLimits";
 import {
   emailProblem,
   leadFrom,
@@ -171,7 +173,7 @@ export function LeadForm(props: {
                 type="email"
                 autoComplete="email"
                 required
-                maxLength={254}
+                maxLength={LEAD_LIMITS.email}
                 className={control}
               />
             </Field>
@@ -181,7 +183,7 @@ export function LeadForm(props: {
                 name="company"
                 type="text"
                 autoComplete="organization"
-                maxLength={120}
+                maxLength={LEAD_LIMITS.company}
                 className={control}
               />
             </Field>
@@ -191,7 +193,7 @@ export function LeadForm(props: {
                 name="role"
                 type="text"
                 autoComplete="organization-title"
-                maxLength={120}
+                maxLength={LEAD_LIMITS.role}
                 className={control}
               />
             </Field>

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test, vi } from "vitest";
@@ -31,6 +32,27 @@ test("its element IDs carry the report's prefix, except `save`", () => {
 // history and request logs.
 test("the form submits as POST", () => {
   expect(html).toMatch(/<form [^>]*method="post"/);
+});
+
+// The report page must not load zod: the form's modules may import the
+// schema or the workload form's Field.tsx for types only. (The production
+// build's chunk list is the full proof; this catches it at test time.)
+test.each([
+  "src/components/report/LeadForm.tsx",
+  "src/components/report/leadOutcome.ts",
+  "src/components/formParts.tsx",
+  "src/components/control.ts",
+  "src/schema/leadLimits.ts",
+])("%s imports no schema, zod or workload-form module as a value", (file) => {
+  const values = [
+    ...readFileSync(file, "utf8").matchAll(
+      /^import (?!type )[^;]*?from "([^"]+)"/gm,
+    ),
+  ].map((m) => m[1]);
+  for (const from of values)
+    expect(from).not.toMatch(
+      /schema\/workload|form\/Field|form\/draft|^zod$|schema\/labels/,
+    );
 });
 
 test("the honeypot has a name and autocomplete no autofill fills", () => {

@@ -16,6 +16,7 @@ Take-home build: a web app that grades an LLM workload's spend and shows sourced
 ## Debug
 - Dev server says Ready but every request hangs: `rm -rf .next`, restart.
 - A test cannot resolve `@/…`: the alias is set in `vitest.config.mts`, not read from `tsconfig.json`.
+- `next dev` does not log Server Function calls: `next.config.ts` sets `logging.serverFunctions: false`, because by default each call is logged with its arguments (a lead's email and company, a workload's labels). Debug an action with a temporary fixed-string log, never by turning that back on.
 
 ## Landmines
 - `src/engine/` must stay pure: no `next`, `react`, `ai`, database, or `fetch` imports.
