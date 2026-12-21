@@ -214,6 +214,8 @@ describe("callIntake through the SDK, with fetch replaced", () => {
     expect(body.maxOutputTokens).toBe(MAX_OUTPUT_TOKENS);
     expect(body.temperature).toBe(0);
     expect(body.responseFormat).toMatchObject({ type: "json" });
+    // OpenAI-only settings stay off the gateway path.
+    expect(JSON.stringify(body)).not.toMatch(/"store"|"reasoning"/);
 
     // The system prompt is the catalogue prompt alone; the description
     // travels only as the user's message.
@@ -587,6 +589,9 @@ describe("callIntake against OpenAI, with fetch replaced", () => {
     // Reasoning off, so temperature is kept and no reasoning tokens share
     // the output cap.
     expect(body.reasoning).toEqual({ effort: "none" });
+    // OpenAI is asked not to keep the request and response as application
+    // state (the Responses API keeps it 30 days otherwise).
+    expect(body.store).toBe(false);
     // The system prompt is the catalogue prompt alone; the description
     // travels only as the user's message.
     const input = body.input as { role: string; content: unknown }[];

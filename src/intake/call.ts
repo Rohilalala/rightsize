@@ -25,7 +25,10 @@
  * does not cover.
  */
 import "server-only";
-import { createOpenAI } from "@ai-sdk/openai";
+import {
+  createOpenAI,
+  type OpenAILanguageModelResponsesOptions,
+} from "@ai-sdk/openai";
 import {
   APICallError,
   createGateway,
@@ -94,11 +97,20 @@ export async function runIntake(description: string, signal: AbortSignal) {
       provider === "openai"
         ? createOpenAI({ apiKey })(model)
         : createGateway({ apiKey })(model),
-    // OpenAI's reasoning models drop temperature unless reasoning is off
-    // (@ai-sdk/openai openai-responses-language-model.ts), and reasoning
-    // tokens would share the output cap. A model that cannot turn it off gets
-    // its lowest level (ai docs/03-ai-sdk-core/26-reasoning.mdx).
-    ...(provider === "openai" && { reasoning: "none" as const }),
+    ...(provider === "openai" && {
+      // OpenAI's reasoning models drop temperature unless reasoning is off
+      // (@ai-sdk/openai openai-responses-language-model.ts), and reasoning
+      // tokens would share the output cap and the ten seconds. A model that
+      // cannot turn it off gets its lowest level
+      // (ai docs/03-ai-sdk-core/26-reasoning.mdx).
+      reasoning: "none" as const,
+      // No application state kept at OpenAI: the Responses API otherwise
+      // keeps the request and response for 30 days. Abuse-monitoring logs
+      // are not affected (OpenAI's "Data controls" guide).
+      providerOptions: {
+        openai: { store: false } satisfies OpenAILanguageModelResponsesOptions,
+      },
+    }),
     instructions: INSTRUCTIONS,
     // The description is the user's message, never part of the instructions.
     messages: [{ role: "user", content: description }],
