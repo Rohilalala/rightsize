@@ -1,10 +1,11 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   checkLimitWith,
   clientIp,
   LIMITS_BY_KIND,
   type Limiter,
   type LimitKind,
+  limiterOptions,
 } from "./ratelimit";
 
 // `server-only` is resolved by Next.js itself and is not installed as a
@@ -12,36 +13,46 @@ import {
 vi.mock("server-only", () => ({}));
 
 const IP = "1.2.3.4";
+const KINDS: LimitKind[] = ["intake", "report", "lead"];
+type Result = { success: boolean };
 
-const allows = () => ({ limit: vi.fn(async () => ({ success: true })) });
-const refuses = () => ({ limit: vi.fn(async () => ({ success: false })) });
-// Shaped like an UpstashError, whose message quotes the command and its key.
+const allows = () => ({
+  limit: vi.fn(async (): Promise<Result> => ({ success: true })),
+});
+const refuses = () => ({
+  limit: vi.fn(async (): Promise<Result> => ({ success: false })),
+});
+const answers = (result: unknown): Limiter => ({
+  limit: async () => result as Result,
+});
 const throws = (): Limiter => ({
-  limit: (key) => {
-    throw new Error(`ERR redis down, command was: ["evalsha","${key}"]`);
+  limit: () => {
+    throw new Error("redis down");
   },
 });
-const rejects = (): Limiter => ({
-  limit: () => Promise.reject(new Error("redis down")),
+const rejects = (error: unknown = new Error("redis down")): Limiter => ({
+  limit: () => Promise.reject(error),
 });
 const hangs = (): Limiter => ({ limit: () => new Promise(() => {}) });
 
 // Errors are logged on purpose in the failure cases; keep the output clean
 // and let the test check what was logged.
-const silenceErrors = () =>
+const spyOnErrors = () =>
   vi.spyOn(console, "error").mockImplementation(() => {});
+const logged = (spy: { mock: { calls: unknown[][] } }) =>
+  spy.mock.calls.flat().map(String).join("\n");
 
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
 });
 
 describe("checkLimitWith", () => {
-  it.each<LimitKind>([
-    "intake",
-    "report",
-    "lead",
-  ])("allows %s when every window allows, keyed by kind and IP", async (kind) => {
+  it.each(
+    KINDS,
+  )("allows %s when every window allows, keyed by kind and IP", async (kind) => {
     const limiters = LIMITS_BY_KIND[kind].windows.map(allows);
     expect(await checkLimitWith(kind, IP, limiters)).toBe(true);
     for (const limiter of limiters) {
@@ -49,34 +60,77 @@ describe("checkLimitWith", () => {
     }
   });
 
-  it("blocks intake when the per-minute window refuses, still counting the daily window", async () => {
+  it("blocks intake at the per-minute window without using up the per-day window", async () => {
     const minute = refuses();
     const day = allows();
+    expect(await checkLimitWith("intake", IP, [minute, day])).toBe(false);
+    expect(minute.limit).toHaveBeenCalledExactlyOnceWith("intake:1.2.3.4");
+    expect(day.limit).not.toHaveBeenCalled();
+  });
+
+  it("blocks intake when the per-day window refuses after the per-minute window allowed", async () => {
+    const minute = allows();
+    const day = refuses();
     expect(await checkLimitWith("intake", IP, [minute, day])).toBe(false);
     expect(minute.limit).toHaveBeenCalledExactlyOnceWith("intake:1.2.3.4");
     expect(day.limit).toHaveBeenCalledExactlyOnceWith("intake:1.2.3.4");
   });
 
-  it("blocks intake when the daily window refuses", async () => {
-    expect(await checkLimitWith("intake", IP, [allows(), refuses()])).toBe(
-      false,
-    );
+  it.each([
+    { success: "false" },
+    {},
+  ])("treats %j as a refusal", async (result) => {
+    expect(await checkLimitWith("intake", IP, [answers(result)])).toBe(false);
   });
 
-  it("blocks intake when a limiter throws, logging once without the IP", async () => {
-    const error = silenceErrors();
+  it("blocks intake when a limiter throws, logging the kind and error class", async () => {
+    const error = spyOnErrors();
     expect(await checkLimitWith("intake", IP, [throws(), allows()])).toBe(
       false,
     );
     expect(error).toHaveBeenCalledOnce();
-    expect(String(error.mock.calls)).not.toContain(IP);
+    expect(error.mock.calls[0]).toContain("intake");
+    expect(error.mock.calls[0]).toContain("Error");
   });
 
   it("blocks intake when a limiter rejects", async () => {
-    const error = silenceErrors();
+    const error = spyOnErrors();
     expect(await checkLimitWith("intake", IP, [allows(), rejects()])).toBe(
       false,
     );
+    expect(error).toHaveBeenCalledOnce();
+  });
+
+  it("logs no error text: not the IPs or the token in the message", async () => {
+    class FakeUpstashError extends Error {}
+    const error = spyOnErrors();
+    const failure = new FakeUpstashError(
+      'ERR quota exceeded, command was: [["evalsha","rl:intake:198.51.100.23:1"],' +
+        '["evalsha","rl:intake:203.0.113.99:1"]] auth AXtok_live_9f8e7d6c',
+    );
+    expect(
+      await checkLimitWith("report", "198.51.100.23", [rejects(failure)]),
+    ).toBe(true);
+    expect(error).toHaveBeenCalledOnce();
+    const text = logged(error);
+    for (const secret of [
+      "198.51.100.23",
+      "203.0.113.99",
+      "tok_live_9f8e7d6c",
+    ]) {
+      expect(text).not.toContain(secret);
+    }
+    expect(error.mock.calls[0]).toContain("report");
+    expect(error.mock.calls[0]).toContain("FakeUpstashError");
+  });
+
+  it("handles a synchronous throw in a later window like a rejection, leaving no timer", async () => {
+    vi.useFakeTimers();
+    const error = spyOnErrors();
+    expect(await checkLimitWith("intake", IP, [allows(), throws()])).toBe(
+      false,
+    );
+    expect(vi.getTimerCount()).toBe(0);
     expect(error).toHaveBeenCalledOnce();
   });
 
@@ -85,7 +139,7 @@ describe("checkLimitWith", () => {
   });
 
   it("allows a report when its limiter throws", async () => {
-    const error = silenceErrors();
+    const error = spyOnErrors();
     expect(await checkLimitWith("report", IP, [throws()])).toBe(true);
     expect(error).toHaveBeenCalledOnce();
   });
@@ -111,7 +165,7 @@ describe("checkLimitWith", () => {
     ["report", true],
   ] as const)("gives up on a limiter that never answers after 1,500 ms: %s → %s", async (kind, expected) => {
     vi.useFakeTimers();
-    const error = silenceErrors();
+    const error = spyOnErrors();
     let settled = false;
     const result = checkLimitWith(
       kind,
@@ -127,6 +181,92 @@ describe("checkLimitWith", () => {
     expect(settled).toBe(true);
     expect(await result).toBe(expected);
     expect(error).toHaveBeenCalledOnce();
+    expect(error.mock.calls[0]).toContain(kind);
+    expect(error.mock.calls[0]).toContain("timeout");
+  });
+});
+
+describe("checkLimit with the real limiters", () => {
+  // A fresh module each time, because the limiters are cached in it.
+  const freshCheckLimit = async () => {
+    vi.resetModules();
+    return (await import("./ratelimit")).checkLimit;
+  };
+  const fetchGuard = vi.fn(() => Promise.reject(new Error("network in test")));
+
+  beforeEach(() => {
+    fetchGuard.mockClear();
+    vi.stubGlobal("fetch", fetchGuard);
+  });
+
+  it("blocks intake and allows reports and leads when Upstash is not configured", async () => {
+    vi.stubEnv("UPSTASH_REDIS_REST_URL", undefined);
+    vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", undefined);
+    const error = spyOnErrors();
+    const checkLimit = await freshCheckLimit();
+    await expect(checkLimit("intake", IP)).resolves.toBe(false);
+    await expect(checkLimit("report", IP)).resolves.toBe(true);
+    await expect(checkLimit("lead", IP)).resolves.toBe(true);
+    expect(error).not.toHaveBeenCalled();
+    expect(fetchGuard).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      "a pasted redis URL with a password",
+      "rediss://default:s3cret-pw@eu1-fake.upstash.io:6379",
+    ],
+    ["a URL with a trailing newline", "https://eu1-fake.upstash.io\n"],
+  ])("treats %s as not configured, logging once without the URL or token", async (_, url) => {
+    vi.stubEnv("UPSTASH_REDIS_REST_URL", url);
+    vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", "tok_secret_123");
+    const error = spyOnErrors();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const checkLimit = await freshCheckLimit();
+
+    await expect(checkLimit("intake", IP)).resolves.toBe(false);
+    await expect(checkLimit("report", IP)).resolves.toBe(true);
+    await expect(checkLimit("lead", IP)).resolves.toBe(true);
+
+    expect(error).toHaveBeenCalledOnce();
+    const text = `${logged(error)}\n${logged(warn)}`;
+    for (const secret of ["eu1-fake", "s3cret-pw", "tok_secret_123"]) {
+      expect(text).not.toContain(secret);
+    }
+    expect(fetchGuard).not.toHaveBeenCalled();
+  });
+});
+
+describe("limiterOptions", () => {
+  const all = KINDS.flatMap((kind) => limiterOptions(kind));
+
+  it("gives every kind and window its own prefix", () => {
+    const prefixes = all.map((options) => options.prefix);
+    expect(prefixes).toHaveLength(4);
+    expect(new Set(prefixes).size).toBe(prefixes.length);
+  });
+
+  it("turns the library's own fail-open timeout off for every limiter", () => {
+    for (const options of all) expect(options.timeout).toBe(0);
+  });
+
+  it.each(
+    KINDS,
+  )("matches LIMITS_BY_KIND for %s, shortest window first", (kind) => {
+    const { windows } = LIMITS_BY_KIND[kind];
+    expect(
+      limiterOptions(kind).map(({ requests, window }) => ({
+        requests,
+        window,
+      })),
+    ).toEqual(
+      windows.map(({ requests, seconds }) => ({
+        requests,
+        window: `${seconds} s`,
+      })),
+    );
+    const seconds = windows.map((w) => w.seconds);
+    expect(seconds).toEqual([...seconds].sort((a, b) => a - b));
   });
 });
 
@@ -164,6 +304,12 @@ describe("clientIp", () => {
 
   it("falls back to x-real-ip", () => {
     expect(clientIp(new Headers({ "x-real-ip": "198.51.100.4" }))).toBe(
+      "198.51.100.4",
+    );
+  });
+
+  it("trims x-real-ip", () => {
+    expect(clientIp(new Headers({ "x-real-ip": "  198.51.100.4  " }))).toBe(
       "198.51.100.4",
     );
   });
