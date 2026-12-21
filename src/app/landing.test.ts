@@ -62,6 +62,26 @@ test("the FAQ has five questions, including the two the brief requires", () => {
   expect(questions).toContain("How accurate is this?");
 });
 
+// Claims the code must back: no email count (two submits at the same
+// instant can both send), and what the engine does with long prompts and
+// short cached prefixes.
+test("the FAQ states the email, long-prompt and caching rules as the code has them", () => {
+  const answer = (q: string) => FAQ.find((f) => f.q === q)?.a.join("\n") ?? "";
+  const stored = answer("Is my data stored?");
+  expect(stored).toContain(
+    "You are sent your report's link by email, through our email provider, Resend.",
+  );
+  expect(stored).not.toMatch(/one email|at most/);
+  const accuracy = answer("How accurate is this?");
+  expect(accuracy).toContain(
+    "Your token counts are used for every model, though tokenizers and reasoning output differ between models, so a figure can move either way. A model that charges more for long prompts is never recommended for a line longer than its threshold; if the model you run today has such a band, it is still priced at the base rate and the line gets a warning, so today's cost is understated there. DeepSeek's off-peak prices are not modelled.",
+  );
+  expect(accuracy).toMatch(
+    / A repeated prefix shorter than the provider's minimum cacheable length gets no caching\.$/,
+  );
+  expect(accuracy).not.toContain("Also not modelled");
+});
+
 test("LANDING_COPY.md holds every string in landing.ts, word for word", () => {
   const md = readFileSync(
     new URL("../../LANDING_COPY.md", import.meta.url),

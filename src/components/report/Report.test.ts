@@ -104,6 +104,45 @@ describe("report element IDs", () => {
   });
 });
 
+// The page's text, tags removed (a figure sits in its own span) and the
+// apostrophe React escapes put back.
+const text = (r: EngineResult) =>
+  renderToStaticMarkup(
+    createElement(Report, {
+      result: r,
+      workload,
+      modelNames: modelNamesFrom(engineData.snapshot),
+      idPrefix: "report-AAAAAAAAAAAA",
+    }),
+  )
+    .replace(/<[^>]+>/g, "")
+    .replaceAll("&#x27;", "'");
+
+// The engine routes a share of all requests: the share judged easy.
+it("a routed line says the easy share of requests goes to the routed model", () => {
+  const routed = {
+    ...result,
+    lines: result.lines.map((l, i) =>
+      i === 0 ? { ...l, routedModelId: "gpt-6-luna", routedShare: 0.3 } : l,
+    ),
+  };
+  expect(text(routed)).toContain(
+    "Route the easy 30% of requests to GPT-6 Luna.",
+  );
+});
+
+it("the Meterline block names its discount and nothing outside the tool", () => {
+  const prominent = {
+    ...result,
+    flags: { ...result.flags, meterlineProminent: true },
+  };
+  const page = text(prominent);
+  expect(page).toContain(
+    "Assumes Meterline's discount is a flat 20% off list price.",
+  );
+  expect(page).not.toMatch(/brief|assignment|take-home/i);
+});
+
 // The efficient block offers a stored request, not an alert nothing sends.
 it("the efficient block says the request is kept and not automated yet", () => {
   expect(markup("report-AAAAAAAAAAAA")).toContain(

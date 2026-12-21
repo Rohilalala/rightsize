@@ -100,7 +100,7 @@ export function MeterlineBlock(props: {
         )}
       </p>
       <p className="mt-1 text-[13px] text-muted">
-        Assumes a flat {pct} off list price, as stated in this tool's brief.
+        Assumes Meterline's discount is a flat {pct} off list price.
       </p>
       <a
         href={`#${props.idPrefix}-save`}

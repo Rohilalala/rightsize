@@ -90,11 +90,11 @@ export function LineBreakdown(props: {
 
       {line.routedModelId !== null && (
         <p className="mt-4 font-medium">
-          Route{" "}
+          Route the easy{" "}
           <span className="font-mono tabular-nums">
             {formatPct(line.routedShare)}
           </span>{" "}
-          of easy requests to {name(line.routedModelId)}.
+          of requests to {name(line.routedModelId)}.
         </p>
       )}
       <p className="mt-4">{line.reason}</p>

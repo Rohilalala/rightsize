@@ -31,7 +31,7 @@ export function Report(props: {
       >
         <GradeBadge
           grade={grade}
-          verdict={verdict(result)}
+          verdict={verdict(result, props.workload)}
           idPrefix={idPrefix}
         />
         <div className="border-t border-hairline pt-6 sm:pt-8">

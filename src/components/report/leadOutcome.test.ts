@@ -13,7 +13,7 @@ vi.mock("@/server/db/client", () => ({
 }));
 
 const SUCCESS =
-  "Saved. We are emailing you the link now. If it does not arrive, this page's address is your report, so keep it.";
+  "Saved. We will try to email you the link. This page's address is your report, so keep it.";
 
 describe("leadOutcome: what the form shows for an answer", () => {
   test("every success shows the one sentence, whatever happened to the email", async () => {

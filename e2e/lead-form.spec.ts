@@ -15,7 +15,7 @@ import {
 // these tests check what the visitor sees and what `leads` holds.
 
 const SAVED =
-  "Saved. We are emailing you the link now. If it does not arrive, this page's address is your report, so keep it.";
+  "Saved. We will try to email you the link. This page's address is your report, so keep it.";
 const CALL = "I would like a call with Meterline about committed capacity";
 
 const field = (form: Locator, name: string) =>
