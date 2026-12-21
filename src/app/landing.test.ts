@@ -81,12 +81,20 @@ test("the FAQ states the email, long-prompt and caching rules as the code has th
   );
   expect(stored).not.toMatch(/gateway/i);
   const accuracy = answer("How accurate is this?");
-  expect(accuracy).toContain(
-    "Your token counts are used for every model, though tokenizers and reasoning output differ between models, so a figure can move either way. Other than the model you run today, no model is recommended for a line longer than its long-prompt threshold, or for requests that would not fit in its context window. If the model you run today is past either, it is still priced at its base rate and the line says so, which understates today's cost. DeepSeek's off-peak prices are not modelled.",
+  const [, , , limits, readings] =
+    FAQ.find((f) => f.q === "How accurate is this?")?.a ?? [];
+  expect(limits).toBe(
+    "Your token counts are used for every model, though tokenizers and reasoning output differ between models, so a figure can move either way. Other than the model you run today, no model is recommended for a prompt longer than its long-prompt threshold or for requests that would not fit its context window or published input limit: if your requests would not fit the model you run today, the form asks you to correct the line, and if your prompts are only past its long-prompt price band, it is priced at its base rate and the line says so, which understates today's cost.",
   );
-  expect(accuracy).toMatch(
-    / A repeated prefix shorter than the provider's minimum cacheable length gets no caching\.$/,
+  expect(readings).toBe(
+    "Where a provider does not publish a number or words a rule two ways, today's setup is priced at the reading that makes today's bill lowest and every alternative at a cautious one, so these readings never make today's bill look higher, though an alternative can still cost more than shown. Routing shares are conservative judgments, with none for agentic work. Two things can still make a saving look too high: every request in a line is assumed to share one cached prefix, and when part of a line is routed away from a model with no published cache lifetime, the saving can be high by up to about 5% of the caching discount today's bill gets on that line. DeepSeek's off-peak prices are not modelled; PRICING_SOURCES.md lists every assumption in full.",
   );
+  // At most six sentences between them, for a reader who distrusts
+  // calculators; the full list is PRICING_SOURCES.md.
+  expect(`${limits} ${readings}`.match(/[.!?](\s|$)/g)).toHaveLength(6);
+  // The engine no longer prices today's setup with a 5-minute lifetime or
+  // without caching on batched requests (cost.ts `Stance`).
+  expect(accuracy).not.toMatch(/5-minute|no caching on batched/);
   expect(accuracy).not.toContain("Also not modelled");
   // Today's model stays in the report even past either limit.
   expect(accuracy).not.toMatch(/is never recommended/);
