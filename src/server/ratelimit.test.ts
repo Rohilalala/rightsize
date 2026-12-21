@@ -206,16 +206,45 @@ describe("checkLimit with the real limiters", () => {
     vi.stubGlobal("fetch", fetchGuard);
   });
 
-  it("blocks intake and allows reports and leads when Upstash is not configured", async () => {
-    vi.stubEnv("UPSTASH_REDIS_REST_URL", undefined);
-    vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", undefined);
+  it.each([
+    ["both", undefined, undefined],
+    ["the token", "https://eu1-fake.upstash.io", undefined],
+    ["the URL", "", "tok_secret_123"],
+  ])("blocks intake and allows reports and leads when %s is missing, warning once per process", async (_, url, token) => {
+    vi.stubEnv("UPSTASH_REDIS_REST_URL", url);
+    vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", token);
     const error = spyOnErrors();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const checkLimit = await freshCheckLimit();
     await expect(checkLimit("intake", IP)).resolves.toBe(false);
     await expect(checkLimit("report", IP)).resolves.toBe(true);
     await expect(checkLimit("lead", IP)).resolves.toBe(true);
+    await expect(checkLimit("intake", IP)).resolves.toBe(false);
+    expect(warn.mock.calls).toEqual([
+      [
+        "Rate limiting is not configured: AI intake is blocked; report and lead limits are off.",
+      ],
+    ]);
     expect(error).not.toHaveBeenCalled();
     expect(fetchGuard).not.toHaveBeenCalled();
+  });
+
+  it("does not warn about configuration when both variables are set", async () => {
+    vi.useFakeTimers();
+    vi.stubEnv("UPSTASH_REDIS_REST_URL", "https://eu1-fake.upstash.io");
+    vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", "tok_secret_123");
+    const error = spyOnErrors();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const checkLimit = await freshCheckLimit();
+    // The stubbed fetch refuses, so the check fails closed; only the
+    // configuration warning matters here.
+    const result = checkLimit("intake", IP);
+    await vi.advanceTimersByTimeAsync(1500);
+    await expect(result).resolves.toBe(false);
+    expect(warn).not.toHaveBeenCalled();
+    expect(error.mock.calls.flat().map(String).join("\n")).not.toContain(
+      "not configured",
+    );
   });
 
   it.each([

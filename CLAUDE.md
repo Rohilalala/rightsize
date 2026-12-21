@@ -11,6 +11,7 @@ Take-home build: a web app that grades an LLM workload's spend and shows sourced
 - `npm run typecheck` — `next typegen && tsc --noEmit`
 - `npm test` — Vitest; no secrets, no network
 - `npm run build` — production build
+- `npm run eval:intake` — real model calls for choosing `INTAKE_MODEL`; spends gateway budget (see `src/intake/CLAUDE.md`)
 
 ## Debug
 - Dev server says Ready but every request hangs: `rm -rf .next`, restart.
@@ -26,4 +27,4 @@ Take-home build: a web app that grades an LLM workload's spend and shows sourced
 - Commits: Conventional Commits, no AI trailers.
 
 ## Last updated
-2026-12-18
+2026-12-21

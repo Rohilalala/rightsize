@@ -12,7 +12,8 @@
     "test": "vitest run",
     "gen:docs": "vitest run scripts/gen-docs.test.ts -u",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate"
+    "db:migrate": "drizzle-kit migrate",
+    "eval:intake": "RUN_INTAKE_EVAL=1 vitest run scripts/eval-intake.test.ts"
   },
   "dependencies": {
     "@upstash/ratelimit": "^2.2.4",

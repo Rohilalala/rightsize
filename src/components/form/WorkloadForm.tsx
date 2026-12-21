@@ -6,7 +6,7 @@ import { type DraftWorkload, LIMITS, type Workload } from "@/schema/workload";
 import { emptyLine, type ModelChoice, toWorkload } from "./draft";
 import { LineEditor } from "./LineEditor";
 
-const button =
+export const button =
   "min-h-11 rounded-lg px-5 font-medium transition-[color,background-color] duration-150 motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50";
 
 export function WorkloadForm(props: {

@@ -104,7 +104,12 @@ export function limiterOptions(kind: LimitKind) {
 function buildRealLimiters(): Record<LimitKind, Limiter[]> | null {
   const url = process.env.UPSTASH_REDIS_REST_URL;
   const token = process.env.UPSTASH_REDIS_REST_TOKEN;
-  if (!url || !token) return null;
+  if (!url || !token) {
+    console.warn(
+      "Rate limiting is not configured: AI intake is blocked; report and lead limits are off.",
+    );
+    return null;
+  }
   try {
     const redis = new Redis({ url, token });
     const build = (kind: LimitKind) =>

@@ -12,7 +12,7 @@ All application code. `engine/` is the pure cost engine; everything else wraps i
 
 ## Landmines
 - `engine/` imports only from `engine/`, `schema/`, and `data/`.
-- Server-only code (`server/`, `intake/call.ts`) must never be imported by a client component.
+- Server-only code (`server/`, `intake/call.ts`) must never be imported by a client component; from `intake/` the browser gets only `intake/shared.ts`.
 
 ## Last updated
-2026-12-18
+2026-12-21

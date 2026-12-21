@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { DraftWorkload, Workload } from "@/schema/workload";
+import type { DraftLine, DraftWorkload, Workload } from "@/schema/workload";
+import { DescribeBox } from "./DescribeBox";
 import { clearUnknownModels, emptyLine, type ModelChoice } from "./draft";
+import { mergeLines } from "./merge";
 import { forSave, parseSaved, STORAGE_KEY, serialize } from "./saved";
 import { WorkloadForm } from "./WorkloadForm";
 
@@ -46,10 +48,19 @@ export function Calculator({ models }: { models: ModelChoice[] }) {
     }
   }
 
+  // Lines read by the AI helper go into the form; nothing is calculated.
+  function fill(lines: DraftLine[]): number {
+    if (draft === null) return lines.length;
+    const merged = mergeLines(draft, lines, models);
+    change(merged.draft);
+    return merged.leftOut;
+  }
+
   const n = ready?.lines.length ?? 0;
   return (
     <>
-      <div inert={draft === null}>
+      <div inert={draft === null} className="flex flex-col gap-6">
+        <DescribeBox onFill={fill} />
         <WorkloadForm
           draft={draft ?? FIRST_RENDER}
           onChange={change}

@@ -16,7 +16,7 @@ const errorId = (id: string) => `${id}-error`;
 export function Badge() {
   return (
     <span className="inline-flex h-5 items-center justify-center rounded-full bg-warning-tint px-2 text-center text-xs font-medium text-warning-ink">
-      default, please check
+      please check
     </span>
   );
 }

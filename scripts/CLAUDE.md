@@ -1,11 +1,12 @@
 # scripts
 
 ## Purpose
-Build-time scripts. `gen-docs.ts` turns the engine data into the root documents `PRICING_SOURCES.md` and `MODEL_TIERS.md`, so they cannot disagree with the code.
+Build-time scripts. `gen-docs.ts` turns the engine data into the root documents `PRICING_SOURCES.md` and `MODEL_TIERS.md`, so they cannot disagree with the code. `eval-intake.test.ts` runs `intake-samples.json` against real models to choose `INTAKE_MODEL`.
 
 ## Run / test
 - `npm run gen:docs` — regenerate both files (runs `gen-docs.test.ts` with `-u`)
-- `npx vitest run scripts` — check the committed files still match the data
+- `npx vitest run scripts` — check the committed files still match the data, and that the intake samples parse
+- `AI_GATEWAY_API_KEY=… INTAKE_EVAL_MODELS=provider/a,provider/b npm run eval:intake` — real model calls, one table per model (spends gateway budget)
 
 ## Debug
 - `npm test` fails with a diff on `PRICING_SOURCES.md` or `MODEL_TIERS.md`: the data or the template changed. Run `npm run gen:docs`, read the diff, commit both files.
@@ -13,6 +14,8 @@ Build-time scripts. `gen-docs.ts` turns the engine data into the root documents 
 - A generated file is missing: the snapshot test fails rather than recreating it. Restore it from git, or create it empty and run `npm run gen:docs`.
 
 ## Landmines
+- The eval part of `eval-intake.test.ts` is skipped unless `RUN_INTAKE_EVAL=1` (set only by `npm run eval:intake`), so `npm test` and CI never call a model. Vitest does not read `.env.local`; pass the key on the command line.
+- Sample expectations are loose on purpose: each `checks` entry must match a different returned line, in any order, and a property left out is not checked.
 - Never edit the two generated files by hand; edit `src/data/` or `scripts/templates/model-tiers.md`.
 - `toMatchFileSnapshot` alone would write a missing file and pass outside CI; the tests check that both files exist first, so keep that check.
 - The template prose states facts taken from the data (the two small Mistral models are not recommended anywhere, no small model has a RAG tier, agentic routing is 0%). Re-read it whenever tiers or routing shares change.

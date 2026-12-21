@@ -1,14 +1,15 @@
 # components
 
 ## Purpose
-UI. `form/` is the workload form (client): `Calculator` owns the draft and local storage, `WorkloadForm` and `LineEditor` render it, and `draft.ts` / `saved.ts` hold the pure logic. `report/` is the report view (server components only): `Report` renders an `EngineResult`, and `format.ts` / `view.ts` hold the pure logic. Task, quality, and tier wording lives in `src/schema/labels.ts`, shared with the engine.
+UI. `form/` is the workload form (client): `Calculator` owns the draft and local storage, `DescribeBox` (the optional AI helper), `WorkloadForm` and `LineEditor` render it, and `draft.ts` / `saved.ts` / `merge.ts` hold the pure logic. `report/` is the report view (server components only): `Report` renders an `EngineResult`, and `format.ts` / `view.ts` hold the pure logic. Task, quality, and tier wording lives in `src/schema/labels.ts`, shared with the engine.
 
 ## Run / test
 - `npx vitest run src/components` — pure helper tests (no DOM library; test helpers, not components)
 - `npm run dev` — check the form in a browser at `/`; the report needs a server page that renders `<Report result workload modelNames />` (build the result with `runEngine(workload, engineData)`, the names with `modelNamesFrom(snapshot)`)
 
 ## Debug
-- Saved form lives in local storage under `workload:v1`; delete that key to start empty.
+- Saved form lives in local storage under `workload:v1`; delete that key to start empty. The AI helper's text lives under `describe:v1`.
+- The AI helper says "switched off" locally: `/api/intake` answers `disabled` without `INTAKE_MODEL` and `AI_GATEWAY_API_KEY` (see `intake/CLAUDE.md`).
 - A saved value that fails `draftWorkloadSchema` as a whole is ignored silently and the form starts empty.
 
 ## Landmines
@@ -34,6 +35,10 @@ UI. `form/` is the workload form (client): `Calculator` owns the draft and local
 - The upright chart shows from a 40rem container and the sideways one is capped at 360 px, so 13-unit chart text stays between 11 and 16 px. Change `W`, `MW`, the 40rem switch, or the cap together.
 - Formulas are shown once per report (`HowPriced`, from `formulas()`); a line's math trail has only inputs, sources, and dates.
 - Math-input row styles sit on the table (`[&_th]:…`), not on each row: a ten-line report has over a thousand rows, and every class string is repeated in the page payload.
+- Client files import from `intake/` only `shared.ts` (types, messages, `readIntakeResponse`); anything else would ship the prompt or server code to the browser.
+- AI-filled lines go through `mergeLines` (`merge.ts`): they replace an untouched form (one line, no model, no volume, no label) and otherwise follow the visitor's lines up to 10; unknown models are cleared. Nothing is calculated until the visitor presses Calculate.
+- `DescribeBox` calls the latest `onFill` (kept in a ref): the answer can take ten seconds, and the visitor may edit the form meanwhile.
+- The "please check" badge marks both table defaults and values the AI helper assumed.
 
 ## Last updated
 2026-12-21
