@@ -1,11 +1,15 @@
 "use server";
 
+import { headers } from "next/headers";
 import { engineData } from "@/data";
 import {
   type CreateReportResult,
   createReportWith,
 } from "@/server/create-report";
-import { newReportId, reportStore } from "@/server/reports";
+import { sendReportEmail, siteOrigin } from "@/server/email";
+import { leadStore, type SaveLeadResult, saveLeadWith } from "@/server/leads";
+import { checkLimit, clientIp } from "@/server/ratelimit";
+import { getReport, newReportId, reportStore } from "@/server/reports";
 
 export async function createReport(
   input: unknown,
@@ -14,8 +18,36 @@ export async function createReport(
     store: reportStore,
     newId: newReportId,
     data: engineData,
-    // Placeholder, closed in production: the per-IP limiter replaces it in the
-    // next task. No client component may import this action before then.
-    allow: async () => process.env.NODE_ENV !== "production",
+    allow: async () => checkLimit("report", clientIp(await headers())),
+  });
+}
+
+export async function saveLead(input: unknown): Promise<SaveLeadResult> {
+  const requestHeaders = await headers();
+  return saveLeadWith(input, {
+    store: leadStore,
+    allow: () => checkLimit("lead", clientIp(requestHeaders)),
+    // ponytail: the report is read twice (here and in sendEmail); pass it
+    // through if lead volume ever makes that matter.
+    reportExists: async (id) => (await getReport(id)) !== null,
+    sendEmail: async (to, id, kind) => {
+      const report = await getReport(id);
+      // NEXT_PUBLIC_SITE_URL is inlined at build time, on the server too.
+      const origin = siteOrigin(
+        process.env.NEXT_PUBLIC_SITE_URL,
+        requestHeaders.get("host"),
+      );
+      if (!origin)
+        console.error("NEXT_PUBLIC_SITE_URL is not set: no report email.");
+      if (!report || !origin) return false;
+      const { grade, totals } = report.result;
+      return sendReportEmail(to, {
+        reportUrl: `${origin}/r/${id}`,
+        kind,
+        letter: grade.letter,
+        score: grade.score,
+        annualSavings: totals.annualSavings,
+      });
+    },
   });
 }

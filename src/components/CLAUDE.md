@@ -1,7 +1,7 @@
 # components
 
 ## Purpose
-Client UI. `form/` is the workload form: `Calculator` owns the draft and local storage, `WorkloadForm` and `LineEditor` render it, and `draft.ts` / `saved.ts` hold the pure logic.
+Client UI. `form/` is the workload form: `Calculator` owns the draft and local storage, `WorkloadForm` and `LineEditor` render it, and `draft.ts` / `saved.ts` hold the pure logic. `report/LeadForm.tsx` is the email capture shown below a report's results.
 
 ## Run / test
 - `npx vitest run src/components` — pure helper tests (no DOM library; test helpers, not components)
@@ -10,6 +10,7 @@ Client UI. `form/` is the workload form: `Calculator` owns the draft and local s
 ## Debug
 - Saved form lives in local storage under `workload:v1`; delete that key to start empty.
 - A saved value that fails `draftWorkloadSchema` as a whole is ignored silently and the form starts empty.
+- `LeadForm` without a database: pass a stub Server Action as its `action` prop on a temporary page (never committed); the real `saveLead` answers `"server"` when `DATABASE_URL` is unset.
 
 ## Landmines
 - Never make a line ID (`newId()` in `draft.ts`: `crypto.randomUUID()`, or `getRandomValues` on plain-HTTP origins where `randomUUID` is missing) during render: the home page is prerendered (Cache Components), and Next treats it as a prerender error (`node_modules/next/dist/docs/messages/next-prerender-crypto-client.md`). Line IDs are made in effects or event handlers.
@@ -18,6 +19,8 @@ Client UI. `form/` is the workload form: `Calculator` owns the draft and local s
 - Saving is per line (`forSave` in `saved.ts`): a line valid on its own is saved as it is; an invalid line (only possible as an emptied token field, which is `NaN` in the draft) keeps its last saved version, or an empty line with the same id. One bad field never blocks saving the other lines.
 - Whole-number fields round and clamp on input (`wholeNumber` in `draft.ts`, bounds from `LIMITS` in `schema/workload.ts`), so the draft never holds a fraction, a negative, or an over-limit value.
 - A saved model that is no longer in the catalogue is cleared on load (`clearUnknownModels`), so the user chooses again instead of carrying an unknown ID.
+- `LeadForm` imports nothing from `server/` but the `saveLead` action; its outer element keeps `id="save"`, which report links point to. Render it only after results are shown.
+- The lead form's honeypot (`website`) is off-screen, `aria-hidden`, `tabIndex={-1}`, `autoComplete="off"`, never `display:none` or `type="hidden"` (simple bots skip those). A filled honeypot gets a normal-looking success and nothing is stored.
 - Theme colours are the names in `app/globals.css` `@theme`; no raw hex in components.
 
 ## Last updated

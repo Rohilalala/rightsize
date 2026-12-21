@@ -78,8 +78,18 @@ export type DraftWorkload = z.infer<typeof draftWorkloadSchema>;
 
 export const leadSchema = z.object({
   email: z.email().max(254),
-  company: z.string().max(120).optional(),
-  role: z.string().max(120).optional(),
+  company: z
+    .string()
+    .max(120)
+    .regex(noControl)
+    .refine(isWellFormedText)
+    .optional(),
+  role: z
+    .string()
+    .max(120)
+    .regex(noControl)
+    .refine(isWellFormedText)
+    .optional(),
   spendBand: z.enum(["<1k", "1k-10k", "10k-50k", "50k+"]).optional(),
   kind: z.enum(["save_report", "price_alert"]),
   wantsCall: z.boolean(),

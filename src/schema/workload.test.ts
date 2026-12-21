@@ -158,6 +158,32 @@ describe("leadSchema", () => {
     expect(result.success).toBe(false);
     expect(result.error?.issues[0]?.path).toEqual(["email"]);
   });
+
+  // Same rules as a workload label: no control character, no lone surrogate.
+  it.each([
+    ["company", "Ac\u0000me"],
+    ["company", "Ac\nme"],
+    ["company", "Ac\u007Fme"],
+    ["company", "Ac\uD800me"],
+    ["role", "C\u0007TO"],
+    ["role", "CTO\uDC00"],
+  ])("rejects %s %j", (field, value) => {
+    const result = leadSchema.safeParse({ ...lead, [field]: value });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual([field]);
+  });
+
+  it.each([
+    "Société Générale",
+    "Müller & Söhne GmbH",
+    "株式会社テスト",
+    "टाटा",
+    "Acme 🚀",
+  ])("accepts the company and role %j", (text) => {
+    expect(
+      leadSchema.safeParse({ ...lead, company: text, role: text }).success,
+    ).toBe(true);
+  });
 });
 
 describe("isWellFormedText", () => {
