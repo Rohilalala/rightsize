@@ -40,6 +40,7 @@ import {
   TypeValidationError,
 } from "ai";
 import { snapshot } from "@/data/snapshots/2026-12-20";
+import { LIMITS_BY_KIND } from "@/server/ratelimit";
 import { buildPrompt, catalogueFor } from "./prompt";
 import { intakeOutputSchema } from "./schema";
 
@@ -52,17 +53,45 @@ export const MAX_INPUT_TOKENS = 20_000;
 
 const INSTRUCTIONS = buildPrompt(catalogueFor(snapshot));
 
+// The most the intake may cost in a day at worst: intake_all's calls, each
+// at worstCaseCallCost. A model over it is never called.
+export const MAX_DAILY_SPEND = 0.45;
+
+// The last INTAKE_MODEL logged as switching the intake off, so each is
+// logged once per process.
+let offLogged: string | undefined;
+
 // Which key and model the intake uses, or null when it is not configured.
 // Blank or whitespace-only values count as unset. With both keys set, OpenAI
 // wins: it is the owner's funded key, whose prepaid balance is the hard cap.
+// The model must be priced in the snapshot and fit the daily cap; otherwise
+// the intake is off (the visitor is told it is switched off), on either
+// path, so a dearer model can never be deployed past the cap by mistake.
 export function intakeConfig() {
   const model = process.env.INTAKE_MODEL?.trim();
   const openai = process.env.OPENAI_API_KEY?.trim();
   const gateway = process.env.AI_GATEWAY_API_KEY?.trim();
   if (!model) return null;
-  if (openai) return { provider: "openai" as const, apiKey: openai, model };
-  if (gateway) return { provider: "gateway" as const, apiKey: gateway, model };
-  return null;
+  const key = openai
+    ? { provider: "openai" as const, apiKey: openai }
+    : gateway
+      ? { provider: "gateway" as const, apiKey: gateway }
+      : null;
+  if (!key) return null;
+  const daily = worstCaseDailySpend(model);
+  if (daily === undefined || daily > MAX_DAILY_SPEND) {
+    if (offLogged !== model) {
+      offLogged = model;
+      console.warn(
+        daily === undefined
+          ? "Intake is off: INTAKE_MODEL has no price in the snapshot"
+          : "Intake is off: INTAKE_MODEL costs more than the daily cap allows",
+        model,
+      );
+    }
+    return null;
+  }
+  return { ...key, model };
 }
 
 // The price snapshot's entry for an intake model ID; a gateway ID
@@ -83,6 +112,13 @@ export function worstCaseCallCost(modelId: string): number | undefined {
   return (
     (MAX_INPUT_TOKENS * inputPerM + MAX_OUTPUT_TOKENS * m.outputPerM) / 1e6
   );
+}
+
+// A day of worst-case calls on `modelId`: every call intake_all allows.
+export function worstCaseDailySpend(modelId: string): number | undefined {
+  const perCall = worstCaseCallCost(modelId);
+  const [{ requests }] = LIMITS_BY_KIND.intake_all.windows;
+  return perCall === undefined ? undefined : requests * perCall;
 }
 
 // One model call; returns the parsed object and the token usage the SDK

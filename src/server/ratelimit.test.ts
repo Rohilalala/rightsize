@@ -454,13 +454,16 @@ describe("LIMITS_BY_KIND", () => {
 // output cap fails this until the daily total is lowered to fit.
 describe("intake_all's size", () => {
   it("keeps a day of worst-case calls on the suggested model within $0.45", async () => {
-    const { worstCaseCallCost } = await import("@/intake/call");
+    const { MAX_DAILY_SPEND, worstCaseCallCost } = await import(
+      "@/intake/call"
+    );
+    expect(MAX_DAILY_SPEND).toBe(0.45);
     const env = readFileSync(new URL("../../.env.example", import.meta.url));
     const model = /^INTAKE_MODEL=(\S+)$/m.exec(String(env))?.[1] ?? "";
     const perCall = worstCaseCallCost(model);
     if (perCall === undefined) throw new Error(`${model} is not priced`);
     const [{ requests }] = LIMITS_BY_KIND.intake_all.windows;
-    expect(requests * perCall).toBeLessThanOrEqual(0.45);
+    expect(requests * perCall).toBeLessThanOrEqual(MAX_DAILY_SPEND);
     // The figures the comment at intake_all states (gpt-6-luna on the
     // 2026-12-20 snapshot), so it cannot go stale silently.
     expect(perCall).toBeCloseTo(0.00325, 10);

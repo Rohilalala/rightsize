@@ -15,9 +15,11 @@ vi.mock("server-only", () => ({}));
 const {
   classifyIntakeError,
   intakeConfig,
+  MAX_DAILY_SPEND,
   modelPrice,
   runIntake,
   worstCaseCallCost,
+  worstCaseDailySpend,
 } = await import("@/intake/call");
 
 // Loose expectations: each check must match a different returned line, in
@@ -184,6 +186,9 @@ function planEval(
     .filter(Boolean);
   const models = listed.length ? listed : [suggested].filter(Boolean);
   const cost = worstCaseRunCost(models, samples);
+  const unaffordable = models.find(
+    (m) => (worstCaseDailySpend(m) ?? 0) > MAX_DAILY_SPEND,
+  );
   const summary = `Intake eval: ${models.join(", ") || "no model"}, ${samples} samples each, worst-case cost ${cost === undefined ? "unknown" : `$${cost.toFixed(4)}`} (the limit is $${MAX_RUN_COST}).`;
   const refusal = !models.length
     ? "no model: set INTAKE_EVAL_MODELS, or INTAKE_MODEL in .env.example"
@@ -191,9 +196,11 @@ function planEval(
       ? "a model has no snapshot price, so nothing bounds the cost"
       : cost > MAX_RUN_COST
         ? `over the $${MAX_RUN_COST} limit`
-        : env.INTAKE_EVAL_CONFIRM !== "yes"
-          ? "not confirmed: run it again with INTAKE_EVAL_CONFIRM=yes to spend up to that much"
-          : null;
+        : unaffordable
+          ? `${unaffordable} costs more than the daily cap allows, so the app would not call it; lower intake_all first`
+          : env.INTAKE_EVAL_CONFIRM !== "yes"
+            ? "not confirmed: run it again with INTAKE_EVAL_CONFIRM=yes to spend up to that much"
+            : null;
   return { models, summary, refusal };
 }
 
@@ -238,6 +245,12 @@ describe("intake eval costs", () => {
     expect(
       planEval({ ...yes, INTAKE_EVAL_MODELS: "gpt-6.3-astra" }, 17, "").refusal,
     ).toMatch(/over the \$0\.25 limit/);
+    // The app switches the intake off for a model over the daily cap
+    // (intakeConfig), so the eval says so before spending anything:
+    // 138 × $0.0039 on gpt-4o-mini is $0.54 a day.
+    expect(
+      planEval({ ...yes, INTAKE_EVAL_MODELS: "gpt-4o-mini" }, 17, "").refusal,
+    ).toMatch(/gpt-4o-mini costs more than the daily cap allows/);
     const unpriced = planEval(
       { ...yes, INTAKE_EVAL_MODELS: "x/unknown" },
       17,

@@ -182,7 +182,7 @@ describe("callIntake through the SDK, with fetch replaced", () => {
     // The gateway path, whatever the shell exports.
     vi.stubEnv("OPENAI_API_KEY", "");
     vi.stubEnv("AI_GATEWAY_API_KEY", "test-key-not-real");
-    vi.stubEnv("INTAKE_MODEL", "test/small-model");
+    vi.stubEnv("INTAKE_MODEL", "openai/gpt-6-luna");
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -210,7 +210,7 @@ describe("callIntake through the SDK, with fetch replaced", () => {
     const [{ url, body, headers }] = sent;
     expect(url).toMatch(/^https:\/\/ai-gateway\.vercel\.sh\/.*language-model$/);
     expect(headers.get("authorization")).toBe("Bearer test-key-not-real");
-    expect(headers.get("ai-language-model-id")).toBe("test/small-model");
+    expect(headers.get("ai-language-model-id")).toBe("openai/gpt-6-luna");
     expect(body.maxOutputTokens).toBe(MAX_OUTPUT_TOKENS);
     expect(body.temperature).toBe(0);
     expect(body.responseFormat).toMatchObject({ type: "json" });
@@ -376,10 +376,13 @@ describe("which provider runIntake builds", () => {
       () => "failed",
     );
 
+  let warn: ReturnType<typeof vi.spyOn>;
+
   beforeEach(() => {
     sent.length = 0;
     openaiFactory.mockClear();
     gatewayFactory.mockClear();
+    warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     for (const name of ["OPENAI_API_KEY", "AI_GATEWAY_API_KEY", "INTAKE_MODEL"])
       vi.stubEnv(name, undefined);
     // Any answer will do: only the request is looked at.
@@ -397,6 +400,7 @@ describe("which provider runIntake builds", () => {
   });
 
   afterEach(() => {
+    warn.mockRestore();
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
   });
@@ -450,9 +454,59 @@ describe("which provider runIntake builds", () => {
       },
       null,
     ],
+    // The deployed model, not only the one .env.example suggests, must fit
+    // the daily cap: 138 × worstCaseCallCost within $0.45.
+    [
+      "an OpenAI model the price snapshot does not have",
+      { OPENAI_API_KEY: "sk-test", INTAKE_MODEL: "gpt-unknown" },
+      null,
+    ],
+    [
+      "an OpenAI model the daily cap cannot afford",
+      { OPENAI_API_KEY: "sk-test", INTAKE_MODEL: "gpt-6.3-astra" },
+      null,
+    ],
+    [
+      "a gateway model the price snapshot does not have",
+      { AI_GATEWAY_API_KEY: "gw-test", INTAKE_MODEL: "test/small-model" },
+      null,
+    ],
+    [
+      "a gateway model the daily cap cannot afford",
+      { AI_GATEWAY_API_KEY: "gw-test", INTAKE_MODEL: "openai/gpt-6.3-astra" },
+      null,
+    ],
   ])("with %s, intakeConfig is %j", (_, env, want) => {
     for (const [name, value] of Object.entries(env)) vi.stubEnv(name, value);
     expect(intakeConfig()).toEqual(want);
+  });
+
+  it("says once why a model switches the intake off, naming only the model", () => {
+    vi.stubEnv("OPENAI_API_KEY", "sk-test-not-real");
+    for (const [model, why] of [
+      [
+        "gpt-4o",
+        "Intake is off: INTAKE_MODEL costs more than the daily cap allows",
+      ],
+      [
+        "gpt-4o-unknown",
+        "Intake is off: INTAKE_MODEL has no price in the snapshot",
+      ],
+    ]) {
+      warn.mockClear();
+      vi.stubEnv("INTAKE_MODEL", model);
+      expect(intakeConfig()).toBe(null);
+      expect(intakeConfig()).toBe(null);
+      expect(warn).toHaveBeenCalledExactlyOnceWith(why, model);
+    }
+  });
+
+  it("builds nothing and sends nothing for a model the cap cannot afford", async () => {
+    vi.stubEnv("OPENAI_API_KEY", "sk-test-not-real");
+    vi.stubEnv("INTAKE_MODEL", "gpt-6.3-astra");
+    expect(await run()).toBe("failed");
+    expect(openaiFactory).not.toHaveBeenCalled();
+    expect(sent).toHaveLength(0);
   });
 
   it("calls OpenAI directly with the key passed explicitly and the bare model ID", async () => {
