@@ -23,9 +23,11 @@ const tile = (content: ReactNode) => (
   <div className="flex h-full min-h-0 flex-col select-text">{content}</div>
 );
 
-// A lever: its name in its colour, what it saves a month, and how much of it
-// is already captured as the meter's thin track. The words carry the values;
-// the track only shows the share.
+// A lever: its name in its colour, what is still to save with it a month,
+// and how much of it is already captured, as the meter's thin track. Each
+// number has its own words ("Still to save", "13% already captured", the old
+// gauges' phrase), so the share never reads as a share of the dollars; the
+// track only shows it.
 function LeverTile(props: { lever: Lever; saving: number; gauge: number }) {
   const { lever, saving, gauge } = props;
   const pct = capturedPct(gauge);
@@ -34,7 +36,8 @@ function LeverTile(props: { lever: Lever; saving: number; gauge: number }) {
       <p className={`text-sm font-name tracking-name ${LEVER_TEXT[lever]}`}>
         {LEVER_NAMES[lever]}
       </p>
-      <p className="mt-auto text-2xl font-medium tracking-figure tabular-nums">
+      <p className="mt-auto text-xs text-muted">Still to save</p>
+      <p className="text-2xl font-medium tracking-figure tabular-nums">
         <Money value={saving} saving />
         {!isZeroUsd(saving) && (
           <span className="text-sm font-normal text-muted">/month</span>
@@ -54,7 +57,8 @@ function LeverTile(props: { lever: Lever; saving: number; gauge: number }) {
           "Nothing left to gain"
         ) : (
           <>
-            <span className="font-mono tabular-nums">{pct}</span> captured
+            <span className="font-mono tabular-nums">{pct}</span> already
+            captured
           </>
         )}
       </p>
