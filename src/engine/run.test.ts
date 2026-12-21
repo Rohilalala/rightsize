@@ -145,9 +145,24 @@ test("never recommends a pricier model", () => {
   expect(r.recommendedModelId).toBe("small");
   expect(r.optimisedCost).toBeLessThanOrEqual(r.currentCost);
   expect(r.notes.join(" ")).toMatch(/below/i);
+  const kept =
+    "Small is rated not recommended for agentic tasks, below the tier A this line asks for. It was kept because no model that meets the requirement costs less.";
+  expect(r.options.length).toBeGreaterThan(0);
   expect(r.notes).toContain(
-    "Small is rated not recommended for agentic tasks, below the tier A this line asks for. It was kept because every model that meets the requirement costs more; the options listed for this line show the cheapest one.",
+    `${kept} The options listed for this line show the cheapest one that does.`,
   );
+  // No model rated A for agentic tasks: no options, so no pointer to them.
+  const noA = runLine(
+    { ...base, modelId: "small", task: "agentic" },
+    {
+      ...fixtureData,
+      tiers: fixtureData.tiers.filter(
+        (t) => !(t.modelId === "big" && t.task === "agentic"),
+      ),
+    },
+  );
+  expect(noA.options).toEqual([]);
+  expect(noA.notes).toContain(kept);
 });
 
 test("top three options are sorted by cost and meet the requirement", () => {

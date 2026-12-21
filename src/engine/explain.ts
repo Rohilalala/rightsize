@@ -146,11 +146,13 @@ export function reasonFor(
 }
 
 // `paid.costlier`: the steps that raised the cost (the model switch, routing);
-// `paid.by`: the later levers that absorbed it.
+// `paid.by`: the later levers that absorbed it. `hasOptions`: at least one
+// model meets the requirement.
 export function notesFor(
   line: WorkloadLine,
   r: Pick<LineResult, "recommendedModelId" | "routedModelId">,
   paid: { costlier: Lever[]; by: Lever[] },
+  hasOptions: boolean,
   data: EngineData,
 ) {
   const recId = r.recommendedModelId;
@@ -167,7 +169,7 @@ export function notesFor(
   else if (kept && tier !== undefined && !allowed.includes(tier)) {
     const rated = tier === "none" ? "not recommended" : `tier ${tier}`;
     notes.push(
-      `${cur.name} is rated ${rated} for ${line.task} tasks, below the tier ${or(allowed)} this line asks for. It was kept because every model that meets the requirement costs more; the options listed for this line show the cheapest one.`,
+      `${cur.name} is rated ${rated} for ${line.task} tasks, below the tier ${or(allowed)} this line asks for. It was kept because no model that meets the requirement costs less.${hasOptions ? " The options listed for this line show the cheapest one that does." : ""}`,
     );
   }
   const by = and(paid.by.map((l) => LEVER_WORDS[l]));

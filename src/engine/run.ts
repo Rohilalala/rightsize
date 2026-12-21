@@ -286,7 +286,13 @@ export function runLine(line: WorkloadLine, data: EngineData): LineResult {
   return {
     ...result,
     reason: reasonFor(line, result, applied, pool, data),
-    notes: notesFor(line, chosen, { costlier, by: paidOffBy }, data),
+    notes: notesFor(
+      line,
+      chosen,
+      { costlier, by: paidOffBy },
+      options.length > 0,
+      data,
+    ),
     options,
   };
 }
