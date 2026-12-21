@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { control } from "@/components/control";
 import {
   aria,
@@ -119,31 +120,35 @@ export function QualityField(props: {
       <legend className="mb-1.5 flex items-center gap-2 text-sm font-name tracking-name">
         Quality requirement {props.inferred && <Unconfirmed />}
       </legend>
-      <div className="grid gap-0.5 rounded-well bg-well p-[5px]">
+      {/* A segmented control (app/globals.css, `.segmented`): the native
+          radios stay, transparent over each option, and a highlight slides
+          to the checked one. Each label still reads "title description"; the checked
+          option's description is also shown under the track, for sight. */}
+      <div
+        className="segmented"
+        style={{ "--n": QUALITIES.length } as CSSProperties}
+      >
+        <span aria-hidden="true" className="segmented-highlight" />
         {QUALITIES.map((q) => (
-          <label
-            key={q}
-            className="flex min-h-11 cursor-pointer items-start gap-3 rounded-row px-3 py-2.5 hover:bg-ink/5 has-checked:bg-accent-tint"
-          >
+          <label key={q} className="segmented-option">
             <input
               type="radio"
               name={props.name}
               value={q}
               checked={props.value === q}
               onChange={() => props.onChange(q)}
-              className="mt-0.5 size-4 shrink-0"
+              // Transparent over the whole option: the click target, and
+              // focusable as a native radio (arrow keys, form state).
+              className="absolute inset-0 m-0 size-full cursor-pointer appearance-none opacity-0"
             />
-            <span>
-              <span className="block text-sm font-name tracking-name">
-                {QUALITY_TEXT[q][0]}
-              </span>
-              <span className="block text-[13px] text-muted">
-                {QUALITY_TEXT[q][1]}
-              </span>
-            </span>
+            {QUALITY_TEXT[q][0]}
+            <span className="sr-only"> {QUALITY_TEXT[q][1]}</span>
           </label>
         ))}
       </div>
+      <p aria-hidden="true" className="mt-1.5 text-[13px] text-muted">
+        {QUALITY_TEXT[props.value][1]}
+      </p>
     </fieldset>
   );
 }
