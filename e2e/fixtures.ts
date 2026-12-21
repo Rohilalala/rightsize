@@ -153,10 +153,21 @@ export function countActions(page: Page): { sent: number; done: number } {
   return count;
 }
 
+// The roots of the three React Bits components (src/components/reactbits).
+// They keep their own markup: the context meter's closed list is `inert` and
+// its rows are 36 px tall by design, so checks of the app's own controls skip
+// what sits inside them. Found by class: they have no role of their own.
+export const VENDOR = ".context-meter, .activity-ribbon, .magic-bento";
+
+// Elements the app made inert (the form until the saved draft is read), not
+// the meter's closed list.
+export const appInert = (page: Page): Locator =>
+  page.locator(`[inert]:not(:is(${VENDOR}) *)`);
+
 export async function openForm(page: Page): Promise<void> {
   await page.goto("/");
   // The form is inert until the saved draft is read (Calculator.tsx).
-  await expect(page.locator("[inert]")).toHaveCount(0);
+  await expect(appInert(page)).toHaveCount(0);
 }
 
 export const line = (page: Page, n: number): Locator =>

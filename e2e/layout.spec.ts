@@ -1,5 +1,12 @@
 import type { Locator, Page } from "@playwright/test";
-import { createReport, expect, leadForm, openForm, test } from "./fixtures";
+import {
+  createReport,
+  expect,
+  leadForm,
+  openForm,
+  test,
+  VENDOR,
+} from "./fixtures";
 
 // Runs in the "phone" project only (375 × 667, playwright.config.ts).
 
@@ -16,10 +23,13 @@ const buttonsAndLinks = async (scope: Locator) => [
 ];
 
 // Each target smaller than 44 × 44 px (text buttons pass the width easily;
-// an icon-sized one would not).
+// an icon-sized one would not). Controls inside the React Bits components
+// (VENDOR) are left as their authors sized them and skipped here.
 async function small(targets: Locator[]): Promise<string[]> {
   const found: string[] = [];
   for (const target of targets) {
+    if (await target.evaluate((e, roots) => !!e.closest(roots), VENDOR))
+      continue;
     const box = await target.boundingBox();
     if (!box || box.height < 44 || box.width < 44)
       found.push(

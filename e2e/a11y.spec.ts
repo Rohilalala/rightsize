@@ -42,8 +42,12 @@ async function checkStructure(page: Page): Promise<void> {
     .all()) {
     const hidden = await control.evaluate((e) => ({
       inside: !!e.closest('[aria-hidden="true"]'),
+      // An inert subtree (the context meter's closed list) is out of the
+      // tab order whatever its tabIndex.
       tabbable:
-        (e as HTMLElement).tabIndex >= 0 && !(e as HTMLInputElement).disabled,
+        (e as HTMLElement).tabIndex >= 0 &&
+        !(e as HTMLInputElement).disabled &&
+        !e.closest("[inert]"),
       html: e.outerHTML.slice(0, 120),
     }));
     if (hidden.inside)
@@ -55,14 +59,37 @@ async function checkStructure(page: Page): Promise<void> {
   }
 }
 
+// The sticky header's section menu: a landmark named "Sections", every link
+// pointing at an element on the page, and the header first in tab order
+// (the name links home, then the menu).
+async function checkMenu(page: Page): Promise<void> {
+  const nav = page.getByRole("navigation", { name: "Sections" });
+  await expect(nav).toHaveCount(1);
+  const links = await nav.getByRole("link").all();
+  expect(links.length).toBeGreaterThanOrEqual(4);
+  for (const link of links) {
+    const id = ((await link.getAttribute("href")) ?? "").slice(1);
+    await expect(page.locator(`[id="${id}"]`), id).toBeVisible();
+  }
+  await page.reload();
+  await page.keyboard.press("Tab");
+  await expect(
+    page.getByRole("banner").getByRole("link", { name: "Rightsize" }),
+  ).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(links[0]).toBeFocused();
+}
+
 test("the form and a report each have one h1, no skipped heading level, and a name on every control and link", async ({
   page,
   marker,
 }) => {
   await openForm(page);
   await checkStructure(page);
+  await checkMenu(page);
   await createReport(page, [`Structure ${marker}`, `Second ${marker}`]);
   await checkStructure(page);
+  await checkMenu(page);
 });
 
 test("the main path can be completed with the keyboard alone", async ({

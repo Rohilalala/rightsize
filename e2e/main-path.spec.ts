@@ -1,4 +1,5 @@
 import {
+  appInert,
   countActions,
   createReport,
   expect,
@@ -117,7 +118,7 @@ test("Back from a report shows the form as typed, and a reload restores the save
   await typed();
 
   await page.reload();
-  await expect(page.locator("[inert]")).toHaveCount(0);
+  await expect(appInert(page)).toHaveCount(0);
   await typed();
 });
 
@@ -212,7 +213,7 @@ test("the main path logs no console error or warning and no same-origin request 
   await createReport(page, [`Clean console ${marker}`]);
   await page.getByRole("link", { name: "Grade your own LLM bill" }).click();
   await expect(page).toHaveURL("/");
-  await expect(page.locator("[inert]")).toHaveCount(0);
+  await expect(appInert(page)).toHaveCount(0);
 
   expect(problems).toEqual([]);
 });

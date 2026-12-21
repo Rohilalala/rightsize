@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import {
+  appInert,
   createReport,
   EFFICIENT,
   expect,
@@ -63,6 +64,12 @@ async function idProblems(page: Page) {
       ...[...main.querySelectorAll('a[href^="#"]')].map((a) =>
         (a.getAttribute("href") ?? "").slice(1),
       ),
+      // The visible page's section menu, in its header beside <main>.
+      ...[
+        ...(main.parentElement?.querySelectorAll(
+          'nav[aria-label="Sections"] a[href^="#"]',
+        ) ?? []),
+      ].map((a) => (a.getAttribute("href") ?? "").slice(1)),
     ].filter((id) => !document.getElementById(id));
     return { repeated, missing };
   });
@@ -93,7 +100,7 @@ test("going between two reports and the form never repeats an element ID, every 
 
   await page.getByRole("link", { name: "Grade your own LLM bill" }).click();
   await expect(page).toHaveURL("/");
-  await expect(page.locator("[inert]")).toHaveCount(0);
+  await expect(appInert(page)).toHaveCount(0);
   expect(await idProblems(page)).toEqual(ok);
 
   await fillLine(page, 1, `Report B ${marker}`, EFFICIENT);
