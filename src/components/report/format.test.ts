@@ -1,12 +1,5 @@
 import { expect, test } from "vitest";
-import {
-  formatInput,
-  formatPct,
-  formatUsd,
-  formatUsdShort,
-  isZeroUsd,
-  plural,
-} from "./format";
+import { formatInput, formatPct, formatUsd, isZeroUsd, plural } from "./format";
 
 test("formatUsd shows cents under $100 and whole dollars from $100", () => {
   expect(formatUsd(1234.5)).toBe("$1,235");
@@ -56,13 +49,6 @@ test("formatInput: each math-trail value in its unit", () => {
   expect(formatInput("gpt-4o.cacheTtlSeconds", 300)).toBe("300");
   expect(formatInput("batch", "on")).toBe("on");
   expect(formatInput("gpt-4o.batchDiscount", "none")).toBe("none");
-});
-
-test("formatUsdShort: whole figures below $10M, compact from there", () => {
-  expect(formatUsdShort(1234.5)).toBe("$1,235");
-  expect(formatUsdShort(9_999_999)).toBe("$9,999,999");
-  expect(formatUsdShort(12_345_678)).toBe("$12.3M");
-  expect(formatUsdShort(221_400_000_000)).toBe("$221.4B");
 });
 
 test("isZeroUsd: anything that shows as $0", () => {

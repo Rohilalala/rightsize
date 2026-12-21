@@ -10,9 +10,7 @@ import {
   type WorkloadLine,
 } from "@/schema/workload";
 import {
-  barLabel,
   capturedPct,
-  chartSummary,
   figureSize,
   formulas,
   gaugeShare,
@@ -335,29 +333,6 @@ const flatTotals = (savings: Totals["savings"]): Totals => ({
   annualSavings: 0,
   meterlineSaving: 0,
   savings,
-});
-
-test("barLabel and chartSummary: dollars, minus signs, and nothing as a dash", () => {
-  const bars = waterfallBars(
-    flatTotals({ downgrade: 300, routing: 0, caching: 100, batch: 1e-9 }),
-  );
-  expect(bars.map(barLabel)).toEqual([
-    "$1,000",
-    "−$300",
-    "—",
-    "−$100",
-    "—",
-    "$600",
-  ]);
-  expect(chartSummary(bars)).toBe(
-    "Waterfall chart of monthly spend: Current $1,000 a month, Model switch saves $300, Routing saves nothing, Caching saves $100, Batch saves nothing, Optimised $600 a month.",
-  );
-  const huge = waterfallBars({
-    ...flatTotals({ downgrade: 221.4e9, routing: 0, caching: 0, batch: 0 }),
-    current: 240e9,
-  });
-  expect(barLabel(huge[0])).toBe("$240B");
-  expect(barLabel(huge[1])).toBe("−$221.4B");
 });
 
 test("hasLeverSavings: false only when every lever shows $0", () => {

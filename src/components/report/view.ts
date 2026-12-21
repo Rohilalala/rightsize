@@ -8,7 +8,7 @@ import {
   type Totals,
 } from "@/engine";
 import type { Workload, WorkloadLine } from "@/schema/workload";
-import { formatPct, formatUsd, formatUsdShort, isZeroUsd } from "./format";
+import { formatPct, formatUsd, isZeroUsd } from "./format";
 
 // Engine lever order, and the names the report uses for them.
 export const LEVERS: Lever[] = ["downgrade", "routing", "caching", "batch"];
@@ -162,25 +162,6 @@ export function waterfallBars(totals: Totals): Bar[] {
 }
 
 export const isLever = (b: Bar) => b.key !== "current" && b.key !== "optimised";
-
-// A bar's value label: "$1,740", "−$1,547", or "—" for a lever that saves
-// nothing.
-export const barLabel = (b: Bar): string =>
-  !isLever(b)
-    ? formatUsdShort(b.value)
-    : isZeroUsd(b.value)
-      ? "—"
-      : `−${formatUsdShort(b.value)}`;
-
-// The chart's text alternative.
-export const chartSummary = (bars: Bar[]): string =>
-  `Waterfall chart of monthly spend: ${bars
-    .map((b) =>
-      !isLever(b)
-        ? `${b.label} ${formatUsd(b.value)} a month`
-        : `${b.label} ${isZeroUsd(b.value) ? "saves nothing" : `saves ${formatUsd(b.value)}`}`,
-    )
-    .join(", ")}.`;
 
 // Whether any lever shows a saving; if none does, there is nothing to chart.
 export const hasLeverSavings = (totals: Totals): boolean =>

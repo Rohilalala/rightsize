@@ -49,16 +49,6 @@ export function formatInput(key: string, v: number | string): string {
   return v.toLocaleString("en-US", { maximumFractionDigits: 4 });
 }
 
-const compact = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-  notation: "compact",
-  maximumFractionDigits: 1,
-});
-// For tight spaces such as chart labels: from $10M, "$12.3M".
-export const formatUsdShort = (n: number): string =>
-  Math.abs(n) >= 1e7 ? compact.format(n) : formatUsd(n);
-
 // Shows as "$0": a saving the report draws as "—".
 export const isZeroUsd = (n: number): boolean => formatUsd(n) === "$0";
 
