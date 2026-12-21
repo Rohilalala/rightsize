@@ -17,6 +17,7 @@
     "eval:intake": "RUN_INTAKE_EVAL=1 vitest run scripts/eval-intake.test.ts"
   },
   "dependencies": {
+    "@ai-sdk/openai": "^4.0.142",
     "@upstash/ratelimit": "^2.2.4",
     "@upstash/redis": "^1.41.1",
     "ai": "^7.1.16",

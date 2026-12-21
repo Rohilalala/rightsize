@@ -1,23 +1,31 @@
 /**
  * The one place the app calls a language model (and the only source file that
- * imports `ai`).
+ * imports a model SDK: `ai` and `@ai-sdk/openai`).
  *
  * Cost bound:
  * - Per call: input is at most the system prompt plus 2,000 characters of
- *   description; output is at most MAX_OUTPUT_TOKENS; one attempt (retries
- *   off); ten seconds (respond.ts aborts the call).
+ *   description, under MAX_INPUT_TOKENS; output is at most MAX_OUTPUT_TOKENS;
+ *   one attempt (retries off); ten seconds (respond.ts aborts the call).
  * - Per visitor: 5 calls a minute and 20 a day (server/ratelimit.ts, fails
  *   closed).
  * - Every visitor together: 400 calls a day (intake_all in
  *   server/ratelimit.ts, fails closed; its comment has the arithmetic).
- * - Overall: the gateway key carries a hard daily budget of $4, set when the
- *   key is created and enforced by the gateway before a request starts, so
- *   the $5/day ceiling holds even if every other guard failed. The key is
- *   passed explicitly: with no key the SDK would fall back to the
- *   deployment's OIDC token, which that budget does not cover.
+ * - Overall, with OPENAI_API_KEY: the key's prepaid balance ($4.98) is a hard
+ *   lifetime cap as long as auto-recharge is OFF in the OpenAI billing
+ *   settings (the code cannot check that). Once it is spent OpenAI refuses
+ *   every request (insufficient_quota, shown as budget_reached), so no day can
+ *   exceed it.
+ * - Overall, with only AI_GATEWAY_API_KEY: the gateway key carries a hard
+ *   daily budget of $4, set when the key is created and enforced by the
+ *   gateway before a request starts.
+ * Keys are passed explicitly, never left for an SDK to find: with no key the
+ * gateway would fall back to the deployment's OIDC token, which its budget
+ * does not cover.
  */
 import "server-only";
+import { createOpenAI } from "@ai-sdk/openai";
 import {
+  APICallError,
   createGateway,
   generateText,
   JSONParseError,
@@ -32,18 +40,43 @@ import { intakeOutputSchema } from "./schema";
 
 // Ten lines of about 120 tokens each, with headroom.
 export const MAX_OUTPUT_TOKENS = 1500;
+// The system prompt, the output schema and a 2,000-character description stay
+// under this many UTF-8 bytes (call.test.ts checks what is sent), and we
+// assume no tokenizer makes more tokens than bytes, as byte-level ones cannot.
+export const MAX_INPUT_TOKENS = 20_000;
 
 const INSTRUCTIONS = buildPrompt(catalogueFor(snapshot));
+
+// Which key and model the intake uses, or null when it is not configured.
+// Blank or whitespace-only values count as unset. With both keys set, OpenAI
+// wins: it is the owner's funded key, whose prepaid balance is the hard cap.
+export function intakeConfig() {
+  const model = process.env.INTAKE_MODEL?.trim();
+  const openai = process.env.OPENAI_API_KEY?.trim();
+  const gateway = process.env.AI_GATEWAY_API_KEY?.trim();
+  if (!model) return null;
+  if (openai) return { provider: "openai" as const, apiKey: openai, model };
+  if (gateway) return { provider: "gateway" as const, apiKey: gateway, model };
+  return null;
+}
 
 // One model call; returns the parsed object and the token usage the SDK
 // reports. Throws on any failure; classifyIntakeError names it.
 export async function runIntake(description: string, signal: AbortSignal) {
-  const apiKey = process.env.AI_GATEWAY_API_KEY?.trim();
-  const modelId = process.env.INTAKE_MODEL?.trim();
-  if (!apiKey || !modelId) throw new Error("Intake is not configured");
+  const config = intakeConfig();
+  if (!config) throw new Error("Intake is not configured");
+  const { provider, apiKey, model } = config;
 
   const result = await generateText({
-    model: createGateway({ apiKey })(modelId),
+    model:
+      provider === "openai"
+        ? createOpenAI({ apiKey })(model)
+        : createGateway({ apiKey })(model),
+    // OpenAI's reasoning models drop temperature unless reasoning is off
+    // (@ai-sdk/openai openai-responses-language-model.ts), and reasoning
+    // tokens would share the output cap. A model that cannot turn it off gets
+    // its lowest level (ai docs/03-ai-sdk-core/26-reasoning.mdx).
+    ...(provider === "openai" && { reasoning: "none" as const }),
     instructions: INSTRUCTIONS,
     // The description is the user's message, never part of the instructions.
     messages: [{ role: "user", content: description }],
@@ -71,10 +104,23 @@ const status = (error: unknown) =>
     ? error.statusCode
     : undefined;
 
+// OpenAI's answer once a prepaid balance is spent: an error body whose code
+// (and type) is "insufficient_quota". @ai-sdk/openai parses the body into
+// APICallError's `data` (openai-error.ts) and treats that code as HTTP 429,
+// not retryable (openai-stream-error.ts).
+function quotaSpent(error: unknown): boolean {
+  if (!APICallError.isInstance(error)) return false;
+  const body = (error.data as { error?: { code?: unknown; type?: unknown } })
+    ?.error;
+  return (
+    body?.code === "insufficient_quota" || body?.type === "insufficient_quota"
+  );
+}
+
 export function classifyIntakeError(
   error: unknown,
 ): "timeout" | "budget_reached" | "invalid_output" | "gateway_error" {
-  // Any HTTP answer from the gateway is thrown with `statusCode` (a
+  // Any HTTP answer from the gateway or OpenAI is thrown with `statusCode` (a
   // GatewayError subclass, or APICallError).
   const code = status(error);
   // An abort (ours, after ten seconds), a connection timeout inside fetch
@@ -89,8 +135,10 @@ export function classifyIntakeError(
   ) {
     return "timeout";
   }
-  // 402: the key's daily budget is spent.
-  if (code === 402) return "budget_reached";
+  // 402: the gateway key's daily budget is spent. insufficient_quota: the
+  // OpenAI key's prepaid balance is. Any other 429 (OpenAI's rate limit) is
+  // a gateway_error.
+  if (code === 402 || quotaSpent(error)) return "budget_reached";
   if (
     NoObjectGeneratedError.isInstance(error) ||
     NoOutputGeneratedError.isInstance(error) ||

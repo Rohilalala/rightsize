@@ -1,5 +1,5 @@
 import { snapshot } from "@/data/snapshots/2026-12-20";
-import { callIntake, classifyIntakeError } from "@/intake/call";
+import { callIntake, classifyIntakeError, intakeConfig } from "@/intake/call";
 import { type IntakeResponse, respond } from "@/intake/respond";
 import { checkIntakeAll, checkLimit, clientIp } from "@/server/ratelimit";
 
@@ -54,10 +54,7 @@ export async function POST(request: Request): Promise<Response> {
       body === TOO_LARGE
         ? { status: 413, body: { ok: false, reason: "too_long" } }
         : await respond(body, {
-            enabled:
-              env.INTAKE_ENABLED !== "false" &&
-              Boolean(env.INTAKE_MODEL?.trim()) &&
-              Boolean(env.AI_GATEWAY_API_KEY?.trim()),
+            enabled: env.INTAKE_ENABLED !== "false" && intakeConfig() !== null,
             allow: () => checkLimit("intake", clientIp(request.headers)),
             allowTotal: () => checkIntakeAll(),
             call: callIntake,
