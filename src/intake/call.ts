@@ -8,8 +8,10 @@
  *   one attempt (retries off); ten seconds (respond.ts aborts the call).
  * - Per visitor: 5 calls a minute and 20 a day (server/ratelimit.ts, fails
  *   closed).
- * - Every visitor together: 400 calls a day (intake_all in
- *   server/ratelimit.ts, fails closed; its comment has the arithmetic).
+ * - Every visitor together: 138 calls a day (intake_all in
+ *   server/ratelimit.ts, fails closed), at most $0.45 of worst-case spend a
+ *   day on gpt-6-luna; its comment has the arithmetic and a test redoes it
+ *   from the price snapshot.
  * - Overall, with OPENAI_API_KEY: the key's prepaid balance ($4.98) is a hard
  *   lifetime cap as long as auto-recharge is OFF in the OpenAI billing
  *   settings (the code cannot check that). Once it is spent OpenAI refuses
@@ -58,6 +60,26 @@ export function intakeConfig() {
   if (openai) return { provider: "openai" as const, apiKey: openai, model };
   if (gateway) return { provider: "gateway" as const, apiKey: gateway, model };
   return null;
+}
+
+// The price snapshot's entry for an intake model ID; a gateway ID
+// ("openai/gpt-6-luna") is looked up by the part after the slash. Undefined
+// for a model the snapshot does not price.
+export function modelPrice(modelId: string) {
+  const id = modelId.slice(modelId.lastIndexOf("/") + 1);
+  return snapshot.models.find((m) => m.id === id);
+}
+
+// The most one call can cost on `modelId` in US dollars: MAX_INPUT_TOKENS at
+// the dearer of the input and cache-write prices (an automatic cache write
+// can cost more than plain input), plus MAX_OUTPUT_TOKENS.
+export function worstCaseCallCost(modelId: string): number | undefined {
+  const m = modelPrice(modelId);
+  if (!m) return undefined;
+  const inputPerM = Math.max(m.inputPerM, m.caching.writePerM ?? 0);
+  return (
+    (MAX_INPUT_TOKENS * inputPerM + MAX_OUTPUT_TOKENS * m.outputPerM) / 1e6
+  );
 }
 
 // One model call; returns the parsed object and the token usage the SDK
