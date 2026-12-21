@@ -514,3 +514,134 @@ test("the math trail carries every number its cost uses", () => {
   });
   expect(baseline.inputs.cost).toBeCloseTo(800, 6);
 });
+
+// small2: dearer than small at list ($0.0004 vs $0.00032 a request) but half
+// price batched ($0.0002), so it ends cheaper on a fully batchable line.
+const small2 = model("small2", {
+  inputPerM: 0.25,
+  outputPerM: 0.75,
+  batchDiscount: 0.5,
+});
+const withSmall2 = withModels([], [small2], tiersFor("small2", "C"));
+// A legacy current model at small2's prices: never a candidate or a target.
+const oldBatch = model("old", {
+  name: "Old",
+  role: "legacy",
+  inputPerM: 0.25,
+  outputPerM: 0.75,
+  batchDiscount: 0.5,
+});
+const withOld = withModels([], [oldBatch], []);
+
+test("the routing target is the rated model cheapest after every lever", () => {
+  // Alone, after all levers: big 800, mid 160, small 32, small2 20.
+  const r = runLine(
+    { ...base, quality: "good_enough", batchableShare: 1 },
+    withSmall2,
+  );
+  expect(r.recommendedModelId).toBe("mid");
+  expect(r.routedModelId).toBe("small2");
+  expect(r.routedShare).toBe(0.5);
+  expect(r.currentCost).toBeCloseTo(1_600, 6);
+  // 1600 → mid 320 → half to small2 180 → both halves batched 80 + 10 = 90.
+  expect(r.optimisedCost).toBeCloseTo(90, 6);
+  expect(r.savings).toEqual({
+    downgrade: expect.closeTo(1_280, 6),
+    routing: expect.closeTo(140, 6),
+    caching: 0,
+    batch: expect.closeTo(90, 6),
+  });
+  expect(r.costEntering).toEqual({
+    downgrade: expect.closeTo(1_600, 6),
+    routing: expect.closeTo(320, 6),
+    caching: expect.closeTo(180, 6),
+    batch: expect.closeTo(180, 6),
+  });
+  expect(r.options.map((o) => [o.modelId, o.monthlyCost])).toEqual([
+    ["mid", expect.closeTo(90, 6)],
+    ["big", expect.closeTo(410, 6)],
+  ]);
+});
+
+test("routing that helps at its step but not by the end is dropped", () => {
+  // Without routing: 40 → batch 20. With: 40 → 36 at the step → batch 26.
+  const r = runLine(
+    { ...base, modelId: "old", quality: "good_enough", batchableShare: 1 },
+    withOld,
+  );
+  expect(r.recommendedModelId).toBe("old");
+  expect(r.routedModelId).toBeNull();
+  expect(r.routedShare).toBe(0);
+  expect(r.savings.routing).toBe(0);
+  expect(r.currentCost).toBeCloseTo(40, 6);
+  expect(r.optimisedCost).toBeCloseTo(20, 6);
+  expect(r.savings.batch).toBeCloseTo(20, 6);
+  expect(r.math.map((s) => s.step)).toEqual([
+    "baseline",
+    "downgrade",
+    "routing",
+    "caching",
+    "batch",
+    "meterline",
+  ]);
+  expect(r.math[2].inputs).toMatchObject({
+    "small.share": 0.5,
+    costBefore: expect.closeTo(40, 6),
+    costIfApplied: expect.closeTo(36, 6),
+    applied: "no",
+    cost: expect.closeTo(40, 6),
+    finalCostWithRouting: expect.closeTo(26, 6),
+    finalCostWithoutRouting: expect.closeTo(20, 6),
+  });
+});
+
+test("quality 'cheapest' never routes", () => {
+  const lines: [WorkloadLine, EngineData, string][] = [
+    [{ ...base, quality: "cheapest" }, fixtureData, "small"],
+    [{ ...base, quality: "cheapest", batchableShare: 1 }, withSmall2, "small2"],
+    [
+      { ...base, modelId: "old", quality: "cheapest", batchableShare: 1 },
+      withOld,
+      "old",
+    ],
+  ];
+  for (const [line, data, rec] of lines) {
+    const r = runLine(line, data);
+    expect(r.recommendedModelId).toBe(rec);
+    expect(r.routedModelId).toBeNull();
+  }
+});
+
+test("routing that costs more before batch is named, not blamed on the switch", () => {
+  // Lite (B, $0.0005, no batch) routes to Bulk (C, $0.0006, $0.0003 batched):
+  // 1600 → 50 → 55 at the routing step → batch 25 + 15 = 40.
+  const lite = model("lite", { name: "Lite", inputPerM: 0.2, outputPerM: 1.5 });
+  const bulk = model("bulk", {
+    name: "Bulk",
+    inputPerM: 0.3,
+    outputPerM: 1.5,
+    batchDiscount: 0.5,
+  });
+  const r = runLine(
+    { ...base, quality: "good_enough", batchableShare: 1 },
+    withModels(
+      [],
+      [lite, bulk],
+      [...tiersFor("lite", "B"), ...tiersFor("bulk", "C")],
+    ),
+  );
+  expect(r.recommendedModelId).toBe("lite");
+  expect(r.routedModelId).toBe("bulk");
+  expect(r.optimisedCost).toBeCloseTo(40, 6);
+  expect(r.savings).toEqual({
+    downgrade: expect.closeTo(1_550, 6),
+    routing: 0,
+    caching: 0,
+    batch: expect.closeTo(10, 6),
+  });
+  expect(r.notes).toContain(
+    "Routing the easy share to Bulk costs more before the other levers, and pays off through batch.",
+  );
+  expect(r.notes.join(" ")).not.toMatch(/costs more than Big/);
+  expect(r.reason).toContain("with the model switch, routing, and batch");
+});

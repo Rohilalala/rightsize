@@ -1,5 +1,4 @@
 import type { EngineData, ModelPrice, Tier } from "@/data/types";
-import { type CostOptions, costOf } from "@/engine/cost";
 import type { QualityReq, TaskType, WorkloadLine } from "@/schema/workload";
 
 export const ALLOWED_TIERS: Record<QualityReq, Tier[]> = {
@@ -37,25 +36,6 @@ export function candidates(line: WorkloadLine, data: EngineData): string[] {
         ),
     )
     .map((m) => m.id);
-}
-
-// Cheapest tier-C-or-better model for the task, each priced alone at `opts`.
-// ponytail: picked greedily at today's batch and caching flags, not after the
-// later levers; a model that is only cheapest once batched is not considered.
-// Searching (routed model × flags) jointly would close that gap.
-export function routedModel(
-  line: WorkloadLine,
-  opts: CostOptions,
-  data: EngineData,
-): string | null {
-  const priced = candidates({ ...line, quality: "cheapest" }, data).map(
-    (id) => ({
-      id,
-      cost: costOf(line, [{ modelId: id, share: 1 }], opts, data),
-    }),
-  );
-  priced.sort((a, b) => a.cost - b.cost || (a.id < b.id ? -1 : 1));
-  return priced[0]?.id ?? null;
 }
 
 // Lowest cost first. Ties go to the current model, then its provider, then ID.

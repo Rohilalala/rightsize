@@ -39,7 +39,7 @@ const PRICING =
 const FORMULA: Record<MathStep["step"], string> = {
   baseline: `Today: the current model with the batch and caching used today.${PRICING}`,
   downgrade: `Every request moves to the recommended model, batch and caching unchanged; always applied.${PRICING}`,
-  routing: `The routed share of requests moves to the routed model; kept only if it lowers the cost.${PRICING}`,
+  routing: `The routed share of requests moves to the routed model: the model rated tier A, B or C for the task that costs least on its own after every lever. Routing is kept only if the line ends cheaper with it, after caching and batch, than without it.${PRICING}`,
   caching: `Explicit caching turned on; kept only if it lowers the cost. Weighed before batch because batched requests give up caching.${PRICING}`,
   batch: `The batchable share goes through the batch API; kept only if it lowers the cost that already includes caching.${PRICING}`,
   meterline:
@@ -145,13 +145,15 @@ export function reasonFor(
     : `Keep ${cur}: no model rated ${need} would cost less; ${saved}.`;
 }
 
-// `paidOffBy`: the levers that absorbed a costlier model switch, if any.
+// `paid.costlier`: the steps that raised the cost (the model switch, routing);
+// `paid.by`: the later levers that absorbed it.
 export function notesFor(
   line: WorkloadLine,
-  recId: string,
-  paidOffBy: Lever[],
+  r: Pick<LineResult, "recommendedModelId" | "routedModelId">,
+  paid: { costlier: Lever[]; by: Lever[] },
   data: EngineData,
 ) {
+  const recId = r.recommendedModelId;
   const cur = modelOf(line.modelId, data);
   const rec = modelOf(recId, data);
   const allowed = ALLOWED_TIERS[line.quality];
@@ -168,9 +170,14 @@ export function notesFor(
       `${cur.name} is rated ${rated} for ${line.task} tasks, below the tier ${or(allowed)} this line asks for, and was kept.`,
     );
   }
-  if (paidOffBy.length > 0)
+  const by = and(paid.by.map((l) => LEVER_WORDS[l]));
+  if (paid.costlier.includes("downgrade"))
     notes.push(
-      `${rec.name} costs more than ${cur.name} on its own, before the other levers, and pays off through ${and(paidOffBy.map((l) => LEVER_WORDS[l]))}.`,
+      `${rec.name} costs more than ${cur.name} on its own, before the other levers, and pays off through ${by}.`,
+    );
+  if (paid.costlier.includes("routing") && r.routedModelId !== null)
+    notes.push(
+      `Routing the easy share to ${modelOf(r.routedModelId, data).name} costs more before the other levers, and pays off through ${by}.`,
     );
   if (line.inputTokens > LONG_PROMPT)
     notes.push(

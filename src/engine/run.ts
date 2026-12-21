@@ -10,7 +10,6 @@ import {
   byCost,
   candidates,
   modelOf,
-  routedModel,
   tierOf,
   tolerance,
 } from "@/engine/select";
@@ -101,10 +100,12 @@ function hitRates(line: WorkloadLine, c: Config, data: EngineData) {
   return rates;
 }
 
-// The four levers in order with `modelId` as the recommendation. The model
-// switch is always made; every other lever is kept only if it lowers the cost.
-// ponytail: each lever is kept greedily at the flags left by the steps before
-// it, not chosen by searching every combination of levers.
+// The four levers in order with `modelId` as the recommendation and, when
+// `routedId` is given, the easy share routed to it. The model switch and that
+// routing are always made; caching and batch are kept only if they lower the
+// cost. runLine decides whether to route by running both ways.
+// ponytail: caching, then batch, is each kept greedily at the flags left by
+// the steps before it, not chosen by searching every combination of the two.
 function runFor(
   line: WorkloadLine,
   modelId: string,
@@ -112,20 +113,18 @@ function runFor(
   data: EngineData,
 ): Run {
   const share = data.routingEasyShare[line.task];
-  const routed =
-    line.quality !== "frontier" && routedId !== modelId ? routedId : null;
   const steps: { lever: Lever; next: (c: Config) => Config | null }[] = [
     { lever: "downgrade", next: (c) => ({ ...c, alloc: all(modelId) }) },
     {
       lever: "routing",
       next: (c) =>
-        routed === null
+        routedId === null
           ? null
           : {
               ...c,
               alloc: [
                 { modelId, share: 1 - share },
-                { modelId: routed, share },
+                { modelId: routedId, share },
               ],
             },
     },
@@ -162,7 +161,8 @@ function runFor(
     const n = next(config);
     if (n === null) continue;
     const trial = costOf(line, n.alloc, n.opts, data);
-    const applied = trial < cost || lever === "downgrade";
+    const forced = lever === "downgrade" || lever === "routing";
+    const applied = trial < cost || forced;
     const before = config.alloc;
     if (applied) {
       raw[lever] = cost - trial;
@@ -201,23 +201,78 @@ function runFor(
   };
 }
 
+// The kept run, its routing step showing the final cost with and without
+// routing. math is baseline, downgrade, routing, …: routing sits at index 2.
+function decided(kept: Run, routed: Run, plain: Run): Run {
+  const step = routed.math[2];
+  const verdict = {
+    ...step,
+    inputs: {
+      ...step.inputs,
+      ...(kept === plain
+        ? { applied: "no", cost: plain.costEntering.routing }
+        : {}),
+      finalCostWithRouting: routed.optimisedCost,
+      finalCostWithoutRouting: plain.optimisedCost,
+    },
+  };
+  const math = kept.math.filter((s) => s.step !== "routing");
+  math.splice(2, 0, verdict);
+  return { ...kept, math };
+}
+
 export function runLine(line: WorkloadLine, data: EngineData): LineResult {
-  const today = { batch: line.usesBatch, explicitCaching: line.usesCaching };
-  const routedId = routedModel(line, today, data);
   const pool = candidates(line, data);
-  const runs = [line.modelId, ...pool.filter((id) => id !== line.modelId)]
-    .map((id) => runFor(line, id, routedId, data))
+  const rated = candidates({ ...line, quality: "cheapest" }, data); // A, B or C
+  // Each model on its own, every lever but routing: the current model, then
+  // every rated one (the pool is a subset of them).
+  const alone = [
+    line.modelId,
+    ...rated.filter((id) => id !== line.modelId),
+  ].map((id) => runFor(line, id, null, data));
+  // Routing target: the rated model that ends cheapest on its own.
+  // ponytail: one target per line, picked by its cost alone; at the routed
+  // share's lower volume a model with a longer cache lifetime can be a slightly
+  // better partner. Trying every rated model as the target would close that.
+  const target =
+    alone
+      .filter((r) => rated.includes(r.recommendedModelId))
+      .sort(byCost(line, data))[0]?.recommendedModelId ?? null;
+  // Run each model with and without routing; keep routing only if the line
+  // ends cheaper with it (a tie keeps the run without).
+  const best = (plain: Run): Run => {
+    const id = plain.recommendedModelId;
+    if (line.quality === "frontier" || target === null || target === id)
+      return plain;
+    const routed = runFor(line, id, target, data);
+    const gain = plain.optimisedCost - routed.optimisedCost;
+    const keep = gain > tolerance(plain.optimisedCost) ? routed : plain;
+    return decided(keep, routed, plain);
+  };
+  const runs = alone
+    .filter(
+      (r) =>
+        r.recommendedModelId === line.modelId ||
+        pool.includes(r.recommendedModelId),
+    )
+    .map(best)
     .sort(byCost(line, data));
   const { raw, ...chosen } = runs[0];
   const { savings, carry, paidOffBy } = settle(raw);
-  // The chosen run costs no more than the current model's own run, so a
-  // costlier switch is always absorbed by the later levers.
+  // The chosen run costs no more than the current model's own run, and routing
+  // is kept only when it ends cheaper than the same model without it, so a
+  // costlier switch or routing step is always absorbed by the later levers.
   if (carry < -tolerance(chosen.currentCost))
     throw new Error(`Line ${line.id}: switch cost not absorbed (${carry})`);
   const switched = chosen.recommendedModelId !== line.modelId;
   const applied = LEVERS.filter((l) =>
-    l === "downgrade" ? switched : raw[l] > 0,
+    l === "downgrade"
+      ? switched
+      : l === "routing"
+        ? chosen.routedModelId !== null
+        : raw[l] > 0,
   );
+  const costlier = LEVERS.filter((l) => raw[l] < 0);
   const options = runs
     .filter((r) => pool.includes(r.recommendedModelId))
     .slice(0, 3)
@@ -231,7 +286,7 @@ export function runLine(line: WorkloadLine, data: EngineData): LineResult {
   return {
     ...result,
     reason: reasonFor(line, result, applied, pool, data),
-    notes: notesFor(line, chosen.recommendedModelId, paidOffBy, data),
+    notes: notesFor(line, chosen, { costlier, by: paidOffBy }, data),
     options,
   };
 }

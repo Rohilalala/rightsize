@@ -1,8 +1,10 @@
 import { expect, test } from "vitest";
 import { engineData } from "@/data";
+import type { Tier } from "@/data/types";
 import { type EngineResult, runEngine } from "@/engine";
 import { fixtureData } from "@/engine/fixture";
 import { letterFor } from "@/engine/grade";
+import { tolerance } from "@/engine/select";
 import { QUALITIES, TASKS, type WorkloadLine } from "@/schema/workload";
 
 const base = {
@@ -139,6 +141,7 @@ test("real data: every model × task × quality runs cleanly", () => {
       .filter((m) => m.role === "legacy")
       .map((m) => m.id),
   );
+  const rated = ["A", "B", "C"] as (Tier | undefined)[];
   const problems: string[] = [];
   let count = 0;
   for (const m of engineData.snapshot.models)
@@ -171,9 +174,25 @@ test("real data: every model × task × quality runs cleanly", () => {
           problems.push(`${id}: optimised above current`);
         if (r.grade.score < 0 || r.grade.score > 100)
           problems.push(`${id}: score ${r.grade.score}`);
-        const rec = r.lines[0].recommendedModelId;
+        const l = r.lines[0];
+        const rec = l.recommendedModelId;
         if (rec !== m.id && legacy.has(rec))
           problems.push(`${id}: recommends legacy ${rec}`);
+        const routed = l.routedModelId;
+        if (quality === "cheapest" && routed !== null)
+          problems.push(`${id}: cheapest routes to ${routed}`);
+        const tier = engineData.tiers.find(
+          (t) => t.modelId === routed && t.task === task,
+        )?.tier;
+        if (routed !== null && (routed === rec || !rated.includes(tier)))
+          problems.push(`${id}: routes to ${routed} (tier ${tier})`);
+        const { downgrade, routing, caching, batch } = l.savings;
+        const gap = downgrade + routing + caching + batch;
+        if (
+          Math.abs(gap - (l.currentCost - l.optimisedCost)) >
+          tolerance(l.currentCost)
+        )
+          problems.push(`${id}: savings do not sum to the total`);
       }
   expect(count).toBe(
     engineData.snapshot.models.length * TASKS.length * QUALITIES.length,
