@@ -6,7 +6,7 @@ The copy on Rightsize's home page (`/`), with the reasoning behind it.
 
 **Tone:** plain words, no exclamation marks, no promised percentages. Numbers appear only where the product produces them. The page leads with what the reader can check, not with how much they will save.
 
-The page reads its text from `src/app/landing.ts`. `src/app/landing.test.ts` fails if the page and this file stop matching word for word, if the headline or subheadline goes past the brief's limits, or if a required FAQ question goes missing.
+**How this file is kept true:** every word the page shows, its metadata included, lives in `src/app/landing.ts`, and the page has no text of its own. `src/app/landing.test.ts` checks that every string in `landing.ts` appears in this file word for word (this file also holds reasoning the page does not show); that the rendered page has no text node outside `landing.ts` (the form, which has its own tests, is left out) and shows every `landing.ts` string except the metadata and link addresses; that the page's metadata comes from `landing.ts`; that the Mocked tag, its note and each "(mocked)" attribution render; that the headline is at most 10 words and the subheadline at most 25; and that the FAQ has five questions, including the two the brief requires.
 
 ## Hero headline
 
@@ -30,25 +30,31 @@ The button jumps to the form directly below the hero; there is no second page. T
 
 ## How it works
 
+Section heading: How it works
+
 1. **Describe your workload.** For each line: the model, requests a month, average tokens in and out, the task, and the quality you need. Or write it in plain English and an AI model fills in the form for you to check.
 2. **Get a grade.** The score is what your bill could be as a share of what it is now, so 100 means nothing to cut. 90 or more is an A; under 35 is an F.
 3. **Check the math.** Each line shows what a model switch, routing, caching and batch would save. Open it for the inputs used and the price pages, with the date they were read.
 
 ## Social proof (mocked)
 
-**MOCKED.** Rightsize had no users when this was written (2026-12-21). The quotes below are invented placeholders that show where real quotes would go; they are not customers. On the page the block's heading, Testimonials, carries a "Mocked" tag, the note under it reads "These are placeholders, not quotes from real customers.", and each attribution ends in "(mocked)". There are no logos, user counts or company names.
+**MOCKED.** Rightsize had no users when this was written (2026-12-21). The quotes below are invented placeholders that show where real quotes would go; they are not customers. There are no logos, user counts or company names.
 
-> It gave our support bot an A and said nothing needed changing. That is why I believed the rest of the report.
+On the page: the section heading is "Testimonials", with a tag beside it that reads "Mocked"; the note under it reads "These are placeholders, not quotes from real customers."; and each attribution ends in "(mocked)".
+
+> “It gave our support bot an A and said nothing needed changing. That is why I believed the rest of the report.”
 >
 > Engineering lead, Series A startup (mocked)
 
-> Our nightly ticket tagger ran on a frontier model. The report named a smaller model that qualifies and linked the leaderboard behind that call.
+> “Our code-generation feature ran on the flagship model. The report named a cheaper one that clears our quality bar and linked the coding leaderboard behind that call.”
 >
 > Founder, seed-stage startup (mocked)
 
-Each mocked quote describes something the product really does: an efficient setup is told so, and a recommended switch links the leaderboard or document its tier came from.
+Each mocked quote describes something the product really does. An efficient setup is told so. For code generation, every recommendable tier placement in `src/data/tiers.ts` cites the Arena WebDev leaderboard, and a recommended switch links its tier's source, so the second quote names a task whose evidence is a task-specific leaderboard, not a judgment call.
 
 ## FAQ
+
+Section heading: Questions
 
 Two questions are the brief's. The other three are what this reader asks next: what the catch is in a free tool, whether it needs access to their account or prompts, and whether it covers the models they use.
 
@@ -56,11 +62,11 @@ Two questions are the brief's. The other three are what this reader asks next: w
 
 The form saves itself in your browser's local storage, so a reload keeps your work. Nothing leaves your browser until you press Calculate or “Fill the form from this”.
 
-Calculate sends the workload to our server, which recalculates it and stores the workload and its result under a random 12-character ID. That ID is your report's link: anyone who has it can open the report and see your line labels, models, volumes, token counts and savings. The report is not listed anywhere, asks search engines not to index it, and has no expiry date or delete button.
+Calculate sends the workload to our server, which recalculates it and stores the workload and its result under a random 12-character ID. That ID is your report's link. Anyone with the link sees everything you entered for the workload, labels included, and the results. The report is not listed anywhere, asks search engines not to index it, and has no expiry date or delete button.
 
 “Fill the form from this” sends your description once, through Vercel's AI Gateway, to a language model that turns it into form fields. Our server does not save the description.
 
-The form under your report keeps your email, any company, role and monthly spend you choose to add, and whether you asked for a call, in a table the public report never reads. Each request gets at most one email with your report's link, sent through our email provider, Resend, and nothing else: a request to hear when prices drop is stored, but no price-change emails are sent. To cap emails per address, a hashed form of your address is kept as a rate-limit key for up to about two days.
+Your email, and any company, role, monthly spend or call request you add, go to a private table that Meterline reads; the public report never reads it. Each request gets one email at most, with your report's link, sent through our email provider, Resend. Price-drop requests are stored; nothing sends price-change emails yet. If you ask for a call, you get a link to book it, or Meterline emails you to arrange it. To cap emails per address, a hashed form of your address is kept as a rate-limit key in Upstash Redis for up to about two days.
 
 There is no account. To stop abuse, your IP address is the key for rate-limit counters, which expire within about two days.
 
@@ -70,17 +76,17 @@ As accurate as the averages you enter. The math is plain code with no AI in it, 
 
 Every price comes from the provider's own pricing pages and documentation, and the report links each page it used with the date it was read.
 
-Which models are good enough for each task comes from public leaderboards and provider documentation. No public benchmark measures classification, summarisation or RAG across these models, so those placements are judgment calls, and MODEL_TIERS.md marks every judgment call. A leaderboard is not your data: test a recommended model on your own prompts before you switch.
+Which models are good enough for each task comes from public leaderboards and provider documentation. No current public leaderboard measures classification, summarisation or RAG across these models, so a general-capability index stands in for those three. MODEL_TIERS.md marks every placement that rests on judgment, those included. A leaderboard is not your data: test a recommended model on your own prompts before you switch.
 
-Not modelled: tokenizers (the same text is a different number of tokens on different models, and the tool uses your counts for all of them, which can move a figure either way), the higher rates some providers charge for very long prompts (the report warns on any line over 100,000 input tokens), and DeepSeek's off-peak prices.
+Your token counts are used for every model, though tokenizers and reasoning output differ between models, so a figure can move either way. Also not modelled: the higher rates some providers charge for very long prompts (lines over 100,000 input tokens get a warning) and DeepSeek's off-peak prices.
 
-Where it has to assume, it assumes low: a 5-minute cache lifetime where a provider does not publish one, no caching on batched requests, and conservative routing shares (none for agentic work).
+These assumptions lower the savings shown: a 5-minute cache lifetime where a provider publishes none, no caching on batched requests, and conservative routing shares (none for agentic work). This one raises them: every request in a line is assumed to share one cached prefix, so if your prefixes differ per user, caching will save less than shown.
 
 ### It's free. What's the catch?
 
 Rightsize is free because it is how Meterline finds customers. Meterline sells discounted committed LLM capacity and a routing gateway.
 
-When a report finds more than $1,000 a month to save, or committed capacity alone would save that much, it shows Meterline prominently, with a “Book a call with Meterline” button that leads to the email form under the report, where you can ask for the call. Otherwise Meterline gets one quiet line and no button.
+Above $1,000 a month of savings, or of committed-capacity discount alone, the report shows Meterline with a “Book a call with Meterline” button that leads to the form under the report. Below that, one line and no button.
 
 The grade and the headline savings never include Meterline. Its discount is a separate line, assumed to be a flat 20% off list price. If your setup is already efficient, the report says so.
 
@@ -94,7 +100,18 @@ If you use the plain-English box, describe the workload rather than pasting real
 
 OpenAI, Anthropic, Google, Mistral, DeepSeek, and open-weight models hosted on Together. For each: its current flagship, its smallest current model, and mid-tier models where they exist.
 
-Older models still on a provider's price list can be entered as what you run today, but they are never recommended. Fine-tuned and self-hosted models are not covered.
+Older and retired models can be entered as what you run today, but they are never recommended. Fine-tuned and self-hosted models are not covered.
+
+### Where each answer comes from
+
+- Storage: local storage keys `workload:v1` and `describe:v1`; the `reports` table (workload, result, random 12-character ID) and the private `leads` table (`src/server/db/schema.ts`), which the report page never reads; the report email (`src/server/email.ts`, sent once per stored request by `src/server/leads.ts`); counters in Upstash Redis (`src/server/ratelimit.ts`), whose keys expire 2 × window + 1 second after first use, and the longest window is a day.
+- Accuracy: prices and dates in `PRICING_SOURCES.md`; tiers and judgment marks in `MODEL_TIERS.md`. The engine (`src/engine/cost.ts`) uses the same token counts for every model and computes the cache hit rate as if a line's requests share one prefix, which is the one assumption that can overstate a saving; the 5-minute default lifetime, no caching on batched requests and the routing shares (`src/data/defaults.ts`) can only understate one.
+- The catch: Meterline is prominent, with the call button, when do-it-yourself savings or the committed-capacity line exceed $1,000 a month (`src/engine/index.ts`, `leadFormFor` in `src/components/report/view.ts`); the grade and headline exclude Meterline's 20%.
+- Coverage: `role: "legacy"` models are never candidates (`src/engine/select.ts`); that covers older models still priced, two Mistral models no longer on Mistral's pricing table, and a retired DeepSeek model.
+
+## Footer
+
+Where the numbers come from: PRICING_SOURCES.md and MODEL_TIERS.md, linking to https://github.com/Rohilalala/rightsize/blob/main/PRICING_SOURCES.md and https://github.com/Rohilalala/rightsize/blob/main/MODEL_TIERS.md.
 
 ## Page title and description
 
@@ -103,8 +120,6 @@ Title: Grade your LLM bill | Rightsize
 Description: the subheadline.
 
 Link previews: Open Graph and a Twitter `summary` card, both titled with the hero headline and described with the subheadline, `og:site_name` Rightsize, `og:type` website, `og:url` the home page. No preview image yet.
-
-A footer line links "Where the numbers come from" to `PRICING_SOURCES.md` and `MODEL_TIERS.md` in the public repository.
 
 ## Alternatives considered
 

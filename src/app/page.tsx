@@ -6,17 +6,19 @@ import {
   CTA,
   CTA_NOTE,
   FAQ,
+  FOOTER,
+  HEADINGS,
   HEADLINE,
+  MOCKED,
   MOCKED_NOTE,
   QUOTES,
+  SITE_NAME,
   STEPS,
   SUBHEADLINE,
   TITLE,
 } from "./landing";
 
 const models = modelChoices(snapshot);
-
-const REPO = "https://github.com/Rohilalala/rightsize/blob/main";
 
 // The root layout's metadataBase makes the relative og:url absolute.
 export const metadata: Metadata = {
@@ -26,7 +28,7 @@ export const metadata: Metadata = {
     title: HEADLINE,
     description: SUBHEADLINE,
     url: "/",
-    siteName: "Rightsize",
+    siteName: SITE_NAME,
     type: "website",
   },
   twitter: { card: "summary", title: HEADLINE, description: SUBHEADLINE },
@@ -61,7 +63,7 @@ export default function Home() {
 
         <section aria-labelledby="how" className="mt-16">
           <h2 id="how" className={h2}>
-            How it works
+            {HEADINGS.how}
           </h2>
           <ol className="mt-4 grid gap-4 sm:grid-cols-3">
             {STEPS.map((s, i) => (
@@ -80,9 +82,9 @@ export default function Home() {
 
         <section aria-labelledby="quotes" className="mt-16">
           <h2 id="quotes" className={`${h2} flex flex-wrap items-center gap-3`}>
-            Testimonials{" "}
+            {HEADINGS.quotes}{" "}
             <span className="rounded-full bg-warning-tint px-3 py-0.5 text-center text-xs font-medium uppercase tracking-wider text-warning-ink">
-              Mocked
+              {MOCKED}
             </span>
           </h2>
           <p className="mt-1 text-sm text-muted">{MOCKED_NOTE}</p>
@@ -93,7 +95,7 @@ export default function Home() {
                 className="rounded-xl border border-dashed border-control bg-surface p-6 max-[480px]:p-4"
               >
                 <blockquote>
-                  <p>“{q.text}”</p>
+                  <p>{q.text}</p>
                 </blockquote>
                 <figcaption className="mt-3 text-sm text-muted">
                   {q.who}
@@ -105,7 +107,7 @@ export default function Home() {
 
         <section aria-labelledby="faq" className="mt-16">
           <h2 id="faq" className={h2}>
-            Questions
+            {HEADINGS.faq}
           </h2>
           <div className="mt-4 divide-y divide-hairline rounded-xl border border-hairline bg-surface px-6 max-[480px]:px-4">
             {FAQ.map((f) => (
@@ -125,13 +127,12 @@ export default function Home() {
       </main>
       <footer className="mx-auto w-full max-w-[760px] px-6 pb-12 text-[13px] text-muted max-[480px]:px-4">
         <p className="flex flex-wrap items-center gap-x-4">
-          <span>Where the numbers come from:</span>
-          <a href={`${REPO}/PRICING_SOURCES.md`} className={footLink}>
-            PRICING_SOURCES.md
-          </a>
-          <a href={`${REPO}/MODEL_TIERS.md`} className={footLink}>
-            MODEL_TIERS.md
-          </a>
+          <span>{FOOTER.lead}</span>
+          {FOOTER.links.map((l) => (
+            <a key={l.href} href={l.href} className={footLink}>
+              {l.text}
+            </a>
+          ))}
         </p>
       </footer>
     </>

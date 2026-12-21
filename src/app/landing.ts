@@ -1,6 +1,10 @@
-// The home page's words. LANDING_COPY.md at the repo root holds the same text
-// with the reasoning behind it; landing.test.ts fails if the two drift apart
-// or the headline and subheadline grow past the brief's word limits.
+// Every word the home page shows, its metadata included. LANDING_COPY.md at
+// the repo root holds the same text with the reasoning behind it;
+// landing.test.ts checks the two against each other and against the page.
+
+const REPO = "https://github.com/Rohilalala/rightsize/blob/main";
+
+export const SITE_NAME = "Rightsize";
 
 export const TITLE = "Grade your LLM bill | Rightsize";
 
@@ -11,6 +15,12 @@ export const SUBHEADLINE =
 
 export const CTA = "Grade my LLM bill";
 export const CTA_NOTE = "Free. No sign-up, no API key.";
+
+export const HEADINGS = {
+  how: "How it works",
+  quotes: "Testimonials",
+  faq: "Questions",
+};
 
 export const STEPS: { title: string; body: string }[] = [
   {
@@ -27,16 +37,18 @@ export const STEPS: { title: string; body: string }[] = [
   },
 ];
 
+// The tag beside the testimonials heading; the brief requires the label.
+export const MOCKED = "Mocked";
 export const MOCKED_NOTE =
   "These are placeholders, not quotes from real customers.";
 
 export const QUOTES: { text: string; who: string }[] = [
   {
-    text: "It gave our support bot an A and said nothing needed changing. That is why I believed the rest of the report.",
+    text: "“It gave our support bot an A and said nothing needed changing. That is why I believed the rest of the report.”",
     who: "Engineering lead, Series A startup (mocked)",
   },
   {
-    text: "Our nightly ticket tagger ran on a frontier model. The report named a smaller model that qualifies and linked the leaderboard behind that call.",
+    text: "“Our code-generation feature ran on the flagship model. The report named a cheaper one that clears our quality bar and linked the coding leaderboard behind that call.”",
     who: "Founder, seed-stage startup (mocked)",
   },
 ];
@@ -47,9 +59,9 @@ export const FAQ: { q: string; a: string[] }[] = [
     q: "Is my data stored?",
     a: [
       "The form saves itself in your browser's local storage, so a reload keeps your work. Nothing leaves your browser until you press Calculate or “Fill the form from this”.",
-      "Calculate sends the workload to our server, which recalculates it and stores the workload and its result under a random 12-character ID. That ID is your report's link: anyone who has it can open the report and see your line labels, models, volumes, token counts and savings. The report is not listed anywhere, asks search engines not to index it, and has no expiry date or delete button.",
+      "Calculate sends the workload to our server, which recalculates it and stores the workload and its result under a random 12-character ID. That ID is your report's link. Anyone with the link sees everything you entered for the workload, labels included, and the results. The report is not listed anywhere, asks search engines not to index it, and has no expiry date or delete button.",
       "“Fill the form from this” sends your description once, through Vercel's AI Gateway, to a language model that turns it into form fields. Our server does not save the description.",
-      "The form under your report keeps your email, any company, role and monthly spend you choose to add, and whether you asked for a call, in a table the public report never reads. Each request gets at most one email with your report's link, sent through our email provider, Resend, and nothing else: a request to hear when prices drop is stored, but no price-change emails are sent. To cap emails per address, a hashed form of your address is kept as a rate-limit key for up to about two days.",
+      "Your email, and any company, role, monthly spend or call request you add, go to a private table that Meterline reads; the public report never reads it. Each request gets one email at most, with your report's link, sent through our email provider, Resend. Price-drop requests are stored; nothing sends price-change emails yet. If you ask for a call, you get a link to book it, or Meterline emails you to arrange it. To cap emails per address, a hashed form of your address is kept as a rate-limit key in Upstash Redis for up to about two days.",
       "There is no account. To stop abuse, your IP address is the key for rate-limit counters, which expire within about two days.",
     ],
   },
@@ -58,16 +70,16 @@ export const FAQ: { q: string; a: string[] }[] = [
     a: [
       "As accurate as the averages you enter. The math is plain code with no AI in it, so the same workload gets the same answer every time.",
       "Every price comes from the provider's own pricing pages and documentation, and the report links each page it used with the date it was read.",
-      "Which models are good enough for each task comes from public leaderboards and provider documentation. No public benchmark measures classification, summarisation or RAG across these models, so those placements are judgment calls, and MODEL_TIERS.md marks every judgment call. A leaderboard is not your data: test a recommended model on your own prompts before you switch.",
-      "Not modelled: tokenizers (the same text is a different number of tokens on different models, and the tool uses your counts for all of them, which can move a figure either way), the higher rates some providers charge for very long prompts (the report warns on any line over 100,000 input tokens), and DeepSeek's off-peak prices.",
-      "Where it has to assume, it assumes low: a 5-minute cache lifetime where a provider does not publish one, no caching on batched requests, and conservative routing shares (none for agentic work).",
+      "Which models are good enough for each task comes from public leaderboards and provider documentation. No current public leaderboard measures classification, summarisation or RAG across these models, so a general-capability index stands in for those three. MODEL_TIERS.md marks every placement that rests on judgment, those included. A leaderboard is not your data: test a recommended model on your own prompts before you switch.",
+      "Your token counts are used for every model, though tokenizers and reasoning output differ between models, so a figure can move either way. Also not modelled: the higher rates some providers charge for very long prompts (lines over 100,000 input tokens get a warning) and DeepSeek's off-peak prices.",
+      "These assumptions lower the savings shown: a 5-minute cache lifetime where a provider publishes none, no caching on batched requests, and conservative routing shares (none for agentic work). This one raises them: every request in a line is assumed to share one cached prefix, so if your prefixes differ per user, caching will save less than shown.",
     ],
   },
   {
     q: "It's free. What's the catch?",
     a: [
       "Rightsize is free because it is how Meterline finds customers. Meterline sells discounted committed LLM capacity and a routing gateway.",
-      "When a report finds more than $1,000 a month to save, or committed capacity alone would save that much, it shows Meterline prominently, with a “Book a call with Meterline” button that leads to the email form under the report, where you can ask for the call. Otherwise Meterline gets one quiet line and no button.",
+      "Above $1,000 a month of savings, or of committed-capacity discount alone, the report shows Meterline with a “Book a call with Meterline” button that leads to the form under the report. Below that, one line and no button.",
       "The grade and the headline savings never include Meterline. Its discount is a separate line, assumed to be a flat 20% off list price. If your setup is already efficient, the report says so.",
     ],
   },
@@ -82,7 +94,15 @@ export const FAQ: { q: string; a: string[] }[] = [
     q: "Which providers and models does it cover?",
     a: [
       "OpenAI, Anthropic, Google, Mistral, DeepSeek, and open-weight models hosted on Together. For each: its current flagship, its smallest current model, and mid-tier models where they exist.",
-      "Older models still on a provider's price list can be entered as what you run today, but they are never recommended. Fine-tuned and self-hosted models are not covered.",
+      "Older and retired models can be entered as what you run today, but they are never recommended. Fine-tuned and self-hosted models are not covered.",
     ],
   },
 ];
+
+export const FOOTER = {
+  lead: "Where the numbers come from:",
+  links: [
+    { text: "PRICING_SOURCES.md", href: `${REPO}/PRICING_SOURCES.md` },
+    { text: "MODEL_TIERS.md", href: `${REPO}/MODEL_TIERS.md` },
+  ],
+};
