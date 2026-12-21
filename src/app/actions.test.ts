@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { engineData } from "@/data";
 import { runEngine } from "@/engine";
 import type { Workload } from "@/schema/workload";
+import { reportEmail } from "@/server/email";
 
 // The wiring in actions.ts, with the real clientIp, siteOrigin and
 // saveLeadWith; only the request, the limiters, the stores and the email
@@ -164,11 +165,7 @@ test("an unknown report ID is invalid: nothing saved, nothing deferred", async (
   expect(h.after).not.toHaveBeenCalled();
 });
 
-test.each([
-  true,
-  false,
-])("the email carries the stored result's figures and its efficient flag (%s)", async (efficient) => {
-  h.getReport.mockResolvedValue(storedWith(efficient));
+test("the email carries the stored result's figures and its monthly savings", async () => {
   const { saveLead } = await load();
   await saveLead(lead);
   await settle();
@@ -181,10 +178,38 @@ test.each([
         letter: result.grade.letter,
         score: result.grade.score,
         annualSavings: result.totals.annualSavings,
-        efficient,
+        monthlySavings: result.totals.monthlySavings,
       },
     ],
   ]);
+});
+
+// The engine flags every A as efficient; the page still says "Nearly
+// efficient: … is still left to save" for this one, so the email must not
+// say nothing is left.
+test("a stored A with $1,500 a month left gets an email that states the savings", async () => {
+  h.getReport.mockResolvedValue({
+    ...storedWith(true),
+    result: {
+      ...result,
+      grade: { ...result.grade, letter: "A", score: 90 },
+      flags: { ...result.flags, efficient: true },
+      totals: {
+        ...result.totals,
+        monthlySavings: 1_500,
+        annualSavings: 18_000,
+      },
+    },
+  });
+  const { saveLead } = await load();
+  await saveLead(lead);
+  await settle();
+  const sent = h.sendReportEmail.mock.calls[0]?.[1] as Parameters<
+    typeof reportEmail
+  >[0];
+  const { text } = reportEmail(sent);
+  expect(text).toContain("About $18,000 a year could be saved.");
+  expect(text).not.toContain("nothing meaningful");
 });
 
 test("without a site URL the Vercel production host is used, never the Host header", async () => {
