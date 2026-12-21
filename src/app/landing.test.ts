@@ -75,12 +75,14 @@ test("the FAQ states the email, long-prompt and caching rules as the code has th
   expect(stored).not.toMatch(/one email|at most|you are sent/i);
   const accuracy = answer("How accurate is this?");
   expect(accuracy).toContain(
-    "Your token counts are used for every model, though tokenizers and reasoning output differ between models, so a figure can move either way. A model that charges more for long prompts is never recommended for a line longer than its threshold; if the model you run today has such a band, it is still priced at the base rate and the line gets a warning, so today's cost is understated there. A model is never recommended for requests that would not fit in its context window. DeepSeek's off-peak prices are not modelled.",
+    "Your token counts are used for every model, though tokenizers and reasoning output differ between models, so a figure can move either way. Other than the model you run today, no model is recommended for a line longer than its long-prompt threshold, or for requests that would not fit in its context window. If the model you run today is past either, it is still priced at its base rate and the line says so, which understates today's cost. DeepSeek's off-peak prices are not modelled.",
   );
   expect(accuracy).toMatch(
     / A repeated prefix shorter than the provider's minimum cacheable length gets no caching\.$/,
   );
   expect(accuracy).not.toContain("Also not modelled");
+  // Today's model stays in the report even past either limit.
+  expect(accuracy).not.toMatch(/is never recommended/);
 });
 
 test("LANDING_COPY.md holds every string in landing.ts, word for word", () => {
