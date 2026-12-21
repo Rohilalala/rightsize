@@ -1,0 +1,120 @@
+import { TOKEN_DEFAULTS } from "@/data/defaults";
+import type { PriceSnapshot, Provider } from "@/data/types";
+import {
+  type DraftLine,
+  type DraftWorkload,
+  type TaskType,
+  type Workload,
+  type WorkloadLine,
+  workloadSchema,
+} from "@/schema/workload";
+
+export interface ModelChoice {
+  id: string;
+  name: string;
+  provider: Provider;
+  providerLabel: string;
+  legacy: boolean;
+  caching: "automatic" | "explicit" | "none";
+  batch: boolean;
+}
+
+const PROVIDER_LABELS: Record<Provider, string> = {
+  openai: "OpenAI",
+  anthropic: "Anthropic",
+  google: "Google",
+  mistral: "Mistral",
+  deepseek: "DeepSeek",
+  open_weight: "Open-weight (Together)",
+};
+
+export function modelChoices(snapshot: PriceSnapshot): ModelChoice[] {
+  return snapshot.models.map((m) => ({
+    id: m.id,
+    name: m.name,
+    provider: m.provider,
+    providerLabel: PROVIDER_LABELS[m.provider],
+    legacy: m.role === "legacy",
+    caching: m.caching.kind,
+    batch: m.batchDiscount !== null,
+  }));
+}
+
+// `id` is a parameter so the server can render a placeholder line without
+// generating a random ID; every real line gets a UUID on the client.
+export function emptyLine(id: string = crypto.randomUUID()): DraftLine {
+  return {
+    id,
+    label: "",
+    modelId: null,
+    requestsPerMonth: null,
+    task: "chat",
+    quality: "good_enough",
+    inputTokens: TOKEN_DEFAULTS.chat.input.medium,
+    outputTokens: TOKEN_DEFAULTS.chat.output.medium,
+    cachedPrefixShare: 0,
+    batchableShare: 0,
+    usesCaching: false,
+    usesBatch: false,
+    inferred: ["inputTokens", "outputTokens"],
+  };
+}
+
+export function emptyDraft(): DraftWorkload {
+  return { lines: [emptyLine()] };
+}
+
+export function setField<K extends keyof WorkloadLine>(
+  line: DraftLine,
+  key: K,
+  value: DraftLine[K],
+): DraftLine {
+  return {
+    ...line,
+    [key]: value,
+    inferred: line.inferred.filter((k) => k !== key),
+  };
+}
+
+export function setTask(line: DraftLine, task: TaskType): DraftLine {
+  const next = setField(line, "task", task);
+  const { input, output } = TOKEN_DEFAULTS[task];
+  if (next.inferred.includes("inputTokens")) next.inputTokens = input.medium;
+  if (next.inferred.includes("outputTokens")) next.outputTokens = output.medium;
+  return next;
+}
+
+const MISSING: Partial<Record<keyof WorkloadLine, string>> = {
+  modelId: "Choose a model",
+  requestsPerMonth: "Enter requests per month",
+  inputTokens: "Enter a number of tokens",
+  outputTokens: "Enter a number of tokens",
+};
+
+export function toWorkload(
+  draft: DraftWorkload,
+):
+  | { ok: true; workload: Workload }
+  | { ok: false; errors: Record<string, string> } {
+  // Parsing strips `inferred`, which the workload schema does not know.
+  const result = workloadSchema.safeParse(draft);
+  if (result.success) return { ok: true, workload: result.data };
+
+  const errors: Record<string, string> = {};
+  for (const issue of result.error.issues) {
+    const key = issue.path.join(".");
+    if (key in errors) continue;
+    const field = issue.path.at(-1) as keyof WorkloadLine;
+    if (issue.code === "too_big") {
+      errors[key] =
+        `Enter at most ${Number(issue.maximum).toLocaleString("en-US")}`;
+    } else if (issue.code === "too_small") {
+      errors[key] = "Enter 0 or more";
+    } else if (issue.code === "invalid_type" && issue.expected === "int") {
+      errors[key] = "Enter a whole number";
+    } else {
+      errors[key] = MISSING[field] ?? "Check this value";
+    }
+  }
+  return { ok: false, errors };
+}
