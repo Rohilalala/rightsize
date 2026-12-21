@@ -9,7 +9,18 @@ import Home, { metadata } from "./page";
 // landing copy around it is checked here.
 vi.mock("@/components/form/Calculator", () => ({ Calculator: () => null }));
 
-const { FAQ, HEADLINE, MOCKED, MOCKED_NOTE, QUOTES, SUBHEADLINE } = copy;
+const {
+  FAQ,
+  FOOTER,
+  HEADLINE,
+  MOCKED,
+  MOCKED_NOTE,
+  QUOTES,
+  SITE_NAME,
+  STEPS,
+  SUBHEADLINE,
+  TITLE,
+} = copy;
 
 const words = (s: string) => s.trim().split(/\s+/).length;
 
@@ -22,7 +33,9 @@ const strings = (v: unknown): string[] =>
       : [];
 const copyStrings = new Set(strings(copy));
 
-// The rendered page's text nodes, entities decoded.
+// The rendered page's text nodes, entities decoded. Attribute text
+// (aria-label, title, alt, placeholder) is not checked: the landing copy
+// around the form has none.
 const html = renderToStaticMarkup(createElement(Home));
 const shown = html
   .split(/<[^>]*>/)
@@ -57,16 +70,25 @@ test("LANDING_COPY.md holds every string in landing.ts, word for word", () => {
   for (const s of copyStrings) expect(md).toContain(s);
 });
 
-test("the page shows no text of its own: every text node is a landing.ts string (or a step number)", () => {
+// The "How it works" step numbers, rendered from the list position.
+const stepNumbers = new Set(STEPS.map((_, i) => String(i + 1)));
+
+test("the page shows no text of its own: every text node is a landing.ts string or a step number", () => {
   for (const t of shown)
-    expect(copyStrings.has(t) || /^\d+$/.test(t), t).toBe(true);
+    expect(copyStrings.has(t) || stepNumbers.has(t), t).toBe(true);
 });
 
-test("the page shows every landing.ts string that is not metadata or a link address", () => {
-  const meta = new Set(strings(metadata));
+test("the page shows every landing.ts string but the tab title, the site name and the footer's link addresses", () => {
+  const notShown = new Set([
+    TITLE,
+    SITE_NAME,
+    ...FOOTER.links.map((l) => l.href),
+  ]);
   for (const s of copyStrings)
-    if (!meta.has(s) && !s.startsWith("https://"))
-      expect(shown, s).toContain(s);
+    if (!notShown.has(s)) expect(shown, s).toContain(s);
+  // Named, because Open Graph reuses them and they must still be on the page.
+  expect(shown).toContain(HEADLINE);
+  expect(shown).toContain(SUBHEADLINE);
 });
 
 test("the page's metadata comes from landing.ts", () => {
