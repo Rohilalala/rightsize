@@ -6,8 +6,9 @@
  *   over 1,500 ms, the request is blocked (the manual form still works).
  * - report creation: 20 per hour. Fails OPEN (allowed) on the same problems.
  * - lead form: 5 per hour. Fails OPEN.
- * - report emails: 5 per day per client IP, 3 per day per recipient, and 90
- *   per day in total, checked in that order. All fail CLOSED: an email that
+ * - report emails: 5 per day per client IP (charged for every submission
+ *   that reaches the email step, whatever is stored), then 3 per day per
+ *   recipient and 90 per day in total. All fail CLOSED: an email that
  *   cannot be counted is not sent (the lead is still saved). The recipient's
  *   key is a SHA-256 digest, never the address.
  *   Known limit (no CAPTCHA, by decision): a visitor with many IPs can still
@@ -24,10 +25,10 @@ import { isIP } from "node:net";
 import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
 
-// The kinds checkLimit takes, one per request, keyed by the client's IP. The
-// email kinds are checked together by checkEmail.
-export type IpLimitKind = "intake" | "report" | "lead";
-export type EmailLimitKind = "email_ip" | "email_to" | "email_all";
+// The kinds checkLimit takes, keyed by the client's IP (email_ip: the
+// client's daily report emails). checkEmailTo takes the other two together.
+export type IpLimitKind = "intake" | "report" | "lead" | "email_ip";
+export type EmailLimitKind = "email_to" | "email_all";
 export type LimitKind = IpLimitKind | EmailLimitKind;
 
 // Windows are listed shortest first; checkLimitWith checks them in this order.
@@ -194,28 +195,26 @@ export function recipientKey(to: string): string {
   return createHash("sha256").update(mailbox(to)).digest("hex");
 }
 
-// May a report email go to `to`, asked for from `ip`? The client's limit,
-// then the recipient's, then the daily total, strictly one after another, so
-// a refusal never spends a later counter. All fail closed.
-export async function checkEmailWith(
+// May a report email go to `to`? The recipient's limit, then the daily
+// total, one after the other, so a refused recipient spends none of the
+// total. Both fail closed. The client's own limit (checkLimit "email_ip") is
+// charged before this, by leads.ts, whatever is stored.
+export async function checkEmailToWith(
   to: string,
-  ip: string,
   limiters: { [K in EmailLimitKind]?: Limiter[] | null } | null,
 ): Promise<boolean> {
   return (
-    (await checkLimitWith("email_ip", ip, limiters?.email_ip ?? null)) &&
     (await checkLimitWith(
       "email_to",
       recipientKey(to),
       limiters?.email_to ?? null,
-    )) &&
-    checkLimitWith("email_all", "all", limiters?.email_all ?? null)
+    )) && checkLimitWith("email_all", "all", limiters?.email_all ?? null)
   );
 }
 
-export async function checkEmail(to: string, ip: string): Promise<boolean> {
+export async function checkEmailTo(to: string): Promise<boolean> {
   if (realLimiters === undefined) realLimiters = buildRealLimiters();
-  return checkEmailWith(to, ip, realLimiters);
+  return checkEmailToWith(to, realLimiters);
 }
 
 // On Vercel the platform sets x-forwarded-for and overwrites any value the

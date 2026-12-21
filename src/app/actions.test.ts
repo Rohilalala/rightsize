@@ -15,7 +15,7 @@ vi.mock("@/server/db/client", () => ({
 const h = vi.hoisted(() => ({
   headers: new Headers(),
   checkLimit: vi.fn(async (_kind: string, _ip: string) => true),
-  checkEmail: vi.fn(async (_to: string, _ip: string) => true),
+  checkEmailTo: vi.fn(async (_to: string) => true),
   getReport: vi.fn(),
   saveReport: vi.fn(async () => {}),
   saveLead: vi.fn(async () => {}),
@@ -31,7 +31,7 @@ vi.mock("next/server", () => ({ after: h.after }));
 vi.mock("@/server/ratelimit", async (original) => ({
   ...(await original<typeof import("@/server/ratelimit")>()),
   checkLimit: h.checkLimit,
-  checkEmail: h.checkEmail,
+  checkEmailTo: h.checkEmailTo,
 }));
 vi.mock("@/server/reports", async (original) => ({
   ...(await original<typeof import("@/server/reports")>()),
@@ -94,7 +94,7 @@ const lead = {
 beforeEach(() => {
   for (const fn of [
     h.checkLimit,
-    h.checkEmail,
+    h.checkEmailTo,
     h.getReport,
     h.saveReport,
     h.saveLead,
@@ -143,8 +143,13 @@ test("saveLead checks the lead limit and the email limits, keyed by the client's
   const { saveLead } = await load();
   await saveLead(lead);
   await settle();
-  expect(h.checkLimit.mock.calls).toEqual([["lead", IP_KEY]]);
-  expect(h.checkEmail.mock.calls).toEqual([["ana@example.com", IP_KEY]]);
+  // The lead limit, then (after the answer) the client's email limit, both
+  // by IP; then the recipient's limits, by address.
+  expect(h.checkLimit.mock.calls).toEqual([
+    ["lead", IP_KEY],
+    ["email_ip", IP_KEY],
+  ]);
+  expect(h.checkEmailTo.mock.calls).toEqual([["ana@example.com"]]);
 });
 
 test.each([

@@ -12,7 +12,11 @@ import {
   type StoredLead,
   saveLeadWith,
 } from "@/server/leads";
-import { checkEmailWith, type Limiter } from "@/server/ratelimit";
+import {
+  checkEmailToWith,
+  checkLimitWith,
+  type Limiter,
+} from "@/server/ratelimit";
 
 // Next resolves `server-only` itself; Vitest cannot, so it is stubbed here.
 vi.mock("server-only", () => ({}));
@@ -86,7 +90,8 @@ function setup(over: Partial<SaveLeadDeps> = {}) {
     store,
     allow: vi.fn(async () => true),
     reportExists: vi.fn(async (id: string) => id === REPORT || id === SECOND),
-    allowEmail: vi.fn(async (_to: string) => true),
+    allowEmailFromClient: vi.fn(async () => true),
+    allowEmailTo: vi.fn(async (_to: string) => true),
     sendEmail: vi.fn(async () => true),
     defer: vi.fn((work: () => Promise<void>) => {
       deferred.push(work());
@@ -99,6 +104,33 @@ function setup(over: Partial<SaveLeadDeps> = {}) {
     return answer;
   };
   return { rows, deps, save };
+}
+
+// The real limiter checks (ratelimit.ts) over limiters that record each
+// call by kind; `refuse` makes that kind refuse, `missing` leaves it
+// unconfigured. The client IP is fixed.
+type Kind = "email_ip" | "email_to" | "email_all";
+function limited(calls: string[], refuse?: Kind, missing?: Kind) {
+  const of = (kind: Kind): Limiter[] | null =>
+    kind === missing
+      ? null
+      : [
+          {
+            limit: async () => {
+              calls.push(kind);
+              return { success: kind !== refuse };
+            },
+          },
+        ];
+  return {
+    allowEmailFromClient: () =>
+      checkLimitWith("email_ip", "1.2.3.4", of("email_ip")),
+    allowEmailTo: (to: string) =>
+      checkEmailToWith(to, {
+        email_to: of("email_to"),
+        email_all: of("email_all"),
+      }),
+  };
 }
 
 test("a refused rate limit answers rate_limited and nothing else runs", async () => {
@@ -180,9 +212,12 @@ test("every saved or ignored submission gets exactly the same answer", async () 
     new: () => setup().save(input),
     "already emailed": () => seeded(true),
     "not yet emailed": () => seeded(false),
-    "limits refuse": () => setup({ allowEmail: async () => false }).save(input),
+    "client limit refuses": () =>
+      setup({ allowEmailFromClient: async () => false }).save(input),
+    "recipient limits refuse": () =>
+      setup({ allowEmailTo: async () => false }).save(input),
     "limits fail": () =>
-      setup({ allowEmail: () => Promise.reject(new Error("x")) }).save(input),
+      setup({ allowEmailTo: () => Promise.reject(new Error("x")) }).save(input),
     "send fails": () => setup({ sendEmail: async () => false }).save(input),
     "send throws": () =>
       setup({ sendEmail: () => Promise.reject(new Error("x")) }).save(input),
@@ -223,8 +258,12 @@ test("a first submission is stored, then emailed and recorded after the answer",
         return store.markEmailed(id);
       },
     },
-    allowEmail: async (to) => {
-      steps.push(`limits ${to}`);
+    allowEmailFromClient: async () => {
+      steps.push("client limit");
+      return true;
+    },
+    allowEmailTo: async (to) => {
+      steps.push(`recipient limits ${to}`);
       return true;
     },
     sendEmail: async (to, reportId, kind) => {
@@ -241,8 +280,9 @@ test("a first submission is stored, then emailed and recorded after the answer",
   expect(steps).toEqual([
     "save",
     "answer",
+    "client limit",
     "unsent?",
-    "limits ana@example.com",
+    "recipient limits ana@example.com",
     `send ana@example.com ${REPORT} save_report`,
     "mark lead-1",
   ]);
@@ -258,22 +298,67 @@ test("a first submission is stored, then emailed and recorded after the answer",
   ]);
 });
 
-test("a lead whose email already went out: the deferred work does nothing at all", async () => {
-  const { rows, deps, save } = setup();
+// The client pays the same whatever is stored: email_ip is charged before
+// the lookup, and a lead already emailed then stops, spending nothing of the
+// recipient's or the day's allowance.
+test("an already-emailed lead makes one limiter call (email_ip) and no send", async () => {
+  const calls: string[] = [];
+  const { rows, deps, save } = setup(limited(calls));
   rows.push(storedRow(true));
   await expect(save(input)).resolves.toEqual(OK);
-  expect(deps.defer).toHaveBeenCalledOnce();
-  expect(deps.allowEmail).not.toHaveBeenCalled();
+  expect(calls).toEqual(["email_ip"]);
   expect(deps.sendEmail).not.toHaveBeenCalled();
   expect(deps.store.markEmailed).not.toHaveBeenCalled();
-  expect(rows).toHaveLength(1);
 });
 
 test.each([
-  ["refused by the send limits", { allowEmail: vi.fn(async () => false) }],
+  ["a new lead", false],
+  ["a lead not yet emailed", true],
+])("%s makes the three limiter calls in order, then sends", async (_, seeded) => {
+  const calls: string[] = [];
+  const { rows, deps, save } = setup(limited(calls));
+  if (seeded) rows.push(storedRow(false));
+  await save(input);
+  expect(calls).toEqual(["email_ip", "email_to", "email_all"]);
+  expect(deps.sendEmail).toHaveBeenCalledOnce();
+  expect(deps.store.markEmailed).toHaveBeenCalledExactlyOnceWith("lead-1");
+});
+
+test("a refused email_ip makes no store lookup and no other limiter call", async () => {
+  const calls: string[] = [];
+  const { deps, save } = setup(limited(calls, "email_ip"));
+  await expect(save(input)).resolves.toEqual(OK);
+  expect(calls).toEqual(["email_ip"]);
+  expect(deps.store.unsentId).not.toHaveBeenCalled();
+  expect(deps.sendEmail).not.toHaveBeenCalled();
+});
+
+test.each([
+  ["email_ip", []],
+  ["email_to", ["email_ip"]],
+  ["email_all", ["email_ip", "email_to"]],
+] as const)("an unavailable %s limiter means no send", async (kind, before) => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const calls: string[] = [];
+  const { rows, deps, save } = setup(limited(calls, undefined, kind));
+  await expect(save(input)).resolves.toEqual(OK);
+  expect(calls).toEqual(before);
+  expect(deps.sendEmail).not.toHaveBeenCalled();
+  expect(rows[0]?.emailedAt).toBeNull();
+});
+
+test.each([
+  [
+    "refused by the client limit",
+    { allowEmailFromClient: vi.fn(async () => false) },
+  ],
+  [
+    "refused by the recipient limits",
+    { allowEmailTo: vi.fn(async () => false) },
+  ],
   [
     "failing in the send limits",
-    { allowEmail: vi.fn(() => Promise.reject(new Error("x"))) },
+    { allowEmailTo: vi.fn(() => Promise.reject(new Error("x"))) },
   ],
   ["not accepted by the provider", { sendEmail: vi.fn(async () => false) }],
   [
@@ -290,7 +375,7 @@ test.each([
 });
 
 test("a refused send limit sends nothing", async () => {
-  const { deps, save } = setup({ allowEmail: vi.fn(async () => false) });
+  const { deps, save } = setup({ allowEmailTo: vi.fn(async () => false) });
   await save(input);
   expect(deps.sendEmail).not.toHaveBeenCalled();
 });
@@ -303,7 +388,7 @@ test("a repeat of a lead whose email never went out tries again and records it",
   sendEmail.mockResolvedValue(true);
   await expect(save(input)).resolves.toEqual(OK);
   expect(rows).toHaveLength(1);
-  expect(deps.allowEmail).toHaveBeenCalledTimes(2);
+  expect(deps.allowEmailTo).toHaveBeenCalledTimes(2);
   expect(sendEmail).toHaveBeenCalledTimes(2);
   expect(deps.store.markEmailed).toHaveBeenCalledExactlyOnceWith("lead-1");
   expect(rows[0]?.emailedAt).toEqual(expect.any(Date));
@@ -315,7 +400,8 @@ test("the same lead again is stored once and emailed once", async () => {
   await expect(save(input)).resolves.toEqual(OK);
   expect(rows).toHaveLength(1);
   expect(deps.store.save).toHaveBeenCalledTimes(2);
-  expect(deps.allowEmail).toHaveBeenCalledOnce();
+  expect(deps.allowEmailFromClient).toHaveBeenCalledTimes(2);
+  expect(deps.allowEmailTo).toHaveBeenCalledOnce();
   expect(deps.sendEmail).toHaveBeenCalledOnce();
   expect(deps.store.markEmailed).toHaveBeenCalledOnce();
 });
@@ -353,12 +439,8 @@ test("one address in any letter case, on two reports, is one recipient key", asy
   const ok: Limiter = { limit: async () => ({ success: true }) };
   const spies = spyAllConsole();
   const { rows, save } = setup({
-    allowEmail: (to) =>
-      checkEmailWith(to, "1.2.3.4", {
-        email_ip: [ok],
-        email_to: [recorder],
-        email_all: [ok],
-      }),
+    allowEmailTo: (to) =>
+      checkEmailToWith(to, { email_to: [recorder], email_all: [ok] }),
   });
   await save({ ...input, email: "Secret.Person@Example.COM" });
   await save({
@@ -416,7 +498,7 @@ test("a failing unsent-lead lookup sends nothing and logs a fixed line", async (
     store: { ...store, unsentId: () => Promise.reject(new Error("db")) },
   });
   await expect(save(input)).resolves.toEqual(OK);
-  expect(deps.allowEmail).not.toHaveBeenCalled();
+  expect(deps.allowEmailTo).not.toHaveBeenCalled();
   expect(log.mock.calls).toEqual([["Report email failed", { name: "Error" }]]);
 });
 
@@ -497,7 +579,14 @@ function carrying() {
 
 test.each([
   ["the store", () => ({ store: failingStore(carrying()) })],
-  ["the send limit", () => ({ allowEmail: () => Promise.reject(carrying()) })],
+  [
+    "the client limit",
+    () => ({ allowEmailFromClient: () => Promise.reject(carrying()) }),
+  ],
+  [
+    "the recipient limits",
+    () => ({ allowEmailTo: () => Promise.reject(carrying()) }),
+  ],
   ["the email", () => ({ sendEmail: () => Promise.reject(carrying()) })],
 ] as const)("no log line holds the email or company when %s fails", async (_, over) => {
   const spies = spyAllConsole();

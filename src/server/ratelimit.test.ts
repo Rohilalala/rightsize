@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  checkEmailWith,
+  checkEmailToWith,
   checkLimitWith,
   clientIp,
   LIMITS_BY_KIND,
@@ -16,9 +16,9 @@ import {
 vi.mock("server-only", () => ({}));
 
 const IP = "1.2.3.4";
-const IP_KINDS = ["intake", "report", "lead"] as const;
+const IP_KINDS = ["intake", "report", "lead", "email_ip"] as const;
 const EMAIL_KINDS = ["email_ip", "email_to", "email_all"] as const;
-const KINDS: LimitKind[] = [...IP_KINDS, ...EMAIL_KINDS];
+const KINDS: LimitKind[] = [...IP_KINDS, "email_to", "email_all"];
 type Result = { success: boolean };
 
 const allows = () => ({
@@ -236,8 +236,9 @@ describe("checkLimit with the real limiters", () => {
     await expect(checkLimit("intake", IP)).resolves.toBe(false);
     await expect(checkLimit("report", IP)).resolves.toBe(true);
     await expect(checkLimit("lead", IP)).resolves.toBe(true);
-    const { checkEmail } = await import("./ratelimit");
-    await expect(checkEmail("ana@example.com", IP)).resolves.toBe(false);
+    await expect(checkLimit("email_ip", IP)).resolves.toBe(false);
+    const { checkEmailTo } = await import("./ratelimit");
+    await expect(checkEmailTo("ana@example.com")).resolves.toBe(false);
     expect(error).not.toHaveBeenCalled();
     expect(fetchGuard).not.toHaveBeenCalled();
   });
@@ -488,46 +489,30 @@ describe("report email limits", () => {
     }
   });
 
-  it("checks the client IP, then the recipient, then the daily total, never with the address", async () => {
+  // The client's own limit (email_ip) is checkLimit's; leads.ts charges it
+  // before looking anything up. checkEmailTo covers recipient, then total.
+  it("checks the recipient, then the daily total, never with the address", async () => {
     const steps: string[] = [];
-    const ip = recorder(steps);
     const to = recorder(steps);
     const all = recorder(steps);
     expect(
-      await checkEmailWith(ADDRESS, IP, {
-        email_ip: [ip.limiter],
+      await checkEmailToWith(ADDRESS, {
         email_to: [to.limiter],
         email_all: [all.limiter],
       }),
     ).toBe(true);
-    expect(steps).toEqual(["email_ip", "email_to", "email_all"]);
-    expect(ip.keys).toEqual([`email_ip:${IP}`]);
+    expect(steps).toEqual(["email_to", "email_all"]);
     expect(to.keys).toEqual([`email_to:${recipientKey(ADDRESS)}`]);
     expect(all.keys).toEqual(["email_all:all"]);
-    expect(
-      [...ip.keys, ...to.keys, ...all.keys].join(" ").toLowerCase(),
-    ).not.toContain("secret.person");
-  });
-
-  it("a refused client IP spends neither the recipient's nor the daily allowance", async () => {
-    const to = allows();
-    const all = allows();
-    expect(
-      await checkEmailWith(ADDRESS, IP, {
-        email_ip: [refuses()],
-        email_to: [to],
-        email_all: [all],
-      }),
-    ).toBe(false);
-    expect(to.limit).not.toHaveBeenCalled();
-    expect(all.limit).not.toHaveBeenCalled();
+    expect([...to.keys, ...all.keys].join(" ").toLowerCase()).not.toContain(
+      "secret.person",
+    );
   });
 
   it("a refused recipient uses none of the daily total", async () => {
     const all = allows();
     expect(
-      await checkEmailWith(ADDRESS, IP, {
-        email_ip: [allows()],
+      await checkEmailToWith(ADDRESS, {
         email_to: [refuses()],
         email_all: [all],
       }),
@@ -537,8 +522,7 @@ describe("report email limits", () => {
 
   it("a refused daily total refuses the email", async () => {
     expect(
-      await checkEmailWith(ADDRESS, IP, {
-        email_ip: [allows()],
+      await checkEmailToWith(ADDRESS, {
         email_to: [allows()],
         email_all: [refuses()],
       }),
@@ -546,23 +530,20 @@ describe("report email limits", () => {
   });
 
   it("refuses when rate limiting is not configured", async () => {
-    expect(await checkEmailWith(ADDRESS, IP, null)).toBe(false);
+    expect(await checkEmailToWith(ADDRESS, null)).toBe(false);
   });
 
-  it.each(
-    EMAIL_KINDS,
-  )("refuses when the %s limiter is unavailable or throws", async (kind) => {
+  it.each([
+    "email_to",
+    "email_all",
+  ] as const)("refuses when the %s limiter is unavailable or throws", async (kind) => {
     const error = spyOnErrors();
-    const working = () => ({
-      email_ip: [allows()],
-      email_to: [allows()],
-      email_all: [allows()],
-    });
+    const working = () => ({ email_to: [allows()], email_all: [allows()] });
     expect(
-      await checkEmailWith(ADDRESS, IP, { ...working(), [kind]: null }),
+      await checkEmailToWith(ADDRESS, { ...working(), [kind]: null }),
     ).toBe(false);
     expect(
-      await checkEmailWith(ADDRESS, IP, { ...working(), [kind]: [throws()] }),
+      await checkEmailToWith(ADDRESS, { ...working(), [kind]: [throws()] }),
     ).toBe(false);
     expect(error).toHaveBeenCalledOnce();
   });
@@ -572,8 +553,7 @@ describe("report email limits", () => {
     const failure = new Error(`ERR evalsha email_to ${ADDRESS}`);
     const all = allows();
     expect(
-      await checkEmailWith(ADDRESS, IP, {
-        email_ip: [allows()],
+      await checkEmailToWith(ADDRESS, {
         email_to: [rejects(failure)],
         email_all: [all],
       }),

@@ -27,8 +27,10 @@ export interface SaveLeadDeps {
   store: LeadStore;
   allow: () => Promise<boolean>;
   reportExists: (id: string) => Promise<boolean>;
-  // The send limits (client, recipient, daily); false or a throw: no email.
-  allowEmail: (to: string) => Promise<boolean>;
+  // The client's daily report-email limit; false or a throw: no email.
+  allowEmailFromClient: () => Promise<boolean>;
+  // The recipient's limit, then the daily total; false or a throw: no email.
+  allowEmailTo: (to: string) => Promise<boolean>;
   sendEmail: (
     to: string,
     reportId: string,
@@ -97,9 +99,12 @@ export async function saveLeadWith(
   }
 }
 
-// After the answer: a lead whose email already went out gets nothing at all
-// (not even a limiter call); otherwise the send limits (client, recipient,
-// daily), the send, and only after the provider accepted it, `emailed_at`.
+// After the answer. The client's limit is charged first, for every
+// submission whatever is stored, so a client cannot tell from its own
+// allowance whether an address was already emailed. Then, for a lead not yet
+// emailed only: the recipient's and the daily limits, the send, and only
+// after the provider accepted it, `emailed_at`. A lead already emailed stops
+// before those, so repeats spend no recipient or daily allowance.
 // Never throws; logs are fixed strings with an error name only.
 // ponytail: no claim-before-send, so two simultaneous submits of an unsent
 // lead can both send; the per-recipient limit (3 a day) bounds it. Claim with
@@ -107,8 +112,9 @@ export async function saveLeadWith(
 // sending if that ever matters.
 async function emailLead(lead: StoredLead, deps: SaveLeadDeps): Promise<void> {
   try {
+    if (!(await deps.allowEmailFromClient())) return;
     const id = await deps.store.unsentId(lead);
-    if (!id || !(await deps.allowEmail(lead.email))) return;
+    if (!id || !(await deps.allowEmailTo(lead.email))) return;
     if (!(await deps.sendEmail(lead.email, lead.reportId, lead.kind))) return;
     await deps.store.markEmailed(id).catch((e: unknown) => {
       // Sent, but a repeat may send it again.

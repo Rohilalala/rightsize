@@ -9,7 +9,7 @@ import {
 } from "@/server/create-report";
 import { sendReportEmail, siteOrigin } from "@/server/email";
 import { leadStore, type SaveLeadResult, saveLeadWith } from "@/server/leads";
-import { checkEmail, checkLimit, clientIp } from "@/server/ratelimit";
+import { checkEmailTo, checkLimit, clientIp } from "@/server/ratelimit";
 import { getReport, newReportId, reportStore } from "@/server/reports";
 
 export async function createReport(
@@ -34,7 +34,9 @@ export async function saveLead(input: unknown): Promise<SaveLeadResult> {
     // ponytail: the report is read twice (here and in sendEmail); pass it
     // through if lead volume ever makes that matter.
     reportExists: async (id) => (await getReport(id)) !== null,
-    allowEmail: (to) => checkEmail(to, clientIp(requestHeaders)),
+    allowEmailFromClient: () =>
+      checkLimit("email_ip", clientIp(requestHeaders)),
+    allowEmailTo: checkEmailTo,
     // The email work runs after the answer is sent (after(): supported in
     // Server Functions; best-effort, within the route's maxDuration, using
     // the platform's waitUntil on serverless:
