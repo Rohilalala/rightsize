@@ -57,17 +57,34 @@ test("the price_alert email, exactly", async () => {
   const { reportEmail } = await load();
   const email = reportEmail({ ...base, kind: "price_alert" });
   expect(email.subject).toBe(
-    "We will tell you when prices drop for your stack",
+    "Your LLM spend report and your price-drop request",
   );
   expect(email.text).toBe(
     [
       "Your LLM spend gets a grade of B, with a score of 82 out of 100.",
       "About $12,345 a year could be saved.",
       URL_,
-      "We will email you when a provider changes prices for the models in your report.",
+      "You asked to be told when a price change would move this report. We keep that request with your email; price-change emails are not automated yet.",
       "You asked for this at rightsize.example. We will not email you about anything else.",
     ].join("\n\n"),
   );
+});
+
+// Nothing sends a price-change email yet, so no email may promise one.
+test.each([
+  "save_report",
+  "price_alert",
+] as const)("the %s email never promises a price alert", async (kind) => {
+  const { reportEmail } = await load();
+  const { subject, text, html } = reportEmail({ ...base, kind });
+  for (const part of [subject, text, html])
+    expect(part).not.toMatch(
+      /we will (email|tell) you when|when prices drop for your stack/i,
+    );
+  if (kind === "price_alert") {
+    expect(text).toContain("price-change emails are not automated yet");
+    expect(html).toContain("price-change emails are not automated yet");
+  }
 });
 
 test.each([

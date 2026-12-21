@@ -26,8 +26,9 @@ const COPY: Record<
   },
   price_alert: {
     heading: "Tell me when prices drop for my stack",
+    // A stored request: nothing sends price-change emails yet.
     intro:
-      "We email you when a provider changes prices for the models in this report.",
+      "Ask to be told when a price change would move this report. We keep your request with your email; price-change emails are not automated yet.",
     submit: "Tell me when prices drop",
   },
 };

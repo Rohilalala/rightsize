@@ -37,8 +37,8 @@ export function EfficientBlock(props: {
         {title}
       </h2>
       <p className="mt-2">
-        {body} Prices change often; we can tell you when they drop for the
-        models you use.
+        {body} Prices change often; you can ask below to be told when they drop
+        for the models you use.
       </p>
       <a
         href="#save"

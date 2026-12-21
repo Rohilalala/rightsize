@@ -55,6 +55,25 @@ test.each([
     );
 });
 
+// The price-alert variant asks for a stored request; nothing sends a
+// price-change email yet, so the form must not promise one.
+test("the price-alert form says the request is kept and not automated yet", () => {
+  const alert = renderToStaticMarkup(
+    createElement(LeadForm, {
+      reportId: "abcdefghijkl",
+      variant: "price_alert",
+      offerCall: false,
+      meetingUrl: null,
+      idPrefix: "report-abcdefghijkl",
+    }),
+  );
+  expect(alert).toContain(">Tell me when prices drop for my stack</h2>");
+  expect(alert).toContain(
+    "Ask to be told when a price change would move this report. We keep your request with your email; price-change emails are not automated yet.",
+  );
+  expect(alert).not.toMatch(/we (will )?email you when|will tell you when/i);
+});
+
 test("the honeypot has a name and autocomplete no autofill fills", () => {
   const input = html.match(/<input [^>]*name="rs_extra"[^>]*>/)?.[0] ?? "";
   // React writes `autoComplete`; HTML attribute names ignore case.

@@ -36,7 +36,8 @@ export function reportEmail(p: {
   const after = [
     ...(p.kind === "price_alert"
       ? [
-          "We will email you when a provider changes prices for the models in your report.",
+          // A stored request: nothing sends price-change emails yet.
+          "You asked to be told when a price change would move this report. We keep that request with your email; price-change emails are not automated yet.",
         ]
       : []),
     `You asked for this at ${new URL(p.reportUrl).host}. We will not email you about anything else.`,
@@ -58,7 +59,7 @@ export function reportEmail(p: {
   return {
     subject:
       p.kind === "price_alert"
-        ? "We will tell you when prices drop for your stack"
+        ? "Your LLM spend report and your price-drop request"
         : `Your LLM spend report: grade ${p.letter}`,
     html,
     text: [...sentences, p.reportUrl, ...after].join("\n\n"),
