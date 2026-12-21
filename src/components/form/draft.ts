@@ -17,6 +17,7 @@ export interface ModelChoice {
   legacy: boolean;
   caching: "automatic" | "explicit" | "none";
   batch: boolean;
+  contextWindow?: number; // tokens, when the snapshot has it
 }
 
 const PROVIDER_LABELS: Record<Provider, string> = {
@@ -37,6 +38,7 @@ export function modelChoices(snapshot: PriceSnapshot): ModelChoice[] {
     legacy: m.role === "legacy",
     caching: m.caching.kind,
     batch: m.batchDiscount !== null,
+    contextWindow: m.contextWindow,
   }));
 }
 

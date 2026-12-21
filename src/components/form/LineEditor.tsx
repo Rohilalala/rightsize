@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useState } from "react";
 import type { Provider } from "@/data/types";
 import {
@@ -22,6 +23,32 @@ import {
   ShareSlider,
   TaskOptions,
 } from "./Field";
+
+// React Bits' ContextMeter, loaded only when a line first shows one: it
+// brings `motion`, which must stay out of the home page's first scripts. The
+// placeholder is the closed meter's height (6 px panel padding around a 44 px
+// toggle), so nothing moves when it arrives.
+const ContextMeter = dynamic(
+  () => import("@/components/reactbits/ContextMeter"),
+  {
+    ssr: false,
+    loading: () => <div aria-hidden="true" className="h-14" />,
+  },
+);
+
+// One request against the model's context window: the repeated prefix, the
+// rest of the prompt, and the response. An emptied token field (NaN) counts
+// as nothing.
+function contextItems(line: DraftLine) {
+  const input = Number.isFinite(line.inputTokens) ? line.inputTokens : 0;
+  const output = Number.isFinite(line.outputTokens) ? line.outputTokens : 0;
+  const prefix = Math.round(input * line.cachedPrefixShare);
+  return [
+    { label: "Repeated prefix", tokens: prefix },
+    { label: "Rest of prompt", tokens: input - prefix },
+    { label: "Response", tokens: output },
+  ];
+}
 
 export function LineEditor(props: {
   line: DraftLine;
@@ -184,6 +211,27 @@ export function LineEditor(props: {
             onBlur={touch(field)}
           />
         ))}
+
+        {model?.contextWindow !== undefined && model.contextWindow > 0 && (
+          // The owner's configuration; the two colours are the theme's
+          // surface (#19191b) and ink (#fafafa). Left-aligned in the card.
+          <div className="sm:col-span-2">
+            <ContextMeter
+              title="Context window"
+              limit={model.contextWindow}
+              items={contextItems(line)}
+              segments={48}
+              defaultOpen={false}
+              showRemaining={true}
+              surfaceColor="var(--color-surface)"
+              color="var(--color-ink)"
+              duration={360}
+              width={320}
+              radius={22}
+              style={{ justifyContent: "flex-start" }}
+            />
+          </div>
+        )}
 
         <Field
           id={id("task")}
