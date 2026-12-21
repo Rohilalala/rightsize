@@ -63,7 +63,7 @@ test("frontier requirement keeps the model", () => {
   expect(r.recommendedModelId).toBe("big");
   expect(r.savings.downgrade).toBe(0);
   expect(r.reason).toBe(
-    "Keep Big: it is the cheapest model rated top tier for classification or extraction; no other lever lowers this line's cost.",
+    "Keep Big: it is the cheapest model rated top tier for classification or extraction; no other lever shows a saving at the cautious prices used for changes.",
   );
 });
 
@@ -593,8 +593,58 @@ test("keeping today's model is priced at today's bill: zero saving, never a nega
   // The downgrade step reprices nothing: same model, same switches.
   expect(r.math[1].inputs).toMatchObject({
     costBefore: r.currentCost,
-    costIfApplied: r.currentCost,
+    applied: "no",
+    cost: r.currentCost,
   });
+  expect(r.math[1].inputs).not.toHaveProperty("costIfApplied");
+});
+
+test("a lever no model in the plan offers shows no 'if applied' figure", () => {
+  // Cheapest: small, which has neither caching nor batch.
+  const r = runLine(
+    { ...base, quality: "cheapest", cachedPrefixShare: 0.5, batchableShare: 1 },
+    fixtureData,
+  );
+  expect(r.recommendedModelId).toBe("small");
+  for (const step of r.math.filter((m) =>
+    ["caching", "batch"].includes(m.step),
+  ))
+    expect(step.inputs, step.step).not.toHaveProperty("costIfApplied");
+});
+
+test("a kept model whose plan changes a switch is noted under the plan's reading", () => {
+  // Mid's minimum worded both ways: today, its 1,000-token requests clear 400
+  // and the 300-token prefix is cached, (700 × 2 + 300 × 0.5 + 200 × 6) / 1M =
+  // $0.00275 a request, 7,128. With batch on, the plan is a change, read per
+  // prefix: no caching, 1,296,000 × $0.0032 + 1,296,000 × $0.0032 × 0.5 =
+  // 6,220.80. Big as the alternative ends at 27,604.80.
+  const data: EngineData = {
+    ...fixtureData,
+    snapshot: {
+      ...fixtureData.snapshot,
+      models: fixtureData.snapshot.models.map((m) =>
+        m.id === "mid"
+          ? { ...m, caching: { ...m.caching, minPrefixOf: "unclear" } }
+          : m,
+      ),
+    },
+  };
+  const r = runLine(
+    {
+      ...base,
+      modelId: "mid",
+      requestsPerMonth: 2_592_000,
+      cachedPrefixShare: 0.3,
+      batchableShare: 0.5,
+    },
+    data,
+  );
+  expect(r.currentCost).toBeCloseTo(7_128, 6);
+  expect(r.recommendedModelId).toBe("mid");
+  expect(r.optimisedCost).toBeCloseTo(6_220.8, 6);
+  expect(r.notes).toContain(
+    "Mid caches only prefixes of at least 400 tokens, and this line's repeated prefix is 300, so no caching is counted on Mid.",
+  );
 });
 
 test("real data: Muse Glimmer 30B, with a 131,072-token window, is not offered for 151,000-token requests", () => {
@@ -683,8 +733,26 @@ test("real data: DeepSeek-V4-Pro today caches its 900-token prefix, every reques
       "alternative",
     ),
   ).toBeCloseTo(2_112, 6);
-  expect(r.optimisedCost).toBeLessThanOrEqual(r.currentCost);
+  // The share left on DeepSeek is today's own traffic at today's price (every
+  // request a hit, so the volume does not matter): 0.75 × 963.60 = 722.70.
+  // The quarter routed to Haiku 5.5, explicit caching on, 250,000 requests
+  // (hit rate 1 − e^−28.9): (100 × 0.1 + 900 × 0.01 + 200 × 0.5) / 1M =
+  // $0.000119 a request, 29.75. Total 752.45.
+  expect(r.recommendedModelId).toBe("deepseek-v4-pro");
+  expect(r.routedModelId).toBe("claude-haiku-5-5");
+  expect(r.routedShare).toBe(0.25);
+  expect(r.optimisedCost).toBeCloseTo(752.45, 6);
   for (const v of Object.values(r.savings)) expect(v).toBeGreaterThanOrEqual(0);
+  // No step of the trail shows a cost above today's bill, and DeepSeek's
+  // missing batch shows no "if applied" figure.
+  for (const step of r.math)
+    for (const [k, v] of Object.entries(step.inputs))
+      if (/cost/i.test(k) && typeof v === "number")
+        expect(v, `${step.step} ${k}`).toBeLessThanOrEqual(
+          r.currentCost + 1e-9,
+        );
+  const batch = r.math.find((m) => m.step === "batch");
+  expect(batch?.inputs).not.toHaveProperty("costIfApplied");
 });
 
 test("real data: Gemini Helium's unpublished lifetime, every request a hit today, 300 s as an alternative", () => {
@@ -840,8 +908,12 @@ test("real data: when no other model can take the requests, the reason says so",
   expect(r.recommendedModelId).toBe("gpt-6.1-terra");
   expect(r.options).toEqual([]);
   expect(r.reason).toBe(
-    "Keep GPT-6.1 Terra: every model rated top tier for chat is ruled out for requests this long, by its context window or its long-prompt price band; no other lever lowers this line's cost.",
+    "Keep GPT-6.1 Terra: every model rated top tier for chat is ruled out for requests this long, by its context window or its long-prompt price band; no other lever shows a saving at the cautious prices used for changes.",
   );
+  // No "kept because no model … costs less" beside it: only Terra's band.
+  expect(r.notes).toEqual([
+    "GPT-6.1 Terra charges more for prompts over 272,000 input tokens, and this line's are 1,049,000. The estimate prices them at its base rate, so today's cost for this line is understated, and so are its savings.",
+  ]);
 });
 
 test("a long prompt on a model with no price band gets no long-prompt note", () => {

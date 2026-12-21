@@ -50,21 +50,26 @@ export function overLimit(
   return { tokens, limit: m.contextWindow ?? 0, of, inputOnly };
 }
 
-// Model IDs meeting the requirement. Legacy and unknown-tier models never do,
-// nor a model whose higher price band the line's prompts reach (the engine
-// prices only base rates, so it would look cheaper than it is), nor one the
-// line's requests do not fit.
+// A current model rated for the requirement. Legacy and unknown-tier models
+// never are.
+export const meetsTier = (
+  m: ModelPrice,
+  line: WorkloadLine,
+  data: EngineData,
+) =>
+  m.role !== "legacy" &&
+  ALLOWED_TIERS[line.quality].includes(tierOf(m.id, line.task, data) ?? "none");
+
+// Whether a model can take the line at the prices the engine knows: not past
+// its higher price band (only base rates are priced, so it would look cheaper
+// than it is) and within its limits.
+export const takes = (m: ModelPrice, line: WorkloadLine) =>
+  !pastBand(m, line) && overLimit(m, line) === null;
+
+// Model IDs meeting the requirement that can take the line.
 export function candidates(line: WorkloadLine, data: EngineData): string[] {
   return data.snapshot.models
-    .filter(
-      (m) =>
-        m.role !== "legacy" &&
-        !pastBand(m, line) &&
-        overLimit(m, line) === null &&
-        ALLOWED_TIERS[line.quality].includes(
-          tierOf(m.id, line.task, data) ?? "none",
-        ),
-    )
+    .filter((m) => meetsTier(m, line, data) && takes(m, line))
     .map((m) => m.id);
 }
 

@@ -32,7 +32,9 @@ export interface EngineResult {
   totals: Totals;
   grade: Grade;
   // nothingAssessed: set only when no line could be priced (every line is
-  // `unassessed`); efficient is then false, whatever the empty totals say.
+  // `unassessed`). Check it before reading `grade` or `totals`: both are
+  // then empty, the grade is F with a score of 0 and every gauge 0 (nothing
+  // captured, nothing claimed), and efficient is false.
   flags: {
     efficient: boolean;
     meterlineProminent: boolean;
@@ -71,10 +73,18 @@ export function runEngine(workload: Workload, data: EngineData): EngineResult {
     meterlineSaving: sum((l) => l.meterlineSaving),
     savings,
   };
-  const grade = gradeFor(lines, totals);
+  const none = lines.every((l) => l.unassessed);
+  // With nothing assessed the empty totals would score 100, an A: a reader
+  // that looks at the letter first must not see a good grade.
+  const grade: Grade = none
+    ? {
+        score: 0,
+        letter: "F",
+        gauges: { downgrade: 0, routing: 0, caching: 0, batch: 0 },
+      }
+    : gradeFor(lines, totals);
   const flags: EngineResult["flags"] = flagsFor(totals, grade.letter);
-  if (lines.every((l) => l.unassessed))
-    Object.assign(flags, { efficient: false, nothingAssessed: true });
+  if (none) Object.assign(flags, { efficient: false, nothingAssessed: true });
   return {
     snapshotId: data.snapshot.id,
     engineVersion: ENGINE_VERSION,

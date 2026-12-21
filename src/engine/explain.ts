@@ -23,7 +23,7 @@ import type { QualityReq, WorkloadLine } from "@/schema/workload";
 type Inputs = Record<string, number | string>;
 export interface StepNumbers {
   config: Config; // the model split and switches this step priced
-  stance: Stance; // today's bill or an alternative (see costOf)
+  stances: Record<string, Stance>; // per model ID: today's bill or a change
   hitRates: Record<string, number>; // per model ID
   costs: Inputs; // the step's costs, from run.ts
   alsoFrom?: Allocation[]; // models priced before the step (sources only)
@@ -60,7 +60,7 @@ const PRICING =
 const TODAY =
   " Where a provider leaves a value open, today's bill takes the reading that makes it lowest: no cache minimum where none is published, a minimum worded both ways counted on the whole request, every request a cache hit where no lifetime is published, and cache prices on batched requests unless the provider says the two discounts are separate.";
 const CAUTIOUS =
-  " Where a provider leaves a value open, a change is priced cautiously: an assumed 1,024-token cache minimum, a minimum worded both ways counted on the prefix, a 300 s cache lifetime, and no cache prices on batched requests.";
+  " Where a provider leaves a value open, a change is priced cautiously: an assumed 1,024-token cache minimum, a minimum worded both ways counted on the prefix, a 300 s cache lifetime, and no cache prices on batched requests. Requests left on today's model with today's switches keep today's price a request, or pay more if their cache hit rate falls with the smaller volume.";
 const FORMULA: Record<MathStep["step"], string> = {
   baseline: `Today: the current model with the batch and caching used today.${TODAY}${PRICING}`,
   downgrade: `Every request moves to the recommended model, batch and caching unchanged; always applied. Keeping the current model changes nothing, so it costs today's bill.${CAUTIOUS}${PRICING}`,
@@ -76,7 +76,7 @@ const FORMULA: Record<MathStep["step"], string> = {
 function configInputs(
   line: WorkloadLine,
   { alloc, opts }: Config,
-  stance: Stance,
+  stances: Record<string, Stance>,
   hitRates: Record<string, number>,
   data: EngineData,
 ): Inputs {
@@ -95,6 +95,7 @@ function configInputs(
     const put = (key: string, v: number | string) => {
       inputs[`${m.id}.${key}`] = v;
     };
+    const stance = stances[m.id];
     put("share", share);
     put("inputPerM", m.inputPerM);
     put("outputPerM", m.outputPerM);
@@ -147,7 +148,7 @@ export function mathStep(
     step,
     formula: FORMULA[step],
     inputs: {
-      ...configInputs(line, n.config, n.stance, n.hitRates, data),
+      ...configInputs(line, n.config, n.stances, n.hitRates, data),
       ...n.costs,
     },
     sourceUrls: [...new Set(urls.filter((u): u is string => !!u))],
@@ -156,11 +157,14 @@ export function mathStep(
 }
 
 // `applied`: the levers actually kept on the recommended model's run.
+// `ruledOut`: models meet the requirement, but none can take requests this
+// long (their window or price band).
 export function reasonFor(
   line: WorkloadLine,
   r: Pick<LineResult, "recommendedModelId" | "currentCost" | "optimisedCost">,
   applied: Lever[],
   pool: string[],
+  ruledOut: boolean,
   data: EngineData,
 ) {
   const cur = modelOf(line.modelId, data).name;
@@ -171,16 +175,14 @@ export function reasonFor(
   const saved =
     applied.length > 0
       ? `with ${and(applied.map((l) => LEVER_WORDS[l]))}, this line costs ${pct}% less`
-      : "no other lever lowers this line's cost";
+      : "no other lever shows a saving at the cautious prices used for changes";
   if (r.recommendedModelId !== line.modelId) {
     const rec = modelOf(r.recommendedModelId, data).name;
     const tier = tierOf(r.recommendedModelId, line.task, data);
     return `Switch from ${cur} to ${rec}, rated ${TIER_WORDS[tier ?? "none"]} for ${TASK_WORDS[line.task]}, which meets the requirement; ${saved}.`;
   }
   const need = `${accepts(line.quality)} for ${TASK_WORDS[line.task]}`;
-  // An empty pool: every model the tier allows is ruled out by length, since
-  // each task has a top-tier model (src/data/data.test.ts).
-  if (pool.length === 0)
+  if (ruledOut)
     return `Keep ${cur}: every model rated ${need} is ruled out for requests this long, by its context window or its long-prompt price band; ${saved}.`;
   return pool.includes(line.modelId)
     ? `Keep ${cur}: it is the cheapest model rated ${need}; ${saved}.`
@@ -201,12 +203,16 @@ export const shutdownNote = (m: ModelPrice) =>
 
 // `paid.costlier`: the steps that raised the cost (the model switch, routing);
 // `paid.by`: the later levers that absorbed it. `hasOptions`: at least one
-// model meets the requirement.
+// model meets the requirement. `ruledOut`: as for reasonFor, which then says
+// why the model was kept. `recStance`: how the plan prices the recommended
+// model (today's reading only while its own switches are unchanged).
 export function notesFor(
   line: WorkloadLine,
   r: Pick<LineResult, "recommendedModelId" | "routedModelId">,
   paid: { costlier: Lever[]; by: Lever[] },
   hasOptions: boolean,
+  ruledOut: boolean,
+  recStance: Stance,
   data: EngineData,
 ) {
   const recId = r.recommendedModelId;
@@ -216,7 +222,9 @@ export function notesFor(
   const tier = tierOf(cur.id, line.task, data);
   const kept = recId === cur.id;
   const notes: string[] = [];
-  if (kept && (cur.role === "legacy" || tier === undefined))
+  if (ruledOut) {
+    // The reason says why the model was kept.
+  } else if (kept && (cur.role === "legacy" || tier === undefined))
     notes.push(
       `No public tier evidence exists for ${cur.name} on ${TASK_WORDS[line.task]}; it was kept because no rated model that meets the requirement costs less.`,
     );
@@ -244,9 +252,8 @@ export function notesFor(
     notes.push(
       `${cur.name} charges more for prompts over ${count(cur.longPromptAbove ?? 0)} input tokens, and this line's are ${count(line.inputTokens)}. The estimate prices them at its base rate, so today's cost for this line is understated, and so are its savings.`,
     );
-  // A prefix the recommended model will not cache, read as its bill is: the
-  // current model at today's reading, any other as an alternative.
-  const stance: Stance = kept ? "today" : "alternative";
+  // A prefix the recommended model will not cache, read as the plan prices it.
+  const stance = recStance;
   const on = minimumOn(rec, stance);
   const min = count(rec.caching.minPrefixTokens ?? 0);
   if (
