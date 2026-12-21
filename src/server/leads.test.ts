@@ -51,8 +51,11 @@ const sameLead = (a: StoredLead, b: StoredLead) =>
 function memoryStore() {
   const rows: Row[] = [];
   const store = {
+    // As the real store: a repeat only ORs in its call request.
     save: vi.fn(async (lead: StoredLead) => {
-      if (!rows.some((r) => sameLead(r, lead)))
+      const row = rows.find((r) => sameLead(r, lead));
+      if (row) row.wantsCall ||= lead.wantsCall;
+      else
         rows.push({ ...lead, id: `lead-${rows.length + 1}`, emailedAt: null });
     }),
     unsentId: vi.fn(
@@ -406,6 +409,22 @@ test("the same lead again is stored once and emailed once", async () => {
   expect(deps.store.markEmailed).toHaveBeenCalledOnce();
 });
 
+test("a repeat with the call box ticked is saved, answers the same, and sends no second email", async () => {
+  const { rows, deps, save } = setup();
+  await save(input);
+  await expect(save({ ...input, wantsCall: true })).resolves.toEqual(OK);
+  await expect(save(input)).resolves.toEqual(OK);
+  expect(deps.store.save).toHaveBeenCalledTimes(3);
+  expect(deps.store.save).toHaveBeenNthCalledWith(
+    2,
+    expect.objectContaining({ wantsCall: true }),
+  );
+  expect(rows).toEqual([
+    expect.objectContaining({ wantsCall: true, emailedAt: expect.any(Date) }),
+  ]);
+  expect(deps.sendEmail).toHaveBeenCalledOnce();
+});
+
 test("a sent email that cannot be recorded has its own log line", async () => {
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
   const { store } = memoryStore();
@@ -636,13 +655,15 @@ function sqlDb(...results: Promise<unknown>[]) {
   };
 }
 
-test("the real store inserts once, doing nothing on the unique index", async () => {
+// On the unique index a repeat changes only wants_call, and only from false
+// to true: a call asked for once is never dropped, and nothing else moves.
+test("the real store inserts once; a repeat only ORs in its call request", async () => {
   const fake = sqlDb(Promise.resolve([]));
   vi.mocked(db).mockReturnValueOnce(fake.db);
   await expect(leadStore.save(lead)).resolves.toBeUndefined();
   expect(fake.queries).toEqual([
     {
-      sql: 'insert into "leads" ("id", "report_id", "email", "company", "role", "spend_band", "kind", "wants_call", "created_at", "emailed_at") values (default, $1, $2, $3, default, default, $4, $5, default, default) on conflict ("report_id","email","kind") do nothing',
+      sql: 'insert into "leads" ("id", "report_id", "email", "company", "role", "spend_band", "kind", "wants_call", "created_at", "emailed_at") values (default, $1, $2, $3, default, default, $4, $5, default, default) on conflict ("report_id","email","kind") do update set "wants_call" = "leads"."wants_call" or excluded."wants_call"',
       params: [REPORT, EMAIL, COMPANY, "price_alert", false],
     },
   ]);

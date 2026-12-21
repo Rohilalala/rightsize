@@ -1,6 +1,6 @@
 import "server-only";
 import { Resend } from "resend";
-import type { Letter } from "@/engine";
+import { EFFICIENT_BELOW, type Letter } from "@/engine";
 import type { Lead } from "@/schema/workload";
 
 const NOT_CONFIGURED =
@@ -23,13 +23,15 @@ export function reportEmail(p: {
   letter: Letter;
   score: number;
   annualSavings: number;
-  // The stored result's `flags.efficient`: the email takes the page's own
-  // verdict, so the two can never disagree.
-  efficient: boolean;
+  // The stored result's monthly savings, judged by the page's own threshold
+  // (EFFICIENT_BELOW): under it the page says efficient or not worth your
+  // time; from it the page states what is left, an A included ("Nearly
+  // efficient"). Never `flags.efficient`, which is true for every A.
+  monthlySavings: number;
 }): { subject: string; html: string; text: string } {
   const sentences = [
     `Your LLM spend gets a grade of ${p.letter}, with a score of ${p.score} out of 100.`,
-    p.efficient
+    p.monthlySavings < EFFICIENT_BELOW
       ? "There is nothing meaningful left to save today."
       : `About $${Math.round(p.annualSavings).toLocaleString("en-US")} a year could be saved.`,
   ];

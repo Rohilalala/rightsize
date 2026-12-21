@@ -25,7 +25,11 @@ export function Report(props: {
   return (
     <div className="flex flex-col gap-6">
       <section aria-labelledby={`${idPrefix}-grade`}>
-        <Summary result={result} idPrefix={idPrefix} />
+        <Summary
+          result={result}
+          workload={props.workload}
+          idPrefix={idPrefix}
+        />
       </section>
 
       {lead.variant === "price_alert" && (

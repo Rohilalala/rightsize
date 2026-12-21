@@ -30,7 +30,14 @@ export function standing({ grade, flags, totals }: EngineResult): Standing {
 
 // One honest sentence under the grade. The score is rounded, so a cut that
 // rounds to 0% while money is still left reads "under 1%".
-export function verdict(result: EngineResult): string {
+// "savings": the model switch moves requests only to a model that meets the
+// line's quality, or keeps today's model (engine/select.ts `candidates`,
+// engine/run.ts). Routing sends the easy share to the cheapest model rated
+// "cheapest that works" or better: within a "cheapest that works" line's bar,
+// possibly below a "good enough" line's, and a "frontier" line never routes.
+// So the routing exception is added only when a line that routes asks for
+// more than "cheapest that works" (or its input cannot be found).
+export function verdict(result: EngineResult, workload: Workload): string {
   const { grade, totals } = result;
   const cut = 100 - grade.score;
   const pct =
@@ -45,8 +52,14 @@ export function verdict(result: EngineResult): string {
       return `Nearly efficient: ${pct} of this spend, ${left}/month, is still left to save.`;
     case "small-stakes":
       return `This setup could cost ${pct} less, but only ${left}/month is at stake, so it is not worth your time yet.`;
-    case "savings":
-      return `${pct.charAt(0).toUpperCase()}${pct.slice(1)} of this spend can go without lowering your quality bar.`;
+    case "savings": {
+      const routesBelow = result.lines.some(
+        (line, i) =>
+          line.routedModelId !== null &&
+          inputFor(workload, line.lineId, i)?.quality !== "cheapest",
+      );
+      return `${pct.charAt(0).toUpperCase()}${pct.slice(1)} of this spend can go without moving any request to a model below the quality you asked for${routesBelow ? ", apart from easy requests that routing sends to a cheaper one" : ""}.`;
+    }
   }
 }
 

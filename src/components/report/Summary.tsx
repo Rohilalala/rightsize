@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Bento } from "@/components/Bento";
 import type { EngineResult, Lever } from "@/engine";
+import type { Workload } from "@/schema/workload";
 import { isZeroUsd } from "./format";
 import { GradeBadge } from "./GradeBadge";
 import { Figure } from "./Headline";
@@ -65,7 +66,11 @@ function LeverTile(props: { lever: Lever; saving: number; gauge: number }) {
 // three headline figures (the lead one 2 wide), then one tile per lever.
 // Four columns from a 636 px grid, two from 412 px, one below that (where
 // tiles take their content's height; app/globals.css).
-export function Summary(props: { result: EngineResult; idPrefix: string }) {
+export function Summary(props: {
+  result: EngineResult;
+  workload: Workload;
+  idPrefix: string;
+}) {
   const { result, idPrefix } = props;
   const { totals, grade } = result;
   const { hero, pair } = headline(totals);
@@ -86,7 +91,7 @@ export function Summary(props: { result: EngineResult; idPrefix: string }) {
           content: tile(
             <GradeBadge
               grade={grade}
-              verdict={verdict(result)}
+              verdict={verdict(result, props.workload)}
               idPrefix={idPrefix}
             />,
           ),

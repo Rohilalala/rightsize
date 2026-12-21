@@ -21,7 +21,7 @@ const COPY: Record<
 > = {
   save_report: {
     heading: "Email me this report",
-    intro: "We send one email with the link to this report.",
+    intro: "We will try to email you the link to this report.",
     submit: "Send me the report",
   },
   price_alert: {

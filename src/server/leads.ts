@@ -9,7 +9,8 @@ export type StoredLead = Omit<Lead, "website">;
 
 // A store never lets a driver or Drizzle error out: it throws a fixed Error.
 export interface LeadStore {
-  // Inserts the lead; a repeat of (reportId, email, kind) changes nothing.
+  // Inserts the lead; a repeat of (reportId, email, kind) changes only
+  // wantsCall, which it can turn on but never off.
   save(lead: StoredLead): Promise<void>;
   // This lead's row while its report email has not gone out, else null.
   unsentId(lead: StoredLead): Promise<string | null>;
@@ -89,7 +90,8 @@ export async function saveLeadWith(
     // A lead always belongs to a real report; a malformed ID is never looked up.
     if (!isReportId(lead.reportId) || !(await deps.reportExists(lead.reportId)))
       return INVALID;
-    // A repeat submission is stored once (the same single insert either way).
+    // A repeat submission is stored once (the same single statement either
+    // way); it can only add a call request.
     await deps.store.save(lead);
     deps.defer(() => emailLead(lead, deps));
     return OK;
@@ -140,13 +142,19 @@ function storeError(op: "save" | "read" | "update", e: unknown): Error {
 export const leadStore: LeadStore = {
   async save(lead) {
     try {
-      // `onConflictDoNothing` (drizzle-orm pg-core/query-builders/insert.d.ts)
+      // `onConflictDoUpdate` (drizzle-orm pg-core/query-builders/insert.d.ts)
       // on the unique index: a repeat inserts nothing and is not an error.
+      // It changes only wants_call, which can turn on but never off, so a
+      // call asked for on a later submit is kept; every other column, and
+      // emailed_at, stays as it was.
       await db()
         .insert(leads)
         .values(lead)
-        .onConflictDoNothing({
+        .onConflictDoUpdate({
           target: [leads.reportId, leads.email, leads.kind],
+          set: {
+            wantsCall: sql`${leads.wantsCall} or excluded.${sql.identifier(leads.wantsCall.name)}`,
+          },
         });
     } catch (e) {
       throw storeError("save", e);

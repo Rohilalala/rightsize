@@ -2,7 +2,13 @@ import { expect, test } from "vitest";
 import { engineData } from "@/data";
 import type { Totals } from "@/engine";
 import { type EngineResult, flagsFor, runEngine } from "@/engine";
-import type { Workload, WorkloadLine } from "@/schema/workload";
+import { candidates } from "@/engine/select";
+import {
+  QUALITIES,
+  TASKS,
+  type Workload,
+  type WorkloadLine,
+} from "@/schema/workload";
 import {
   barLabel,
   capturedPct,
@@ -39,25 +45,24 @@ const line = (o: Partial<WorkloadLine>): WorkloadLine => ({
   usesBatch: false,
   ...o,
 });
-const mixed = runEngine(
-  {
-    lines: [
-      line({}),
-      line({
-        id: "b",
-        modelId: "claude-opus-5-5",
-        requestsPerMonth: 40_000,
-        inputTokens: 6_000,
-        outputTokens: 500,
-        task: "chat",
-        quality: "good_enough",
-        cachedPrefixShare: 0.7,
-        batchableShare: 0,
-      }),
-    ],
-  },
-  engineData,
-);
+// Line a asks for "cheapest that works", line b for "good enough".
+const mixedWorkload: Workload = {
+  lines: [
+    line({}),
+    line({
+      id: "b",
+      modelId: "claude-opus-5-5",
+      requestsPerMonth: 40_000,
+      inputTokens: 6_000,
+      outputTokens: 500,
+      task: "chat",
+      quality: "good_enough",
+      cachedPrefixShare: 0.7,
+      batchableShare: 0,
+    }),
+  ],
+};
+const mixed = runEngine(mixedWorkload, engineData);
 // The mixed result with its grade, flags, and savings replaced.
 const graded = (
   letter: EngineResult["grade"]["letter"],
@@ -80,33 +85,113 @@ test("standing: four states from the letter, the stakes, and the flags", () => {
   expect(standing(graded("B", 80, false, 400))).toBe("savings");
 });
 
+// The result with routing kept on the given lines only.
+const routedOn = (r: EngineResult, lines: number[]): EngineResult => ({
+  ...r,
+  lines: r.lines.map((l, i) =>
+    lines.includes(i)
+      ? { ...l, routedModelId: "gpt-6-luna", routedShare: 0.3 }
+      : { ...l, routedModelId: null, routedShare: 0 },
+  ),
+});
+const SHORT =
+  "without moving any request to a model below the quality you asked for.";
+const LONG =
+  "without moving any request to a model below the quality you asked for, apart from easy requests that routing sends to a cheaper one.";
+
 test("verdict: one sentence per state", () => {
-  expect(verdict(graded("A", 99, true, 12))).toBe(
+  const v = (r: EngineResult) => verdict(r, mixedWorkload);
+  expect(v(graded("A", 99, true, 12))).toBe(
     "Already efficient: there is nothing meaningful left to fix yourself.",
   );
-  expect(verdict(graded("A", 90, true, 1500))).toBe(
+  expect(v(graded("A", 90, true, 1500))).toBe(
     "Nearly efficient: about 10% of this spend, $1,500/month, is still left to save.",
   );
-  expect(verdict(graded("B", 80, true, 30))).toBe(
+  expect(v(graded("B", 80, true, 30))).toBe(
     "This setup could cost about 20% less, but only $30.00/month is at stake, so it is not worth your time yet.",
   );
-  expect(verdict(graded("F", 9, false, 1589.48))).toBe(
-    "About 91% of this spend can go without lowering your quality bar.",
+  expect(v(routedOn(graded("F", 9, false, 1589.48), []))).toBe(
+    `About 91% of this spend can go ${SHORT}`,
+  );
+});
+
+// Routing sends a line's easy share to the model rated "cheapest that works"
+// or better that costs least (engine/run.ts). That can be below a "good
+// enough" line's bar, never below a "cheapest that works" line's, and a
+// "frontier" line never routes.
+test("verdict: the routing exception only when a line that routes asks for more than cheapest", () => {
+  const savings = graded("F", 9, false, 1589.48);
+  expect(verdict(routedOn(savings, [0]), mixedWorkload)).toBe(
+    `About 91% of this spend can go ${SHORT}`,
+  );
+  expect(verdict(routedOn(savings, [1]), mixedWorkload)).toBe(
+    `About 91% of this spend can go ${LONG}`,
+  );
+  expect(verdict(routedOn(savings, [0, 1]), mixedWorkload)).toBe(
+    `About 91% of this spend can go ${LONG}`,
+  );
+  // A line whose input cannot be found gets the weaker claim.
+  expect(verdict(routedOn(savings, [0]), { lines: [] })).toBe(
+    `About 91% of this spend can go ${LONG}`,
   );
 });
 
 test("verdict: a rounded 0% with money still left says under 1%", () => {
-  expect(verdict(graded("A", 100, true, 60))).toBe(
+  const v = (r: EngineResult) => verdict(routedOn(r, []), mixedWorkload);
+  expect(v(graded("A", 100, true, 60))).toBe(
     "Nearly efficient: under 1% of this spend, $60.00/month, is still left to save.",
   );
   // The two below cannot reach a score of 100 in practice (they need a grade
   // below A); the guard covers them anyway.
-  expect(verdict(graded("B", 100, true, 12))).toBe(
+  expect(v(graded("B", 100, true, 12))).toBe(
     "This setup could cost under 1% less, but only $12.00/month is at stake, so it is not worth your time yet.",
   );
-  expect(verdict(graded("B", 100, false, 400))).toBe(
-    "Under 1% of this spend can go without lowering your quality bar.",
+  expect(v(graded("B", 100, false, 400))).toBe(
+    `Under 1% of this spend can go ${SHORT}`,
   );
+});
+
+// What the "savings" sentence rests on, checked against the real engine for
+// every model, task and quality: a request moves only to a model that meets
+// the line's quality (or stays on today's model), except the routed share of
+// a line that is not "cheapest that works"; a frontier line never routes.
+// Each branch counts the lines it checked and must check some, so none can
+// pass by never running.
+test("verdict: the engine moves no request below the line's quality but as the sentence says", () => {
+  const seen = { switched: 0, frontier: 0, routed: 0, routedGoodEnough: 0 };
+  for (const m of engineData.snapshot.models)
+    for (const task of TASKS)
+      for (const quality of QUALITIES) {
+        const input = line({
+          modelId: m.id,
+          task,
+          quality,
+          requestsPerMonth: 1_000_000,
+        });
+        const [r] = runEngine({ lines: [input] }, engineData).lines;
+        if (!r) throw new Error("no line");
+        // A switch goes only to a model the engine's own list says meets
+        // the line's quality.
+        if (r.recommendedModelId !== m.id) {
+          seen.switched++;
+          expect(candidates(input, engineData)).toContain(r.recommendedModelId);
+        }
+        if (quality === "frontier") {
+          seen.frontier++;
+          expect(r.routedModelId).toBeNull();
+        }
+        // Routing goes only to a model rated "cheapest that works" or
+        // better: exactly the models a "cheapest that works" line accepts,
+        // so on such a line no routed request drops below its bar.
+        if (r.routedModelId !== null) {
+          seen.routed++;
+          if (quality === "good_enough") seen.routedGoodEnough++;
+          expect(
+            candidates({ ...input, quality: "cheapest" }, engineData),
+          ).toContain(r.routedModelId);
+        }
+      }
+  for (const n of Object.values(seen)) expect(n).toBeGreaterThan(0);
 });
 
 test("meterlineCase: why Meterline is prominent, from the engine's flags", () => {

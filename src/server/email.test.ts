@@ -1,6 +1,6 @@
 import { inspect } from "node:util";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { flagsFor } from "@/engine";
+import { EFFICIENT_BELOW } from "@/engine";
 
 // Next resolves `server-only` itself; Vitest cannot, so it is stubbed here.
 vi.mock("server-only", () => ({}));
@@ -36,7 +36,7 @@ const base = {
   letter: "B" as const,
   score: 82,
   annualSavings: 12_345.4,
-  efficient: false,
+  monthlySavings: 12_345.4 / 12,
 };
 
 test("the save_report email, exactly", async () => {
@@ -96,7 +96,7 @@ test.each([
     letter: "A",
     score: 100,
     annualSavings,
-    efficient: true,
+    monthlySavings: annualSavings / 12,
   });
   expect(text).toContain(
     "Your LLM spend gets a grade of A, with a score of 100 out of 100.\n\nThere is nothing meaningful left to save today.\n\n",
@@ -105,33 +105,48 @@ test.each([
   expect(text).not.toContain("$");
 });
 
-// The email follows the engine's own flag, so it can never contradict the page.
-test("$30 a month at grade B is the engine's efficient case, and the email says so", async () => {
+// The page's own threshold (EFFICIENT_BELOW, from the engine), whatever the
+// letter: under it the page says "efficient" or "not worth your time yet";
+// from it the page states what is left, an A included ("Nearly efficient").
+test("just under the threshold, at grade B, the email says nothing meaningful is left", async () => {
   const { reportEmail } = await load();
-  const { efficient } = flagsFor(
-    { monthlySavings: 30, meterlineSaving: 0 },
-    "B",
-  );
-  expect(efficient).toBe(true);
   const { text } = reportEmail({
     ...base,
     letter: "B",
-    annualSavings: 360,
-    efficient,
+    annualSavings: (EFFICIENT_BELOW - 0.01) * 12,
+    monthlySavings: EFFICIENT_BELOW - 0.01,
   });
   expect(text).toContain("There is nothing meaningful left to save today.");
-  expect(text).not.toContain("$360");
+  expect(text).not.toContain("could be saved");
 });
 
-test("a result the engine does not call efficient states the savings", async () => {
+test("at the threshold the email states the savings", async () => {
   const { reportEmail } = await load();
-  const { efficient } = flagsFor(
-    { monthlySavings: 600, meterlineSaving: 0 },
-    "C",
+  const { text } = reportEmail({
+    ...base,
+    annualSavings: EFFICIENT_BELOW * 12,
+    monthlySavings: EFFICIENT_BELOW,
+  });
+  expect(text).toContain(
+    `About $${(EFFICIENT_BELOW * 12).toLocaleString("en-US")} a year could be saved.`,
   );
-  expect(efficient).toBe(false);
-  const { text } = reportEmail({ ...base, annualSavings: 7_200, efficient });
-  expect(text).toContain("About $7,200 a year could be saved.");
+  expect(text).not.toContain("nothing meaningful");
+});
+
+// The engine's `efficient` flag is true for every A; the page says "Nearly
+// efficient: … is still left to save" for this one, and so must the email.
+test("an A with $1,500 a month left states the savings", async () => {
+  const { reportEmail } = await load();
+  const { text, html } = reportEmail({
+    ...base,
+    letter: "A",
+    score: 90,
+    annualSavings: 18_000,
+    monthlySavings: 1_500,
+  });
+  expect(text).toContain("About $18,000 a year could be saved.");
+  expect(html).toContain("About $18,000 a year could be saved.");
+  expect(text).not.toContain("nothing meaningful");
 });
 
 test("a large figure is whole dollars with thousands separators", async () => {

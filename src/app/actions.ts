@@ -57,14 +57,14 @@ export async function saveLead(input: unknown): Promise<SaveLeadResult> {
         );
       }
       if (!report || !origin) return false;
-      const { grade, totals, flags } = report.result;
+      const { grade, totals } = report.result;
       return sendReportEmail(to, {
         reportUrl: `${origin}/r/${id}`,
         kind,
         letter: grade.letter,
         score: grade.score,
         annualSavings: totals.annualSavings,
-        efficient: flags.efficient,
+        monthlySavings: totals.monthlySavings,
       });
     },
   });
