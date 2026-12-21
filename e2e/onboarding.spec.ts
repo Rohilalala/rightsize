@@ -12,6 +12,17 @@ import {
 // The workload step's rows (WorkloadForm.tsx): which open, and what a closed
 // one hides. Open state is view state; the saved draft keeps its shape.
 
+test("the Label field says it is shown on the public report", async ({
+  page,
+}) => {
+  await openForm(page);
+  await expect(
+    line(page, 1).getByLabel("Label (optional)"),
+  ).toHaveAccessibleDescription(
+    "Shown on the public report, so leave out anything private.",
+  );
+});
+
 test("a closed row keeps its values but its fields leave the tab order and the accessibility tree; its summary says the rest", async ({
   page,
   marker,
@@ -292,21 +303,27 @@ test("a request that does not fit a real model's context window is an error at t
   expect(await reportsWith(sql, marker)).toBe(0);
 });
 
-test("an ordinary line shows no context meter: it appears only from a quarter of the model's window", async ({
+test("an ordinary line shows no context meter: it appears only from a quarter of the limit that binds the request", async ({
   page,
   marker,
 }) => {
+  // The meter's button is named "{limit}, N of M tokens used".
+  const meter = page.getByRole("button", { name: / tokens used/ });
   await openForm(page);
   // GPT-6.3 Astra with the default 1,500 + 400 tokens: well under a quarter.
   await fillLine(page, 1, `Ordinary ${marker}`);
   const l = line(page, 1);
-  await expect(
-    page.getByRole("button", { name: /^Context window,/ }),
-  ).toHaveCount(0);
+  await expect(meter).toHaveCount(0);
   await expect(l.getByText(/one request uses\.$/)).toHaveCount(0);
-  // Past a quarter of its window it appears, closed (the owner's setting).
+  // Past a quarter it appears, closed (the owner's setting), against the
+  // limit that binds: 400,000 input tokens are 43% of the 922,000-token input
+  // cap and 38% of the 1,050,000-token window, so the cap.
   await l.getByLabel("Average input tokens per request").fill("400000");
-  const meter = page.getByRole("button", { name: /^Context window,/ });
-  await expect(meter).toBeVisible();
+  await expect(meter).toHaveAccessibleName(
+    "Maximum input, 400,000 of 922,000 tokens used",
+  );
   await expect(meter).toHaveAttribute("aria-expanded", "false");
+  await expect(
+    l.getByText("How much of GPT-6.3 Astra's maximum input one request uses."),
+  ).toBeVisible();
 });

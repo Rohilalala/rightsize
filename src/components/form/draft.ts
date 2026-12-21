@@ -1,6 +1,6 @@
 import { TOKEN_DEFAULTS } from "@/data/defaults";
 import type { PriceSnapshot, Provider } from "@/data/types";
-import { overLimit } from "@/schema/fit";
+import { bindingLimit, overLimit } from "@/schema/fit";
 import {
   type DraftLine,
   type DraftWorkload,
@@ -278,24 +278,32 @@ export function nextRows(
   return { seen: ids, open };
 }
 
-// Whether a line shows the context meter, and whether it is over the limit:
-// only when it says something, at a quarter of the model's window or more
-// (counted as schema/fit.ts counts it: input alone where the window is an
-// input limit) or over a limit. Null for a model whose window is unknown.
+// Whether a line shows the context meter, against which limit, and whether
+// it is over it: only when it says something, at a quarter or more of the
+// limit that binds the request (`bindingLimit` in schema/fit.ts, the fit
+// rule's own count) or over a limit. Null for a model with no known window.
 // An emptied token field counts as nothing.
 export const METER_FROM = 0.25;
 export function meterFor(
   model: ModelChoice,
   line: { inputTokens: number; outputTokens: number },
-): { over: boolean } | null {
+): {
+  over: boolean;
+  tokens: number;
+  limit: number;
+  of: string;
+  inputOnly: boolean;
+} | null {
   const window = model.contextWindow;
   if (window === undefined || !(window > 0)) return null;
   const size = {
     inputTokens: Number.isFinite(line.inputTokens) ? line.inputTokens : 0,
     outputTokens: Number.isFinite(line.outputTokens) ? line.outputTokens : 0,
   };
+  const binding = bindingLimit(model, size);
+  if (!binding) return null;
   const over = overLimit(model, size) !== null;
-  const used =
-    size.inputTokens + (model.contextIsInputLimit ? 0 : size.outputTokens);
-  return over || used >= METER_FROM * window ? { over } : null;
+  return over || binding.tokens >= METER_FROM * binding.limit
+    ? { over, ...binding }
+    : null;
 }

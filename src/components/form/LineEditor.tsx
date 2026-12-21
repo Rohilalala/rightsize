@@ -47,7 +47,7 @@ const ContextMeter = dynamic(
 // rest of the prompt, and the response, which counts only where the window
 // holds input and output (schema/fit.ts counts it the same way). An emptied
 // token field (NaN) counts as nothing.
-function contextItems(line: DraftLine, model: ModelChoice) {
+function contextItems(line: DraftLine, inputOnly: boolean) {
   const input = Number.isFinite(line.inputTokens) ? line.inputTokens : 0;
   const output = Number.isFinite(line.outputTokens) ? line.outputTokens : 0;
   const prefix = Math.round(input * line.cachedPrefixShare);
@@ -55,9 +55,7 @@ function contextItems(line: DraftLine, model: ModelChoice) {
     { label: "Repeated prefix", tokens: prefix },
     { label: "Rest of prompt", tokens: input - prefix },
   ];
-  return model.contextIsInputLimit
-    ? items
-    : [...items, { label: "Response", tokens: output }];
+  return inputOnly ? items : [...items, { label: "Response", tokens: output }];
 }
 
 // The status pill's colour; the words carry the status.
@@ -181,9 +179,10 @@ export function LineEditor(props: {
             id={id("label")}
             label="Label (optional)"
             inferred={inferred("label")}
+            help="Shown on the public report, so leave out anything private."
           >
             <input
-              {...aria(id("label"))}
+              {...aria(id("label"), undefined, [helpId(id("label"))])}
               type="text"
               maxLength={LIMITS.label}
               placeholder="e.g. Support bot"
@@ -279,15 +278,15 @@ export function LineEditor(props: {
             // surface (#19191b) and ink (#fafafa). Left-aligned in the card.
             <div className="sm:col-span-2">
               <p className="mb-1.5 text-[13px] text-muted">
-                How much of {model.name}'s{" "}
-                {model.contextIsInputLimit ? "input limit" : "context window"}{" "}
-                one request uses.
+                How much of {model.name}'s {meter.of} one request uses.
               </p>
               <ContextMeter
                 key={meter.over ? "over" : "within"}
-                title="Context window"
-                limit={model.contextWindow}
-                items={contextItems(line, model)}
+                // The limit that binds this request (the fit rule's): the
+                // owner's "Context window" unless the input cap binds.
+                title={`${meter.of.charAt(0).toUpperCase()}${meter.of.slice(1)}`}
+                limit={meter.limit}
+                items={contextItems(line, meter.inputOnly)}
                 segments={48}
                 defaultOpen={meter.over}
                 showRemaining={true}

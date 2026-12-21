@@ -383,12 +383,14 @@ describe("meterFor: the context meter shows only when it says something", () => 
   it("hides it below a quarter of the window, shows it from exactly a quarter", () => {
     const m = model({ contextWindow: 1_000 });
     expect(meterFor(m, at(200, 49))).toBeNull();
-    expect(meterFor(m, at(200, 50))).toEqual({ over: false });
-    expect(meterFor(m, at(900, 100))).toEqual({ over: false });
+    expect(meterFor(m, at(200, 50))).toMatchObject({ over: false });
+    expect(meterFor(m, at(900, 100))).toMatchObject({ over: false });
   });
 
   it("shows it, marked over, past the window or a published input cap", () => {
-    expect(meterFor(model({ contextWindow: 1_000 }), at(900, 101))).toEqual({
+    expect(
+      meterFor(model({ contextWindow: 1_000 }), at(900, 101)),
+    ).toMatchObject({
       over: true,
     });
     expect(
@@ -396,21 +398,51 @@ describe("meterFor: the context meter shows only when it says something", () => 
         model({ contextWindow: 1_000_000, maxInputTokens: 922_000 }),
         at(922_001, 0),
       ),
-    ).toEqual({ over: true });
+    ).toMatchObject({ over: true, limit: 922_000, of: "maximum input" });
   });
 
   it("counts input alone where the window is an input limit", () => {
     const m = model({ contextWindow: 1_000, contextIsInputLimit: true });
     expect(meterFor(m, at(249, 5_000))).toBeNull();
-    expect(meterFor(m, at(250, 0))).toEqual({ over: false });
+    expect(meterFor(m, at(250, 0))).toMatchObject({
+      over: false,
+      of: "input limit",
+      inputOnly: true,
+    });
+  });
+
+  it("measures against the limit that binds the request, as the field error does", () => {
+    // GPT-6.3 Astra's limits: the input cap binds a long prompt, so the meter
+    // and the error name the same 922,000 tokens.
+    const astra = modelChoices(snapshot).find((m) => m.id === "gpt-6.3-astra");
+    if (!astra) throw new Error("gpt-6.3-astra missing");
+    expect(meterFor(astra, at(950_000, 0))).toEqual({
+      over: true,
+      tokens: 950_000,
+      limit: 922_000,
+      of: "maximum input",
+      inputOnly: true,
+    });
+    const draft: DraftWorkload = {
+      lines: [
+        {
+          ...emptyLine(),
+          modelId: "gpt-6.3-astra",
+          requestsPerMonth: 1,
+          inputTokens: 950_000,
+          outputTokens: 0,
+        },
+      ],
+    };
+    expect(contextErrors(draft, [astra])["lines.0.inputTokens"]).toContain(
+      "maximum input of 922,000 tokens",
+    );
   });
 
   it("never shows it for a model whose window is unknown, and counts an emptied field as nothing", () => {
     expect(meterFor(model({}), at(10_000_000, 0))).toBeNull();
     expect(
       meterFor(model({ contextWindow: 1_000 }), at(Number.NaN, 300)),
-    ).toEqual({
-      over: false,
-    });
+    ).toMatchObject({ over: false, tokens: 300 });
   });
 });
