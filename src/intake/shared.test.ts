@@ -4,6 +4,7 @@ import {
   INTAKE_FAILURES,
   INTAKE_MESSAGES,
   type IntakeFailure,
+  MAX_DESCRIPTION,
   readIntakeResponse,
 } from "./shared";
 
@@ -15,6 +16,19 @@ describe("INTAKE_MESSAGES", () => {
     for (const reason of INTAKE_FAILURES) {
       expect(INTAKE_MESSAGES[reason].length).toBeGreaterThan(20);
     }
+  });
+
+  it("does not blame the visitor or promise a minute when rate limited", () => {
+    // The limiter also refuses when it is down, and after the 20-a-day cap.
+    expect(INTAKE_MESSAGES.rate_limited).toBe(
+      "The AI helper cannot take more requests from this network right now. Try again later, or fill the form below.",
+    );
+  });
+
+  it("states the length limit from MAX_DESCRIPTION", () => {
+    expect(INTAKE_MESSAGES.too_long).toContain(
+      `over ${MAX_DESCRIPTION.toLocaleString("en-US")} characters`,
+    );
   });
 
   it("lists the nine failures the endpoint can answer", () => {

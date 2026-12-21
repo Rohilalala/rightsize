@@ -36,9 +36,10 @@ UI. `form/` is the workload form (client): `Calculator` owns the draft and local
 - Formulas are shown once per report (`HowPriced`, from `formulas()`); a line's math trail has only inputs, sources, and dates.
 - Math-input row styles sit on the table (`[&_th]:…`), not on each row: a ten-line report has over a thousand rows, and every class string is repeated in the page payload.
 - Client files import from `intake/` only `shared.ts` (types, messages, `readIntakeResponse`); anything else would ship the prompt or server code to the browser.
-- AI-filled lines go through `mergeLines` (`merge.ts`): they replace an untouched form (one line, no model, no volume, no label) and otherwise follow the visitor's lines up to 10; unknown models are cleared. Nothing is calculated until the visitor presses Calculate.
+- AI-filled lines go through `mergeLines` (`merge.ts`): they replace an untouched form (one line equal to `emptyLine("")` in every field but `id`, `inferred` included) and otherwise follow the visitor's lines up to 10; unknown models are cleared. Nothing is calculated until the visitor presses Calculate.
 - `DescribeBox` calls the latest `onFill` (kept in a ref): the answer can take ten seconds, and the visitor may edit the form meanwhile.
-- The "please check" badge marks both table defaults and values the AI helper assumed.
+- Unconfirmed values (table defaults and values the AI helper assumed, i.e. everything in `inferred`) show a small dot (`Unconfirmed` in `Field.tsx`: the dot plus sr-only "please check"), and each line card says "N values to check, marked •". Every field of a line has a mark, so N is `line.inferred.length`; editing a field removes it.
+- `DescribeBox` announces failures through a live `<output>` whose text node is re-keyed on every attempt (a repeat is announced again), and a success by moving focus to a plain `<p tabIndex={-1}>` (not a live region, so it is read once).
 
 ## Last updated
 2026-12-21

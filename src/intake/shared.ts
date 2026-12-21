@@ -26,10 +26,11 @@ export type IntakeResponse =
 // One plain message per failure; each one points back to the manual form.
 export const INTAKE_MESSAGES: Record<IntakeFailure, string> = {
   empty: "Type a description first, or fill the form below.",
-  too_long:
-    "That is over 2,000 characters. Shorten it, or fill the form below.",
+  too_long: `That is over ${MAX_DESCRIPTION.toLocaleString("en-US")} characters. Shorten it, or fill the form below.`,
+  // Also the answer when the limiter itself is down (it fails closed) and
+  // after the daily cap, so it neither blames the visitor nor names a wait.
   rate_limited:
-    "You have used the AI helper several times in a short while. Wait a minute, or fill the form below.",
+    "The AI helper cannot take more requests from this network right now. Try again later, or fill the form below.",
   disabled:
     "The AI helper is switched off right now. The form below works without it.",
   budget_reached:

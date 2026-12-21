@@ -26,17 +26,37 @@ const returned = (n: number, prefix = "r") =>
 const ids = (lines: DraftLine[]) => lines.map((l) => l.id);
 
 describe("mergeLines", () => {
-  it("replaces an untouched draft", () => {
+  it("replaces an untouched draft (a fresh line, whatever its id)", () => {
     const result = mergeLines({ lines: [line("blank")] }, returned(2), models);
     expect(ids(result.draft.lines)).toEqual(["r0", "r1"]);
     expect(result.leftOut).toBe(0);
   });
 
+  it("treats a fresh line read back from storage (other key order) as untouched", () => {
+    const { inferred, id, ...rest } = line("saved");
+    const reordered = { inferred, ...rest, id } satisfies DraftLine;
+    const result = mergeLines({ lines: [reordered] }, returned(1), models);
+    expect(ids(result.draft.lines)).toEqual(["r0"]);
+  });
+
+  // Any single field the visitor changed from a fresh line keeps that line.
   it.each([
     ["a label", { label: "Support bot" }],
     ["a model", { modelId: "known-model" }],
     ["a request count", { requestsPerMonth: 0 }],
-  ])("appends after a single line that has %s", (_, over) => {
+    ["a task", { task: "code" }],
+    ["a quality", { quality: "frontier" }],
+    ["input tokens", { inputTokens: 1501 }],
+    ["output tokens", { outputTokens: 399 }],
+    ["a repeated-prompt share", { cachedPrefixShare: 0.05 }],
+    ["a can-wait share", { batchableShare: 0.05 }],
+    ["prompt caching ticked", { usesCaching: true }],
+    ["batch pricing ticked", { usesBatch: true }],
+    ["a default token count confirmed", { inferred: ["outputTokens"] }],
+  ] satisfies [
+    string,
+    Partial<DraftLine>,
+  ][])("appends after a single line that has %s", (_, over) => {
     const result = mergeLines(
       { lines: [line("mine", over)] },
       returned(2),
@@ -91,16 +111,16 @@ describe("mergeLines", () => {
 describe("filledMessage", () => {
   it("counts the lines found and asks the visitor to check them", () => {
     expect(filledMessage(1, 0)).toBe(
-      "Found 1 line. Check anything marked 'please check', then press Calculate.",
+      "Found 1 line. Check the values marked • in each line, then press Calculate.",
     );
     expect(filledMessage(2, 0)).toBe(
-      "Found 2 lines. Check anything marked 'please check', then press Calculate.",
+      "Found 2 lines. Check the values marked • in each line, then press Calculate.",
     );
   });
 
   it("says how many lines did not fit", () => {
     expect(filledMessage(3, 2)).toBe(
-      "Found 3 lines. Check anything marked 'please check', then press Calculate. 2 lines did not fit (the form holds up to 10) and were left out.",
+      "Found 3 lines. Check the values marked • in each line, then press Calculate. 2 lines did not fit (the form holds up to 10) and were left out.",
     );
     expect(filledMessage(3, 1)).toMatch(/ 1 line did not fit /);
   });

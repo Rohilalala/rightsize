@@ -1,14 +1,18 @@
 import { type DraftLine, type DraftWorkload, LIMITS } from "@/schema/workload";
-import { clearUnknownModels, type ModelChoice } from "./draft";
+import { clearUnknownModels, emptyLine, type ModelChoice } from "./draft";
 
-// The form as first shown: one line with nothing the visitor chose.
+// The form as first shown: one line equal to a fresh empty line in every
+// field but its id, `inferred` included (confirming a default counts as an edit).
 function untouched(draft: DraftWorkload): boolean {
   const [only, ...rest] = draft.lines;
+  const fresh = emptyLine("");
   return (
     rest.length === 0 &&
-    only.modelId === null &&
-    only.requestsPerMonth === null &&
-    only.label === ""
+    (Object.keys(fresh) as (keyof DraftLine)[]).every(
+      (key) =>
+        key === "id" ||
+        JSON.stringify(only[key]) === JSON.stringify(fresh[key]),
+    )
   );
 }
 
@@ -32,7 +36,7 @@ export function mergeLines(
 const count = (n: number) => `${n} line${n === 1 ? "" : "s"}`;
 
 export function filledMessage(found: number, leftOut: number): string {
-  const message = `Found ${count(found)}. Check anything marked 'please check', then press Calculate.`;
+  const message = `Found ${count(found)}. Check the values marked • in each line, then press Calculate.`;
   return leftOut === 0
     ? message
     : `${message} ${count(leftOut)} did not fit (the form holds up to ${LIMITS.lines}) and ${leftOut === 1 ? "was" : "were"} left out.`;

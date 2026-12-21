@@ -61,6 +61,18 @@ describe("classifyIntakeError with the SDK's error classes", () => {
   });
 
   it.each([
+    408, 504,
+  ])("maps an APICallError with HTTP %i to timeout", (statusCode) => {
+    const error = new APICallError({
+      message: "timed out",
+      url: "https://gateway.test/v4/ai/language-model",
+      requestBodyValues: {},
+      statusCode,
+    });
+    expect(classifyIntakeError(error)).toBe("timeout");
+  });
+
+  it.each([
     401, 403, 429, 500, 503,
   ])("maps an APICallError with HTTP %i to gateway_error", (statusCode) => {
     const error = new APICallError({
@@ -215,6 +227,18 @@ describe("callIntake through the SDK, with fetch replaced", () => {
     expect(sent).toHaveLength(1);
   });
 
+  it.each([
+    [504, "internal_server_error"],
+    [408, "timeout_error"],
+  ])("surfaces the gateway's HTTP %i (%s) as timeout", async (status, type) => {
+    answer = gatewayError(status, type);
+    const result = await run();
+    if (result.ok) throw new Error("expected a failure");
+    expect(result.error).toMatchObject({ statusCode: status });
+    expect(classifyIntakeError(result.error)).toBe("timeout");
+    expect(sent).toHaveLength(1);
+  });
+
   it("surfaces HTTP 401 as gateway_error (generateText rewraps it without a status)", async () => {
     // ai/src/prompt/wrap-gateway-error.ts replaces GatewayAuthenticationError
     // with a plain Error that has no statusCode.
@@ -286,10 +310,12 @@ describe("callIntake through the SDK, with fetch replaced", () => {
   });
 
   it.each([
-    "AI_GATEWAY_API_KEY",
-    "INTAKE_MODEL",
-  ])("refuses to call without %s (no fallback to other credentials)", async (name) => {
-    vi.stubEnv(name, "");
+    ["AI_GATEWAY_API_KEY", ""],
+    ["AI_GATEWAY_API_KEY", "   "],
+    ["INTAKE_MODEL", ""],
+    ["INTAKE_MODEL", " \n"],
+  ])("refuses to call when %s is %j (no fallback to other credentials)", async (name, value) => {
+    vi.stubEnv(name, value);
     const result = await run();
     expect(result.ok).toBe(false);
     expect(sent).toHaveLength(0);

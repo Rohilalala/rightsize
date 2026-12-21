@@ -13,6 +13,7 @@ import {
   aria,
   Check,
   control,
+  Dot,
   Field,
   helpId,
   ModelOptions,
@@ -52,6 +53,8 @@ export function LineEditor(props: {
   const touch = (field: string) => () =>
     setTouched((t) => new Set(t).add(field));
   const inferred = (field: keyof WorkloadLine) => line.inferred.includes(field);
+  // Every field of a line shows its own mark, so the count matches the dots.
+  const toCheck = line.inferred.length;
   const set = <K extends keyof WorkloadLine>(key: K, value: DraftLine[K]) =>
     onChange(setField(line, key, value));
 
@@ -81,6 +84,13 @@ export function LineEditor(props: {
           </button>
         )}
       </div>
+      {toCheck > 0 && (
+        <p className="-mt-2 mb-4 flex flex-wrap items-center gap-x-1.5 text-[13px] text-muted">
+          {toCheck} {toCheck === 1 ? "value" : "values"} to check, marked
+          <Dot />
+          <span className="sr-only">"please check"</span>
+        </p>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Field

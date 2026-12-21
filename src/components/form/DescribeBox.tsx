@@ -27,9 +27,13 @@ export function DescribeBox(props: {
   // null until local storage has been read; nothing is written before that.
   const [text, setText] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  const [message, setMessage] = useState<{ ok: boolean; text: string }>();
+  // A failure is announced by a live region; `seq` changes on every attempt,
+  // so the same message said twice is announced twice.
+  const [failure, setFailure] = useState<{ text: string; seq: number }>();
+  // A success is announced by moving focus to it, so it is not a live region.
+  const [filled, setFilled] = useState("");
   const request = useRef<AbortController | null>(null);
-  const status = useRef<HTMLOutputElement>(null);
+  const filledRef = useRef<HTMLParagraphElement>(null);
   // The answer arrives seconds later; fill the form as it is then, not as it
   // was when the button was pressed.
   const onFill = useRef(props.onFill);
@@ -60,15 +64,19 @@ export function DescribeBox(props: {
 
   async function submit() {
     if (request.current || text === null) return; // one request at a time
+    setFilled("");
     const fail = (reason: IntakeFailure) =>
-      setMessage({ ok: false, text: INTAKE_MESSAGES[reason] });
+      setFailure((f) => ({
+        text: INTAKE_MESSAGES[reason],
+        seq: (f?.seq ?? 0) + 1,
+      }));
     if (text.trim() === "") return fail("empty");
     if (text.length > MAX_DESCRIPTION) return fail("too_long");
 
     const controller = new AbortController();
     request.current = controller;
     setPending(true);
-    setMessage(undefined);
+    setFailure(undefined);
     let result: IntakeResponse;
     try {
       const response = await fetch("/api/intake", {
@@ -88,14 +96,9 @@ export function DescribeBox(props: {
     if (!result.ok) return fail(result.reason);
 
     const leftOut = onFill.current(result.lines);
-    // Render the message, then move focus to it so it is read out.
-    flushSync(() =>
-      setMessage({
-        ok: true,
-        text: filledMessage(result.lines.length, leftOut),
-      }),
-    );
-    status.current?.focus();
+    // Render the message, then move focus to it so it is read out once.
+    flushSync(() => setFilled(filledMessage(result.lines.length, leftOut)));
+    filledRef.current?.focus();
   }
 
   const length = text?.length ?? 0;
@@ -116,7 +119,9 @@ export function DescribeBox(props: {
         placeholder="We run a support bot on GPT-4-class models, about 40k chats a month, long system prompt, and a nightly job that tags 200k tickets."
         aria-invalid={over || undefined}
         aria-describedby={`${id}-help ${id}-count`}
-        className="mt-1.5 block min-h-28 w-full resize-y rounded-lg border border-control bg-surface px-3 py-2 text-base placeholder:text-muted aria-invalid:border-2 aria-invalid:border-danger"
+        // Four 24 px lines plus padding and border is 114 px; 120 px leaves
+        // room, so the first line is never cut off. Resizable, never below that.
+        className="mt-1.5 block min-h-30 w-full resize-y rounded-lg border border-control bg-surface px-3 py-2 text-base leading-6 placeholder:text-muted aria-invalid:border-2 aria-invalid:border-danger"
       />
       <div className="mt-1.5 flex items-start justify-between gap-4 text-[13px]">
         <p id={`${id}-help`} className="text-muted">
@@ -133,7 +138,9 @@ export function DescribeBox(props: {
       </div>
       {/* Changes only when the limit is crossed, so it is read out once. */}
       <span aria-live="polite" className="sr-only">
-        {over ? "Over the 2,000 character limit." : ""}
+        {over
+          ? `Over the ${MAX_DESCRIPTION.toLocaleString("en-US")} character limit.`
+          : ""}
       </span>
       <button
         type="button"
@@ -144,15 +151,21 @@ export function DescribeBox(props: {
       >
         {pending ? "Reading…" : "Fill the form from this"}
       </button>
-      {/* A polite live region (role status), always in the page so each new
-          message is read out; empty, it takes no space. */}
-      <output
-        ref={status}
-        tabIndex={-1}
-        className={`mt-3 block rounded-lg px-3 py-2 text-sm empty:m-0 empty:p-0 ${message?.ok ? "bg-accent-tint text-ink" : "bg-warning-tint text-warning-ink"}`}
-      >
-        {message?.text}
+      {/* A polite live region (role status), always in the page; empty, it
+          takes no space. A new key replaces the text node, which is announced
+          even when the words are the same as last time. */}
+      <output className="mt-3 block rounded-lg bg-warning-tint px-3 py-2 text-sm text-warning-ink empty:m-0 empty:p-0">
+        {failure && <span key={failure.seq}>{failure.text}</span>}
       </output>
+      {filled && (
+        <p
+          ref={filledRef}
+          tabIndex={-1}
+          className="mt-3 rounded-lg bg-accent-tint px-3 py-2 text-sm text-ink"
+        >
+          {filled}
+        </p>
+      )}
     </div>
   );
 }

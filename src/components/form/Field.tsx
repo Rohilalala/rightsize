@@ -13,11 +13,23 @@ export const helpId = (id: string) => `${id}-help`;
 const readoutId = (id: string) => `${id}-readout`;
 const errorId = (id: string) => `${id}-error`;
 
-export function Badge() {
+// The mark for a value the visitor has not confirmed (a default, or a value
+// the AI helper assumed): a dot to see, "please check" to hear.
+export function Dot() {
   return (
-    <span className="inline-flex h-5 items-center justify-center rounded-full bg-warning-tint px-2 text-center text-xs font-medium text-warning-ink">
-      please check
-    </span>
+    <span
+      aria-hidden="true"
+      className="inline-block size-2 shrink-0 rounded-full bg-warning-ink align-middle"
+    />
+  );
+}
+
+export function Unconfirmed() {
+  return (
+    <>
+      <Dot />
+      <span className="sr-only">please check</span>
+    </>
   );
 }
 
@@ -65,7 +77,7 @@ export function Field(props: {
           className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium"
         >
           {label}
-          {inferred && <Badge />}
+          {inferred && <Unconfirmed />}
         </label>
         {aside}
       </div>
@@ -204,7 +216,7 @@ export function Check(props: {
           className="size-4 shrink-0"
         />
         {label}
-        {inferred && <Badge />}
+        {inferred && <Unconfirmed />}
       </label>
       {help && (
         <p id={helpId(id)} className="text-[13px] text-muted">
@@ -223,8 +235,8 @@ export function QualityField(props: {
 }) {
   return (
     <fieldset className="sm:col-span-2">
-      <legend className="mb-1.5 text-sm font-medium">
-        Quality requirement {props.inferred && <Badge />}
+      <legend className="mb-1.5 flex items-center gap-2 text-sm font-medium">
+        Quality requirement {props.inferred && <Unconfirmed />}
       </legend>
       <div className="grid gap-2">
         {QUALITIES.map((q) => (

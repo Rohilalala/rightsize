@@ -18,7 +18,7 @@ export const METERLINE_DISCOUNT = 0.2;
 
 export type Length = "short" | "medium" | "long";
 
-// Starting points shown to the user as "default, please check", not measurements.
+// Starting points shown to the user as values to check, not measurements.
 export const TOKEN_DEFAULTS: Record<
   TaskType,
   { input: Record<Length, number>; output: Record<Length, number> }

@@ -36,8 +36,8 @@ const INSTRUCTIONS = buildPrompt(catalogueFor(snapshot));
 // One model call; returns the parsed object and the token usage the SDK
 // reports. Throws on any failure; classifyIntakeError names it.
 export async function runIntake(description: string, signal: AbortSignal) {
-  const apiKey = process.env.AI_GATEWAY_API_KEY;
-  const modelId = process.env.INTAKE_MODEL;
+  const apiKey = process.env.AI_GATEWAY_API_KEY?.trim();
+  const modelId = process.env.INTAKE_MODEL?.trim();
   if (!apiKey || !modelId) throw new Error("Intake is not configured");
 
   const result = await generateText({
@@ -72,19 +72,23 @@ const status = (error: unknown) =>
 export function classifyIntakeError(
   error: unknown,
 ): "timeout" | "budget_reached" | "invalid_output" | "gateway_error" {
-  // An abort (ours, after ten seconds) or a connection timeout inside fetch,
-  // which the gateway provider reports as GatewayTimeoutError.
+  // Any HTTP answer from the gateway is thrown with `statusCode` (a
+  // GatewayError subclass, or APICallError).
+  const code = status(error);
+  // An abort (ours, after ten seconds), a connection timeout inside fetch
+  // (GatewayTimeoutError), or the gateway's own 408 or 504.
   const name = error instanceof Error ? error.name : undefined;
   if (
     name === "AbortError" ||
     name === "TimeoutError" ||
-    name === "GatewayTimeoutError"
+    name === "GatewayTimeoutError" ||
+    code === 408 ||
+    code === 504
   ) {
     return "timeout";
   }
-  // Any HTTP answer from the gateway is thrown with `statusCode` (a
-  // GatewayError subclass, or APICallError); 402 means the key's budget is spent.
-  if (status(error) === 402) return "budget_reached";
+  // 402: the key's daily budget is spent.
+  if (code === 402) return "budget_reached";
   if (
     NoObjectGeneratedError.isInstance(error) ||
     NoOutputGeneratedError.isInstance(error) ||
