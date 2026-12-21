@@ -22,6 +22,9 @@ export async function createReport(
   });
 }
 
+// The missing-origin line is logged once per process, not on every lead.
+let warnedNoOrigin = false;
+
 export async function saveLead(input: unknown): Promise<SaveLeadResult> {
   const requestHeaders = await headers();
   return saveLeadWith(input, {
@@ -39,10 +42,12 @@ export async function saveLead(input: unknown): Promise<SaveLeadResult> {
         vercelHost: process.env.VERCEL_PROJECT_PRODUCTION_URL,
         requestHost: requestHeaders.get("host"),
       });
-      if (!origin)
+      if (!origin && !warnedNoOrigin) {
+        warnedNoOrigin = true;
         console.error(
           "Neither NEXT_PUBLIC_SITE_URL nor VERCEL_PROJECT_PRODUCTION_URL is set: no report email.",
         );
+      }
       if (!report || !origin) return false;
       const { grade, totals, flags } = report.result;
       return sendReportEmail(to, {

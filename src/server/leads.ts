@@ -84,22 +84,33 @@ export async function saveLeadWith(
     // A repeat submission is stored once. Its email is sent once: a repeat
     // tries again only if the email never went out.
     const row = await deps.store.save(lead);
-    if (row.emailed) return { ok: true, emailed: false };
     // ponytail: no claim-before-send, so two simultaneous submits of an
     // unsent lead can both send; the per-recipient limit (3 a day) bounds it.
     // Claim with `update … set emailed_at … where emailed_at is null
     // returning` before sending if that ever matters.
     // The lead is saved; a refused limit or a failed email never turns that
     // into an error, and the visitor is not told which happened.
+    // Every lead goes through the send limits, and one already emailed
+    // answers as a first send would (without sending), so the answer does
+    // not tell anyone whether an address is already stored for this report.
     let emailed = false;
     try {
-      if (await deps.allowEmail(lead.email)) {
-        emailed = await deps.sendEmail(lead.email, lead.reportId, lead.kind);
-        if (emailed) await deps.store.markEmailed(row.id);
-      }
+      if (await deps.allowEmail(lead.email))
+        emailed =
+          row.emailed ||
+          (await deps.sendEmail(lead.email, lead.reportId, lead.kind));
     } catch (e) {
       console.error("Report email failed", { name: nameOf(e) });
     }
+    if (emailed && !row.emailed)
+      try {
+        await deps.store.markEmailed(row.id);
+      } catch (e) {
+        // Sent: the visitor's answer stands. A repeat may send it again.
+        console.error("Report email sent but not recorded", {
+          name: nameOf(e),
+        });
+      }
     return { ok: true, emailed };
   } catch (e) {
     console.error("saveLead failed", { name: nameOf(e) });

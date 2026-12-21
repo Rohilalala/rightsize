@@ -62,7 +62,7 @@ export function LeadForm(props: {
     role: `${id}-role`,
     spend: `${id}-spend`,
     call: `${id}-call`,
-    website: `${id}-website`,
+    honeypot: `${id}-extra`,
   };
   const [wantsCall, setWantsCall] = useState(false);
   const [sending, setSending] = useState(false);
@@ -72,6 +72,7 @@ export function LeadForm(props: {
   const [done, setDone] = useState<{ emailed: boolean; call: boolean }>();
   const emailInput = useRef<HTMLInputElement>(null);
   const confirmation = useRef<HTMLOutputElement>(null);
+  const alert = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => {
     if (done) confirmation.current?.focus();
@@ -107,15 +108,18 @@ export function LeadForm(props: {
         kind: variant,
         wantsCall: call,
         reportId,
-        website: text("website"),
+        website: text("rs_extra"), // the honeypot
       });
     } catch {
       result = { ok: false, error: "server" }; // offline, or the request failed
     }
     inFlight.current = false;
     setSending(false);
-    if (result.ok) setDone({ emailed: result.emailed, call });
-    else setFormError(FAILURE[result.error]);
+    if (result.ok) return setDone({ emailed: result.emailed, call });
+    // Render the message first, so focusing it announces it.
+    const message = FAILURE[result.error];
+    flushSync(() => setFormError(message));
+    alert.current?.focus();
   }
 
   return (
@@ -133,10 +137,12 @@ export function LeadForm(props: {
       <output
         ref={confirmation}
         tabIndex={done ? -1 : undefined}
-        className="block rounded-lg"
+        // The margin is on the focused element, so its focus ring clears the
+        // intro line instead of touching it.
+        className={`block rounded-lg ${done ? "mt-4" : ""}`}
       >
         {done && (
-          <span className="mt-4 flex flex-col gap-1 rounded-lg bg-accent-tint p-4">
+          <span className="flex flex-col gap-1 rounded-lg bg-accent-tint p-4">
             <span className="font-medium">
               {done.emailed
                 ? "Sent. Check your inbox for the link."
@@ -161,7 +167,15 @@ export function LeadForm(props: {
       </output>
 
       {!done && (
-        <form noValidate onSubmit={submit} className="mt-6 flex flex-col gap-6">
+        // method="post": before hydration, or without JavaScript, the browser
+        // submits the form itself; as GET it would put the email, company
+        // and role in the URL, the history and request logs.
+        <form
+          method="post"
+          noValidate
+          onSubmit={submit}
+          className="mt-6 flex flex-col gap-6"
+        >
           <div className="grid gap-4 sm:grid-cols-2">
             <Field id={ids.email} label="Email" error={emailError} wide>
               <input
@@ -221,15 +235,18 @@ export function LeadForm(props: {
               simple bots fill every text input in the markup but skip the
               ones hidden in those obvious ways. aria-hidden keeps it from
               screen readers, tabIndex -1 from the keyboard, and
-              autoComplete off from autofill. A person never fills it. */}
+              autoComplete off from autofill. Its name and label match no
+              autofill or password-manager field ("website" could be filled
+              from a saved identity); the action still receives it as
+              `website`. A person never fills it. */}
           <div
             aria-hidden="true"
             className="absolute -left-[10000px] top-0 h-px w-px overflow-hidden"
           >
-            <label htmlFor={ids.website}>Leave this field empty</label>
+            <label htmlFor={ids.honeypot}>Leave this field empty</label>
             <input
-              id={ids.website}
-              name="website"
+              id={ids.honeypot}
+              name="rs_extra"
               type="text"
               tabIndex={-1}
               autoComplete="off"
@@ -250,7 +267,12 @@ export function LeadForm(props: {
             </button>
           </div>
           {formError && (
-            <p role="alert" className="text-[13px] font-medium text-danger">
+            <p
+              ref={alert}
+              role="alert"
+              tabIndex={-1}
+              className="rounded text-[13px] font-medium text-danger"
+            >
               {formError}
             </p>
           )}

@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto";
 import { inspect } from "node:util";
 import { DrizzleQueryError } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/postgres-js";
 import { PostgresError } from "postgres";
 import { afterEach, expect, test, vi } from "vitest";
 import { db } from "@/server/db/client";
-import { leads } from "@/server/db/schema";
 import {
   type LeadStore,
   leadStore,
@@ -175,14 +175,47 @@ test("a first submission is stored once and emailed once", async () => {
   );
 });
 
-test("the same lead again is not stored, limited or emailed a second time", async () => {
+test("the same lead again is stored once and emailed once, answering like a first send", async () => {
   const { rows, deps, save } = setup();
   await save(input);
-  await expect(save(input)).resolves.toEqual({ ok: true, emailed: false });
+  await expect(save(input)).resolves.toEqual({ ok: true, emailed: true });
   expect(rows).toHaveLength(1);
   expect(deps.store.save).toHaveBeenCalledTimes(2);
-  expect(deps.allowEmail).toHaveBeenCalledOnce();
+  expect(deps.allowEmail).toHaveBeenCalledTimes(2);
   expect(deps.sendEmail).toHaveBeenCalledOnce();
+  expect(deps.store.markEmailed).toHaveBeenCalledOnce();
+});
+
+// The answer must not tell a stranger whether an address is already stored
+// for a report: a new lead, one already emailed and one never emailed answer
+// alike, and every one goes through the send limits.
+test.each([
+  [true, { ok: true, emailed: true }],
+  [false, { ok: true, emailed: false }],
+])("new, already-emailed and unemailed leads answer alike when the limits say %s", async (allowed, answer) => {
+  const sends: Record<string, number> = {};
+  for (const state of ["new", "emailed", "unemailed"] as const) {
+    const { rows, deps, save } = setup({
+      allowEmail: vi.fn(async () => allowed),
+    });
+    if (state !== "new")
+      rows.push({
+        email: "ana@example.com",
+        kind: "save_report",
+        wantsCall: false,
+        reportId: REPORT,
+        id: "lead-1",
+        emailedAt: state === "emailed" ? new Date() : null,
+      });
+    await expect(save(input)).resolves.toEqual(answer);
+    expect(deps.allowEmail).toHaveBeenCalledOnce();
+    sends[state] = vi.mocked(deps.sendEmail).mock.calls.length;
+  }
+  expect(sends).toEqual({
+    new: allowed ? 1 : 0,
+    emailed: 0, // never a second email
+    unemailed: allowed ? 1 : 0,
+  });
 });
 
 test("the email is sent only after the lead is saved and the send limits allow it", async () => {
@@ -249,22 +282,16 @@ test("a repeat of a lead whose email never went out tries again and records it",
   expect(rows[0]?.emailedAt).toEqual(expect.any(Date));
 });
 
-test("a repeat of a lead whose email was sent sends nothing", async () => {
-  const { deps, save } = setup();
-  await save(input);
-  await expect(save(input)).resolves.toEqual({ ok: true, emailed: false });
-  expect(deps.allowEmail).toHaveBeenCalledOnce();
-  expect(deps.sendEmail).toHaveBeenCalledOnce();
-  expect(deps.store.markEmailed).toHaveBeenCalledOnce();
-});
-
-test("a sent email still answers emailed when recording it fails", async () => {
-  vi.spyOn(console, "error").mockImplementation(() => {});
+test("a sent email still answers emailed when recording it fails, with its own log line", async () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
   const { store } = memoryStore();
   const { save } = setup({
     store: { ...store, markEmailed: () => Promise.reject(new Error("db")) },
   });
   await expect(save(input)).resolves.toEqual({ ok: true, emailed: true });
+  expect(log.mock.calls).toEqual([
+    ["Report email sent but not recorded", { name: "Error" }],
+  ]);
 });
 
 test("a refused send limit keeps the lead and sends nothing", async () => {
@@ -289,7 +316,7 @@ test("one address in any letter case is one lead per report", async () => {
   await save({ ...input, email: "User@Example.com" });
   await expect(save({ ...input, email: "user@example.COM" })).resolves.toEqual({
     ok: true,
-    emailed: false,
+    emailed: true,
   });
   expect(rows.map((r) => r.email)).toEqual(["user@example.com"]);
   expect(deps.sendEmail).toHaveBeenCalledOnce();
@@ -503,54 +530,53 @@ const lead: StoredLead = {
   wantsCall: false,
   reportId: REPORT,
 };
-// Each query chain resolves to the next queued result, in order.
-function fakeDb(...results: Promise<unknown>[]) {
-  const calls: [string, unknown[]][] = [];
-  const terminal = new Set(["returning", "limit"]);
-  const q: Record<string, (...args: unknown[]) => unknown> = {};
-  for (const name of [
-    "insert",
-    "values",
-    "onConflictDoNothing",
-    "returning",
-    "select",
-    "from",
-    "where",
-    "limit",
-    "update",
-    "set",
-  ])
-    q[name] = (...args: unknown[]) => {
-      calls.push([name, args]);
-      // `update().set().where()` is awaited directly: where is terminal there.
-      const last = name === "where" && calls.some(([n]) => n === "update");
-      return terminal.has(name) || last ? results.shift() : q;
-    };
-  return { calls, db: q as unknown as ReturnType<typeof db> };
+// A real Drizzle query builder (drizzle.mock(): no client) whose awaited
+// queries are recorded as SQL and answered from `results`, in order.
+function sqlDb(...results: Promise<unknown>[]) {
+  const queries: { sql: string; params: unknown[] }[] = [];
+  const wrap = <T extends object>(target: T): T =>
+    new Proxy(target, {
+      get(t, prop) {
+        const value: unknown = Reflect.get(t, prop);
+        if (prop === "then" && "toSQL" in t && typeof t.toSQL === "function") {
+          queries.push(t.toSQL());
+          const result = results.shift();
+          return (ok: (v: unknown) => unknown, fail: (e: unknown) => unknown) =>
+            Promise.resolve(result).then(ok, fail);
+        }
+        if (typeof value !== "function") return value;
+        return (...args: unknown[]) => {
+          const out: unknown = value.apply(t, args);
+          return typeof out === "object" && out !== null ? wrap(out) : out;
+        };
+      },
+    });
+  return {
+    queries,
+    db: wrap(drizzle.mock()) as unknown as ReturnType<typeof db>,
+  };
 }
-const args = (calls: [string, unknown[]][], name: string) =>
-  calls.find(([n]) => n === name)?.[1];
 
 test("the real store inserts once, doing nothing on the unique index", async () => {
-  const fake = fakeDb(Promise.resolve([{ id: "uuid-1" }]));
+  const fake = sqlDb(Promise.resolve([{ id: "uuid-1" }]));
   vi.mocked(db).mockReturnValueOnce(fake.db);
   await expect(leadStore.save(lead)).resolves.toEqual({
     id: "uuid-1",
     emailed: false,
   });
-  expect(args(fake.calls, "insert")).toEqual([leads]);
-  expect(args(fake.calls, "values")).toEqual([lead]);
-  expect(args(fake.calls, "onConflictDoNothing")).toEqual([
-    { target: [leads.reportId, leads.email, leads.kind] },
+  expect(fake.queries).toEqual([
+    {
+      sql: 'insert into "leads" ("id", "report_id", "email", "company", "role", "spend_band", "kind", "wants_call", "created_at", "emailed_at") values (default, $1, $2, $3, default, default, $4, $5, default, default) on conflict ("report_id","email","kind") do nothing returning "id"',
+      params: [REPORT, EMAIL, COMPANY, "price_alert", false],
+    },
   ]);
-  expect(fake.calls.some(([n]) => n === "select")).toBe(false);
 });
 
 test.each([
   [null, false],
   [new Date("2026-12-21T00:00:00Z"), true],
-])("on a conflict the real store reads the existing row (emailed_at %s)", async (emailedAt, emailed) => {
-  const fake = fakeDb(
+])("on a conflict the real store reads that one row (emailed_at %s)", async (emailedAt, emailed) => {
+  const fake = sqlDb(
     Promise.resolve([]),
     Promise.resolve([{ id: "uuid-9", emailedAt }]),
   );
@@ -559,16 +585,21 @@ test.each([
     id: "uuid-9",
     emailed,
   });
-  expect(args(fake.calls, "from")).toEqual([leads]);
+  expect(fake.queries[1]).toEqual({
+    sql: 'select "id", "emailed_at" from "leads" where ("leads"."report_id" = $1 and "leads"."email" = $2 and "leads"."kind" = $3) limit $4',
+    params: [REPORT, EMAIL, "price_alert", 1],
+  });
 });
 
-test("the real store records a sent email by row ID", async () => {
-  const fake = fakeDb(Promise.resolve([]));
+test("the real store records a sent email on that one row only", async () => {
+  const fake = sqlDb(Promise.resolve([]));
   vi.mocked(db).mockReturnValueOnce(fake.db);
   await leadStore.markEmailed("uuid-1");
-  expect(args(fake.calls, "update")).toEqual([leads]);
-  expect(Object.keys(args(fake.calls, "set")?.[0] as object)).toEqual([
-    "emailedAt",
+  expect(fake.queries).toEqual([
+    {
+      sql: 'update "leads" set "emailed_at" = now() where "leads"."id" = $1',
+      params: ["uuid-1"],
+    },
   ]);
 });
 
@@ -582,7 +613,7 @@ test.each([
     [REPORT, EMAIL, COMPANY],
     new PostgresError({ code: "23503", message: `boom ${EMAIL} ${COMPANY}` }),
   );
-  vi.mocked(db).mockReturnValueOnce(fakeDb(Promise.reject(raw)).db);
+  vi.mocked(db).mockReturnValueOnce(sqlDb(Promise.reject(raw)).db);
   let thrown: unknown;
   try {
     await run();

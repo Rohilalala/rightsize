@@ -20,6 +20,7 @@
  */
 import "server-only";
 import { createHash } from "node:crypto";
+import { isIP } from "node:net";
 import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
 
@@ -221,10 +222,39 @@ export async function checkEmail(to: string, ip: string): Promise<boolean> {
 // client sent, so its first entry is the client. On another host this header
 // must be set by a trusted proxy, or clients can pick their own key.
 // Requests with no IP all share the key "unknown", which is the safe
-// direction: they share one budget. IPv6 clients can rotate addresses within
-// their own prefix, so the per-IP limit slows abuse and the daily budget on
-// the LLM key is the hard cap.
+// direction: they share one budget. The result is a limiter key (ipKey), not
+// always the exact address.
 export function clientIp(headers: Headers): string {
   const forwarded = headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  return forwarded || headers.get("x-real-ip")?.trim() || "unknown";
+  return ipKey(forwarded || headers.get("x-real-ip")?.trim() || "unknown");
+}
+
+// IPv4 as it is. IPv6 by its /64 (first four groups, after expanding `::`):
+// one customer is usually given a whole /64 and could rotate through it to
+// get a fresh allowance per address. An IPv4-mapped address (::ffff:a.b.c.d)
+// is that IPv4 address. Anything node:net does not call IPv6 is unchanged.
+function ipKey(ip: string): string {
+  if (isIP(ip) !== 6) return ip;
+  const groups = (part: string | undefined) =>
+    (part ? part.split(":") : []).flatMap((g) => {
+      if (!g.includes(".")) return [Number.parseInt(g, 16)];
+      const [a = 0, b = 0, c = 0, d = 0] = g.split(".").map(Number);
+      return [a * 256 + b, c * 256 + d]; // an embedded IPv4 is two groups
+    });
+  const [head, tail] = ip.replace(/%.*$/, "").split("::");
+  const front = groups(head);
+  const back = groups(tail);
+  const all = [
+    ...front,
+    ...Array<number>(8 - front.length - back.length).fill(0),
+    ...back,
+  ];
+  if (all.slice(0, 5).every((g) => g === 0) && all[5] === 0xffff) {
+    const [hi = 0, lo = 0] = all.slice(6);
+    return [hi >> 8, hi & 255, lo >> 8, lo & 255].join(".");
+  }
+  return `${all
+    .slice(0, 4)
+    .map((g) => g.toString(16))
+    .join(":")}::/64`;
 }

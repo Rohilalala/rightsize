@@ -360,6 +360,54 @@ describe("LIMITS_BY_KIND", () => {
 });
 
 describe("clientIp", () => {
+  const ipOf = (forwarded: string) =>
+    clientIp(new Headers({ "x-forwarded-for": forwarded }));
+
+  // One IPv6 customer is usually given a whole /64 and can rotate through it,
+  // so IPv6 is keyed by its first four groups.
+  it("keys two IPv6 addresses in one /64 alike", () => {
+    expect(ipOf("2001:db8:abcd:12::1")).toBe("2001:db8:abcd:12::/64");
+    expect(ipOf("2001:db8:abcd:12:ffff:ffff:ffff:9")).toBe(
+      "2001:db8:abcd:12::/64",
+    );
+  });
+
+  it("keys IPv6 addresses in different /64s apart", () => {
+    expect(ipOf("2001:db8:abcd:13::1")).not.toBe(ipOf("2001:db8:abcd:12::1"));
+    expect(ipOf("2001:db8::1")).not.toBe(ipOf("2001:db9::1"));
+  });
+
+  it.each([
+    ["::1", "0:0:0:0::/64"],
+    ["::", "0:0:0:0::/64"],
+    ["2001:db8::1", "2001:db8:0:0::/64"],
+    ["2001:0db8:0000:0000:0000:0000:0000:0001", "2001:db8:0:0::/64"],
+    ["2001:DB8:ABCD:12::1", "2001:db8:abcd:12::/64"],
+    ["fe80::1%eth0", "fe80:0:0:0::/64"],
+    ["1:2:3:4:5:6:7:8", "1:2:3:4::/64"],
+    ["1:2:3:4:5:6::", "1:2:3:4::/64"],
+    ["::ffff:203.0.113.7", "203.0.113.7"],
+    ["::ffff:203.0.113.7%eth0", "203.0.113.7"],
+    ["::FFFF:CB00:7107", "203.0.113.7"],
+    ["0:0:0:0:0:ffff:203.0.113.7", "203.0.113.7"],
+    ["203.0.113.7", "203.0.113.7"],
+    ["not-an-ip", "not-an-ip"],
+  ])("keys %j as %j", (ip, key) => {
+    expect(ipOf(ip)).toBe(key);
+  });
+
+  it("gives a compressed and an expanded spelling of one address one key", () => {
+    expect(ipOf("2001:db8:0:0:1::5")).toBe(
+      ipOf("2001:0DB8:0000:0000:0001:0000:0000:0005"),
+    );
+  });
+
+  it("keys the /64 from x-real-ip too", () => {
+    expect(clientIp(new Headers({ "x-real-ip": "2001:db8:abcd:12::7" }))).toBe(
+      "2001:db8:abcd:12::/64",
+    );
+  });
+
   it("takes the first x-forwarded-for entry", () => {
     expect(
       clientIp(new Headers({ "x-forwarded-for": "203.0.113.7, 10.0.0.1" })),
