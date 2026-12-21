@@ -1,0 +1,110 @@
+import type { Locator, Page } from "@playwright/test";
+import {
+  createReport,
+  expect,
+  line,
+  openForm,
+  REPORT_URL,
+  test,
+} from "./fixtures";
+
+// Heading levels in reading order, from Playwright's accessibility snapshot.
+async function headingLevels(page: Page): Promise<number[]> {
+  const tree = await page.locator("body").ariaSnapshot();
+  return [...tree.matchAll(/heading\b.*?\[level=(\d)\]/g)].map((m) =>
+    Number(m[1]),
+  );
+}
+
+async function checkStructure(page: Page): Promise<void> {
+  await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+  const levels = await headingLevels(page);
+  expect(levels[0]).toBe(1);
+  for (const [i, level] of levels.entries())
+    expect(level, `heading ${i + 1} of ${levels}`).toBeLessThanOrEqual(
+      (levels[i - 1] ?? 0) + 1,
+    );
+  for (const control of await page
+    .getByRole("main")
+    .locator("input, select, textarea, button")
+    .all())
+    await expect(control).toHaveAccessibleName(/\S/);
+}
+
+// Presses `key` until `target` has focus.
+async function moveTo(page: Page, target: Locator, key = "Tab") {
+  for (let i = 0; i < 60; i++) {
+    if (await target.evaluate((e) => e === document.activeElement)) return;
+    await page.keyboard.press(key);
+  }
+  throw new Error(`${key} never reached ${target}`);
+}
+
+// Picks an option of the focused native select. On macOS an arrow key opens
+// the system menu, which headless Chromium cannot drive, so there the option
+// is typed (typeahead); elsewhere ArrowDown moves to the next option.
+async function choose(page: Page, typed: string) {
+  if (process.platform === "darwin") await page.keyboard.type(typed);
+  else await page.keyboard.press("ArrowDown");
+}
+
+test("the form and a report each have one h1, no skipped heading level, and a name on every control", async ({
+  page,
+  marker,
+}) => {
+  await openForm(page);
+  await checkStructure(page);
+  await createReport(page, [`Structure ${marker}`, `Second ${marker}`]);
+  await checkStructure(page);
+});
+
+test("the main path can be completed with the keyboard alone", async ({
+  page,
+  marker,
+}) => {
+  await openForm(page);
+  const l = line(page, 1);
+  const label = l.getByLabel("Label (optional)");
+  const provider = l.getByLabel("Provider");
+  const model = l.getByLabel("Model", { exact: true });
+  const requests = l.getByLabel("Requests per month");
+
+  await moveTo(page, label);
+  await page.keyboard.type(`Keyboard ${marker}`);
+  await page.keyboard.press("Tab");
+  await expect(provider).toBeFocused();
+  await choose(page, "OpenA");
+  await expect(provider).toHaveValue("openai");
+  await page.keyboard.press("Tab");
+  await expect(model).toBeFocused();
+  await choose(page, "GPT");
+  await expect(model).toHaveValue("gpt-6.3-astra");
+  await page.keyboard.press("Tab");
+  await expect(requests).toBeFocused();
+  await page.keyboard.type("50000");
+  await page.keyboard.press("Shift+Tab");
+  await expect(model).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(requests).toHaveValue("50000");
+
+  const batch = l.getByRole("checkbox", {
+    name: "Already using batch pricing",
+  });
+  await moveTo(page, batch);
+  await page.keyboard.press("Space");
+  await expect(batch).toBeChecked();
+
+  await moveTo(page, page.getByRole("button", { name: "Calculate" }));
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(REPORT_URL);
+  await expect(
+    page.getByRole("heading", { name: `Keyboard ${marker}` }),
+  ).toBeVisible();
+
+  await moveTo(
+    page,
+    page.getByRole("link", { name: "Grade your own LLM bill" }),
+  );
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL("/");
+});

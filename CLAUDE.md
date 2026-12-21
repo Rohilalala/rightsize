@@ -10,6 +10,7 @@ Take-home build: a web app that grades an LLM workload's spend and shows sourced
 - `npm run lint` — Biome
 - `npm run typecheck` — `next typegen && tsc --noEmit`
 - `npm test` — Vitest; no secrets, no network
+- `npm run test:e2e` — Playwright against a production build and a local Postgres; needs `DATABASE_URL` exported (see `e2e/CLAUDE.md`)
 - `npm run build` — production build
 - `npm run eval:intake` — real model calls for choosing `INTAKE_MODEL`; spends gateway budget (see `src/intake/CLAUDE.md`)
 
