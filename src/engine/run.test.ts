@@ -922,12 +922,15 @@ test("real data: when no other model can take the requests, the reason says so",
 test("a share routed to today's model is priced at today's reading", () => {
   // Mid is today's model, its cache lifetime unpublished; big has no caching
   // or batch, and small is gone, so mid is the routing target of big's run.
-  // Big's option sends half its 8,640 requests to mid. That half is today's
-  // own traffic on today's model with today's switches, so it costs today's
-  // price a request, every request a hit: 4,320 × (500 × 2 + 500 × 0.5 +
-  // 200 × 6) / 1M = 10.584. Priced as a change it would be dearer, but the
-  // traffic does not change, so this share adds no saving of its own and
-  // cannot raise the option's: only the half moved to big can save.
+  // Big's option sends half its 8,640 requests to mid. That half stays on
+  // today's model with today's switches, so it takes today's reading at its
+  // own volume, every request a hit as mid's lifetime is unpublished:
+  // 4,320 × (500 × 2 + 500 × 0.5 + 200 × 6) / 1M = 10.584, today's price a
+  // request. The today reading of a smaller volume never costs less a
+  // request than today (priceOf throws if it would), so this half shows no
+  // saving of its own over today's bill: only the half moved to big can
+  // save. Fewer real requests may hit mid's cache less often; design point
+  // 23 bounds what that can overstate.
   // Big's half: 4,320 × (1,000 × 10 + 200 × 30) / 1M = 69.12.
   const data: EngineData = {
     ...fixtureData,

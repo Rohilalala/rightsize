@@ -127,7 +127,16 @@ test("Assumptions names every model whose cache minimum or lifetime is assumed, 
   );
   expect(assumptions).not.toMatch(/never raise/);
   expect(assumptions).not.toMatch(/keep today's price/);
-  expect(assumptions).toContain("up to about 5% of what caching could save");
+  expect(assumptions).toContain(
+    "the saving shown for that line can be high by up to about 5% of the caching discount today's bill gets on that line, a bound that holds because the engine routes at most 40% of a line away",
+  );
+  expect(assumptions).toContain(
+    "about two to three requests in one real cache lifetime",
+  );
+  expect(assumptions).toContain("by up to about 7% of the same discount");
+  expect(assumptions).not.toMatch(/what caching could save/);
+  // The 5% bound is s(1 − s)^(2/s − 1) at the largest routed share s.
+  expect(Math.max(...Object.values(engineData.routingEasyShare))).toBe(0.4);
   expect(assumptions).not.toMatch(/understates caching savings/);
 });
 

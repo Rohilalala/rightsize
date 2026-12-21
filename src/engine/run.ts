@@ -245,10 +245,12 @@ function runFor(
 
   let config: Config = { alloc: all(line.modelId), opts: todayOpts(line) };
   // Today's bill at the readings that make it lowest (costOf). A step that
-  // changes nothing is not repriced, and today's traffic left on today's
-  // model keeps today's price, so the current model's own run never costs
-  // more than today; every other step is kept only if it ends lower (or is
-  // undone by runLine), so no run chosen costs more than today either.
+  // changes nothing is not repriced, so the current model's own run never
+  // costs more than today; every other step is kept only if it ends lower (or
+  // is undone by runLine), so no run chosen costs more than today either.
+  // Today's traffic left on today's model is priced at today's reading at its
+  // own, smaller volume: never below today's price a request (priceOf), and
+  // above it where a published cache lifetime makes its hit rate fall.
   const currentCost = costOf(line, config.alloc, config.opts, data, "today");
   let cost = currentCost;
   const raw = { downgrade: 0, routing: 0, caching: 0, batch: 0 };
