@@ -188,6 +188,9 @@ test("real data: every model × task × quality runs cleanly", () => {
   const pastBand = (modelId: string, line: WorkloadLine) =>
     line.inputTokens >
     (models.find((x) => x.id === modelId)?.longPromptAbove ?? Infinity);
+  const pastWindow = (modelId: string, line: WorkloadLine) =>
+    line.inputTokens + line.outputTokens >
+    (models.find((x) => x.id === modelId)?.contextWindow ?? Infinity);
   // A line's cost with no caching on any model whose minimum the prefix
   // misses: costOf sums its allocation entry by entry, and a prefix share of
   // 0 caches nothing.
@@ -252,6 +255,16 @@ test("real data: every model × task × quality runs cleanly", () => {
           for (const o of l.options)
             if (pastBand(o.modelId, line))
               problems.push(`${id}: offers ${o.modelId} past its price band`);
+          // Nor one whose context window the request does not fit.
+          if (rec !== m.id && pastWindow(rec, line))
+            problems.push(`${id}: recommends ${rec} past its context window`);
+          if (routed !== null && pastWindow(routed, line))
+            problems.push(`${id}: routes to ${routed} past its context window`);
+          for (const o of l.options)
+            if (pastWindow(o.modelId, line))
+              problems.push(
+                `${id}: offers ${o.modelId} past its context window`,
+              );
           // No caching credit on a prefix under a model's minimum, today or
           // in the final plan (its switches are on the last math step).
           const today = {

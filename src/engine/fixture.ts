@@ -49,6 +49,9 @@ export const fixtureData: EngineData = {
         batchSourceUrl: sourceUrl,
         sourceUrl,
         checkedOn,
+        contextWindow: 160_000,
+        contextSourceUrl: sourceUrl,
+        limitsCheckedOn: checkedOn,
       },
       {
         id: "small",

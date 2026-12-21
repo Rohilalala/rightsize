@@ -466,6 +466,130 @@ test("real data: Gemini Neon gets no caching on a 480-token prefix, under its 4,
   );
 });
 
+// Mid's context window is 160,000 tokens, input plus output. Lines here are
+// past small's price band (100,000), so big and mid are the only candidates.
+test("a model is never recommended or listed for requests longer than its context window", () => {
+  // 159,800 + 200 = 160,000 fits: 100,000 × (159,800 × 2 + 200 × 6) / 1M.
+  const fits = runLine(
+    { ...base, quality: "good_enough", inputTokens: 159_800 },
+    fixtureData,
+  );
+  expect(fits.recommendedModelId).toBe("mid");
+  expect(fits.optimisedCost).toBeCloseTo(32_080, 6);
+  // One more input token does not: big stays, at 100,000 × (159,801 × 10 +
+  // 200 × 30) / 1M = 160,401, and is the only option.
+  const r = runLine(
+    { ...base, quality: "good_enough", inputTokens: 159_801 },
+    fixtureData,
+  );
+  expect(r.recommendedModelId).toBe("big");
+  expect(r.optimisedCost).toBeCloseTo(160_401, 6);
+  expect(r.options.map((o) => o.modelId)).toEqual(["big"]);
+});
+
+test("a model is never a routing target for requests longer than its context window", () => {
+  // Small without its band but with a 120,000-token window: at 130,000 + 200
+  // it no longer fits, so mid, the cheapest model left, has nothing to route to.
+  const data: EngineData = {
+    ...fixtureData,
+    snapshot: {
+      ...fixtureData.snapshot,
+      models: fixtureData.snapshot.models.map((m) =>
+        m.id === "small"
+          ? { ...m, longPromptAbove: undefined, contextWindow: 120_000 }
+          : m,
+      ),
+    },
+  };
+  const line: WorkloadLine = {
+    ...base,
+    quality: "good_enough",
+    inputTokens: 130_000,
+  };
+  const r = runLine(line, data);
+  expect(r.recommendedModelId).toBe("mid");
+  expect(r.routedModelId).toBeNull();
+  // Under the window, half goes to small.
+  const under = runLine({ ...line, inputTokens: 119_800 }, data);
+  expect(under.routedModelId).toBe("small");
+});
+
+test("a current model whose window a request outgrows is still priced, and the line says so", () => {
+  // 170,000 + 200 = 170,200 > 160,000. Mid stays at 100,000 × (170,000 × 2 +
+  // 200 × 6) / 1M = 34,120; big, the only candidate, costs 170,600.
+  const r = runLine(
+    { ...base, modelId: "mid", quality: "good_enough", inputTokens: 170_000 },
+    fixtureData,
+  );
+  expect(r.currentCost).toBeCloseTo(34_120, 6);
+  expect(r.recommendedModelId).toBe("mid");
+  expect(r.options.map((o) => [o.modelId, o.monthlyCost])).toEqual([
+    ["big", expect.closeTo(170_600, 6)],
+  ]);
+  expect(r.notes).toContain(
+    "Mid has a 160,000-token context window, and this line's requests use 170,200 tokens (input plus output), so they would not fit. The estimate still prices them as entered.",
+  );
+});
+
+test("real data: Muse Glimmer 30B, with a 131,072-token window, is not offered for 151,000-token requests", () => {
+  const r = runLine(
+    {
+      ...base,
+      modelId: "claude-sonnet-5-5",
+      task: "chat",
+      quality: "cheapest",
+      requestsPerMonth: 10_000,
+      inputTokens: 150_000,
+      outputTokens: 1_000,
+    },
+    engineData,
+  );
+  // Before the rule the options were Luna $155, Gemini 3.5 Flash-Lite $395
+  // and Glimmer $443.75. Per request: Luna (150,000 × 0.1 + 1,000 × 0.5) /
+  // 1M = $0.0155; Flash-Lite (150,000 × 0.3 + 1,000 × 2.5) / 1M = $0.0475;
+  // Mistral Large 4 (150,000 × 0.7 + 1,000 × 2.1) / 1M = $0.1071. The last
+  // two route a quarter of chat to Luna: 0.75 × 475 + 0.25 × 155 = 395 and
+  // 0.75 × 1,071 + 0.25 × 155 = 842.
+  expect(r.recommendedModelId).toBe("gpt-6-luna");
+  expect(r.optimisedCost).toBeCloseTo(155, 6);
+  expect(r.options.map((o) => [o.modelId, o.monthlyCost])).toEqual([
+    ["gpt-6-luna", expect.closeTo(155, 6)],
+    ["gemini-3.5-flash-lite", expect.closeTo(395, 6)],
+    ["mistral-large-4-0", expect.closeTo(842, 6)],
+  ]);
+});
+
+test("real data: Qwen3.5 9B, with a 262,144-token window, is not chosen for 301,000-token requests", () => {
+  const line = {
+    ...base,
+    modelId: "claude-sonnet-5-5",
+    task: "summarisation",
+    requestsPerMonth: 10_000,
+    inputTokens: 300_000,
+    outputTokens: 1_000,
+  } as const;
+  // Before the rule Qwen was recommended at (300,000 × 0.17 + 1,000 × 0.25) /
+  // 1M × 10,000 = $512.50 ("cheapest") and took the routed share ("good
+  // enough"). Now GPT-6.x and Haiku 5.5 are past their price bands and Qwen
+  // past its window. Per request: Gemini 3.5 Flash-Lite (300,000 × 0.3 +
+  // 1,000 × 2.5) / 1M = $0.0925; Helium (300,000 × 1.5 + 1,000 × 7.5) / 1M =
+  // $0.4575; Sonnet 5.5 (300,000 × 2 + 1,000 × 10) / 1M = $0.61. Helium and
+  // Sonnet route a fifth of summaries to Flash-Lite: 0.8 × 4,575 + 0.2 × 925
+  // = 3,845 and 0.8 × 6,100 + 0.2 × 925 = 5,065.
+  const cheapest = runLine({ ...line, quality: "cheapest" }, engineData);
+  expect(cheapest.currentCost).toBeCloseTo(6_100, 6);
+  expect(cheapest.recommendedModelId).toBe("gemini-3.5-flash-lite");
+  expect(cheapest.options.map((o) => [o.modelId, o.monthlyCost])).toEqual([
+    ["gemini-3.5-flash-lite", expect.closeTo(925, 6)],
+    ["gemini-helium", expect.closeTo(3_845, 6)],
+    ["claude-sonnet-5-5", expect.closeTo(5_065, 6)],
+  ]);
+  const good = runLine({ ...line, quality: "good_enough" }, engineData);
+  expect(good.recommendedModelId).toBe("gemini-helium");
+  expect(good.routedModelId).toBe("gemini-3.5-flash-lite");
+  expect(good.optimisedCost).toBeCloseTo(3_845, 6);
+});
+
 test("a long prompt on a model with no price band gets no long-prompt note", () => {
   const r = runLine(long, fixtureData);
   expect(r.notes.join(" ")).not.toMatch(/100,000|base rate/);

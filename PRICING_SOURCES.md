@@ -13,7 +13,7 @@ Every price the engine uses is listed below with the official page it was read f
 - Batch: 50% off — https://developers.openai.com/api/docs/models/gpt-6.3-astra — checked 2026-12-20
 - Long-prompt price band: above 272,000 input tokens a request — https://developers.openai.com/api/docs/pricing — checked 2026-12-21
 - Context window: 1,050,000 tokens — https://developers.openai.com/api/docs/models/gpt-6.3-astra — checked 2026-12-21
-- Note: Requests over 272,000 input tokens are billed entirely at Long rates (2x input, cached input and cache writes; 1.5x output).
+- Note: Requests over 272,000 input tokens are billed entirely at Long rates (2x input, cached input and cache writes; 1.5x output), and the model page caps input at 922,000 tokens within the 1,050,000-token context window.
 
 ### GPT-6.2 Sol
 
@@ -24,7 +24,7 @@ Every price the engine uses is listed below with the official page it was read f
 - Batch: 50% off — https://developers.openai.com/api/docs/models/gpt-6.2-sol — checked 2026-12-20
 - Long-prompt price band: above 272,000 input tokens a request — https://developers.openai.com/api/docs/pricing — checked 2026-12-21
 - Context window: 1,050,000 tokens — https://developers.openai.com/api/docs/models/gpt-6.2-sol — checked 2026-12-21
-- Note: Requests over 272,000 input tokens are billed entirely at Long rates (2x input, cached input and cache writes; 1.5x output).
+- Note: Requests over 272,000 input tokens are billed entirely at Long rates (2x input, cached input and cache writes; 1.5x output), and the model page caps input at 922,000 tokens within the 1,050,000-token context window.
 
 ### GPT-6.1 Terra
 

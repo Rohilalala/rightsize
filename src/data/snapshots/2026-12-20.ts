@@ -33,7 +33,7 @@ export const snapshot: PriceSnapshot = {
       contextSourceUrl:
         "https://developers.openai.com/api/docs/models/gpt-6.3-astra",
       limitsCheckedOn: "2026-12-21",
-      note: "Requests over 272,000 input tokens are billed entirely at Long rates (2x input, cached input and cache writes; 1.5x output).",
+      note: "Requests over 272,000 input tokens are billed entirely at Long rates (2x input, cached input and cache writes; 1.5x output), and the model page caps input at 922,000 tokens within the 1,050,000-token context window.",
     },
     {
       id: "gpt-6.2-sol",
@@ -64,7 +64,7 @@ export const snapshot: PriceSnapshot = {
       contextSourceUrl:
         "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
       limitsCheckedOn: "2026-12-21",
-      note: "Requests over 272,000 input tokens are billed entirely at Long rates (2x input, cached input and cache writes; 1.5x output).",
+      note: "Requests over 272,000 input tokens are billed entirely at Long rates (2x input, cached input and cache writes; 1.5x output), and the model page caps input at 922,000 tokens within the 1,050,000-token context window.",
     },
     {
       id: "gpt-6.1-terra",

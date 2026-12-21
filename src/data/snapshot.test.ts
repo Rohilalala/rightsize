@@ -98,6 +98,13 @@ test("long-prompt bands: GPT-6.x above 272,000 tokens, Haiku 5.5 above 100,000, 
       expect(m.note, m.id).toContain(m.longPromptAbove.toLocaleString("en"));
 });
 
+test("the notes of GPT-6.3 Astra and GPT-6.2 Sol give their 922,000-token input cap", () => {
+  for (const id of ["gpt-6.3-astra", "gpt-6.2-sol"])
+    expect(models.find((m) => m.id === id)?.note, id).toContain(
+      "922,000 tokens",
+    );
+});
+
 test("context windows are positive whole token counts", () => {
   for (const m of models)
     if (m.contextWindow !== undefined) {

@@ -29,15 +29,22 @@ export function tierOf(
 export const pastBand = (m: ModelPrice, line: WorkloadLine) =>
   line.inputTokens > (m.longPromptAbove ?? Number.POSITIVE_INFINITY);
 
+// True when one request, input plus output, does not fit `m`'s context window.
+export const pastWindow = (m: ModelPrice, line: WorkloadLine) =>
+  line.inputTokens + line.outputTokens >
+  (m.contextWindow ?? Number.POSITIVE_INFINITY);
+
 // Model IDs meeting the requirement. Legacy and unknown-tier models never do,
-// nor a model whose higher price band the line's prompts reach: the engine
-// prices only base rates, so it would look cheaper than it is.
+// nor a model whose higher price band the line's prompts reach (the engine
+// prices only base rates, so it would look cheaper than it is), nor one whose
+// context window the line's requests do not fit.
 export function candidates(line: WorkloadLine, data: EngineData): string[] {
   return data.snapshot.models
     .filter(
       (m) =>
         m.role !== "legacy" &&
         !pastBand(m, line) &&
+        !pastWindow(m, line) &&
         ALLOWED_TIERS[line.quality].includes(
           tierOf(m.id, line.task, data) ?? "none",
         ),

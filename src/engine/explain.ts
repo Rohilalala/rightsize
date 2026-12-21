@@ -1,7 +1,13 @@
 import type { EngineData } from "@/data/types";
 import { type Allocation, caches, prefixTokens } from "@/engine/cost";
 import type { Config, Lever, LineResult, MathStep } from "@/engine/run";
-import { ALLOWED_TIERS, modelOf, pastBand, tierOf } from "@/engine/select";
+import {
+  ALLOWED_TIERS,
+  modelOf,
+  pastBand,
+  pastWindow,
+  tierOf,
+} from "@/engine/select";
 import { TASK_WORDS, TIER_WORDS } from "@/schema/labels";
 import type { QualityReq, WorkloadLine } from "@/schema/workload";
 
@@ -195,6 +201,10 @@ export function notesFor(
   if (pastBand(cur, line))
     notes.push(
       `${cur.name} charges more for prompts over ${count(cur.longPromptAbove ?? 0)} input tokens, and this line's are ${count(line.inputTokens)}. The estimate prices them at its base rate, so today's cost for this line is understated, and so are its savings.`,
+    );
+  if (pastWindow(cur, line))
+    notes.push(
+      `${cur.name} has a ${count(cur.contextWindow ?? 0)}-token context window, and this line's requests use ${count(line.inputTokens + line.outputTokens)} tokens (input plus output), so they would not fit. The estimate still prices them as entered.`,
     );
   const prefix = prefixTokens(line);
   const min = rec.caching.minPrefixTokens ?? 0;
