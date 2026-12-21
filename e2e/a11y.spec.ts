@@ -1,10 +1,11 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import {
   createReport,
   expect,
   line,
   openForm,
   REPORT_URL,
+  tabTo,
   test,
 } from "./fixtures";
 
@@ -31,21 +32,15 @@ async function checkStructure(page: Page): Promise<void> {
       d.open = true;
     }),
   );
+  // An aria-hidden subtree is out of the accessibility tree (the lead
+  // form's honeypot), so it needs no name.
   for (const control of await page
     .getByRole("main")
     .locator("input, select, textarea, button, a[href]")
     .filter({ visible: true })
     .all())
-    await expect(control).toHaveAccessibleName(/\S/);
-}
-
-// Presses `key` until `target` has focus.
-async function moveTo(page: Page, target: Locator, key = "Tab") {
-  for (let i = 0; i < 60; i++) {
-    if (await target.evaluate((e) => e === document.activeElement)) return;
-    await page.keyboard.press(key);
-  }
-  throw new Error(`${key} never reached ${target}`);
+    if (!(await control.evaluate((e) => !!e.closest('[aria-hidden="true"]'))))
+      await expect(control).toHaveAccessibleName(/\S/);
 }
 
 test("the form and a report each have one h1, no skipped heading level, and a name on every control and link", async ({
@@ -69,7 +64,7 @@ test("the main path can be completed with the keyboard alone", async ({
   const model = l.getByLabel("Model", { exact: true });
   const requests = l.getByLabel("Requests per month");
 
-  await moveTo(page, label);
+  await tabTo(page, label);
   await page.keyboard.type(`Keyboard ${marker}`);
   await page.keyboard.press("Tab");
   await expect(provider).toBeFocused();
@@ -90,7 +85,7 @@ test("the main path can be completed with the keyboard alone", async ({
   await expect(requests).toHaveValue("50000");
 
   // A radio group takes arrow keys.
-  await moveTo(page, l.getByRole("radio", { checked: true }));
+  await tabTo(page, l.getByRole("radio", { checked: true }));
   await page.keyboard.press("ArrowUp");
   await expect(
     l.getByRole("radio", { name: /^Must stay frontier/ }),
@@ -99,18 +94,18 @@ test("the main path can be completed with the keyboard alone", async ({
   const batch = l.getByRole("checkbox", {
     name: "Already using batch pricing",
   });
-  await moveTo(page, batch);
+  await tabTo(page, batch);
   await page.keyboard.press("Space");
   await expect(batch).toBeChecked();
 
-  await moveTo(page, page.getByRole("button", { name: "Calculate" }));
+  await tabTo(page, page.getByRole("button", { name: "Calculate" }));
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(REPORT_URL);
   await expect(
     page.getByRole("heading", { name: `Keyboard ${marker}` }),
   ).toBeVisible();
 
-  await moveTo(
+  await tabTo(
     page,
     page.getByRole("link", { name: "Grade your own LLM bill" }),
   );

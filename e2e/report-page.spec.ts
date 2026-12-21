@@ -1,5 +1,13 @@
 import type { Page } from "@playwright/test";
-import { createReport, expect, fillLine, REPORT_URL, test } from "./fixtures";
+import {
+  createReport,
+  EFFICIENT,
+  expect,
+  fillLine,
+  leadForm,
+  REPORT_URL,
+  test,
+} from "./fixtures";
 
 test("the share bar holds the canonical URL, copies it, posts it to X and LinkedIn in a new tab, and links home", async ({
   page,
@@ -38,38 +46,57 @@ test("the share bar holds the canonical URL, copies it, posts it to X and Linked
 });
 
 // IDs in the whole document (Next keeps earlier pages alive, hidden) and
-// references from the visible page to an element that is not there.
+// references from the visible page (ARIA and in-page links) to an element
+// that is not there.
 async function idProblems(page: Page) {
   return page.getByRole("main").evaluate((main) => {
     const ids = [...document.querySelectorAll("[id]")].map((e) => e.id);
     const repeated = ids.filter((id, i) => ids.indexOf(id) !== i);
     const missing = [
-      ...main.querySelectorAll("[aria-labelledby], [aria-describedby]"),
-    ]
-      .flatMap((e) =>
+      ...[
+        ...main.querySelectorAll("[aria-labelledby], [aria-describedby]"),
+      ].flatMap((e) =>
         ["aria-labelledby", "aria-describedby"].flatMap((attr) =>
           (e.getAttribute(attr) ?? "").split(/\s+/).filter(Boolean),
         ),
-      )
-      .filter((id) => !document.getElementById(id));
+      ),
+      ...[...main.querySelectorAll('a[href^="#"]')].map((a) =>
+        (a.getAttribute("href") ?? "").slice(1),
+      ),
+    ].filter((id) => !document.getElementById(id));
     return { repeated, missing };
   });
 }
 
-test("going between two reports and the form never repeats an element ID, and every ARIA reference on the page resolves", async ({
+// Every lead link on the visible report points at that report's own form,
+// which is the visible one.
+async function leadLinksReachForm(page: Page, path: string) {
+  const id = `${path.replace("/r/", "report-")}-save`;
+  await expect(leadForm(page)).toHaveAttribute("id", id);
+  const links = page.getByRole("main").getByRole("link", {
+    name: /^(Book a call with Meterline|Tell me when prices drop for my stack)$/,
+  });
+  expect(await links.count()).toBeGreaterThan(0);
+  for (const link of await links.all())
+    await expect(link).toHaveAttribute("href", `#${id}`);
+}
+
+test("going between two reports and the form never repeats an element ID, every reference on the page resolves, and each lead link reaches its own report's form", async ({
   page,
   marker,
 }) => {
   const ok = { repeated: [], missing: [] };
+  // A has savings ("Book a call"), B is efficient ("Tell me when prices drop").
   const a = await createReport(page, [`Report A ${marker}`]);
   expect(await idProblems(page)).toEqual(ok);
+  await leadLinksReachForm(page, `/r/${a}`);
 
   await page.getByRole("link", { name: "Grade your own LLM bill" }).click();
   await expect(page).toHaveURL("/");
   await expect(page.locator("[inert]")).toHaveCount(0);
   expect(await idProblems(page)).toEqual(ok);
 
-  await fillLine(page, 1, `Report B ${marker}`);
+  await fillLine(page, 1, `Report B ${marker}`, EFFICIENT);
   await page.getByRole("button", { name: "Calculate" }).click();
   await expect(page).toHaveURL(REPORT_URL);
   const b = new URL(page.url()).pathname;
@@ -78,6 +105,7 @@ test("going between two reports and the form never repeats an element ID, and ev
     page.getByRole("heading", { name: `Report B ${marker}` }),
   ).toBeVisible();
   expect(await idProblems(page)).toEqual(ok);
+  await leadLinksReachForm(page, b);
 
   for (const [move, path] of [
     ["back", "/"],
@@ -89,24 +117,6 @@ test("going between two reports and the form never repeats an element ID, and ev
     await expect(page).toHaveURL(path);
     await expect(page.getByRole("main")).toHaveCount(1);
     expect(await idProblems(page), `${move} to ${path}`).toEqual(ok);
+    if (path !== "/") await leadLinksReachForm(page, path);
   }
-});
-
-test("every in-page link on a report points at an element that exists", async ({
-  page,
-  marker,
-}) => {
-  test.fail(
-    true,
-    "Known gap: 'Book a call with Meterline' and 'Tell me when prices drop' link to #save, which has no target until the lead form lands (src/app/CLAUDE.md).",
-  );
-  await createReport(page, [`Anchors ${marker}`]);
-  const broken = await page
-    .getByRole("main")
-    .evaluate((main) =>
-      [...main.querySelectorAll('a[href^="#"]')]
-        .map((a) => a.getAttribute("href") ?? "")
-        .filter((href) => !document.getElementById(href.slice(1))),
-    );
-  expect(broken).toEqual([]);
 });

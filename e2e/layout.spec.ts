@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { createReport, expect, openForm, test } from "./fixtures";
+import { createReport, expect, leadForm, openForm, test } from "./fixtures";
 
 // Runs in the "phone" project only (375 × 667, playwright.config.ts).
 
@@ -9,10 +9,6 @@ const overflow = (page: Page) =>
       document.documentElement.scrollWidth -
       document.documentElement.clientWidth,
   );
-
-// Part 2: the accessible names of the buttons in the report page's own form
-// (the lead form, between the report and the share bar), once it is there.
-const REPORT_FORM_BUTTONS: string[] = [];
 
 const buttonsAndLinks = async (scope: Locator) => [
   ...(await scope.getByRole("button").all()),
@@ -52,7 +48,7 @@ test("the home page has no horizontal scroll and every form button is at least 4
 });
 
 for (const count of [2, 10]) {
-  test(`a ${count}-line report has no horizontal scroll and every share-bar control is at least 44 × 44 px`, async ({
+  test(`a ${count}-line report with its lead form has no horizontal scroll, every lead-form control is at least 44 px tall and every share-bar control at least 44 × 44 px`, async ({
     page,
     marker,
   }) => {
@@ -74,10 +70,26 @@ for (const count of [2, 10]) {
       await small([
         ...(await buttonsAndLinks(share)),
         page.getByRole("link", { name: "Grade your own LLM bill" }),
-        ...REPORT_FORM_BUTTONS.map((name) =>
-          page.getByRole("button", { name, exact: true }),
-        ),
       ]),
     ).toEqual([]);
+
+    // The lead form: fields, the spend list and the submit button; the call
+    // checkbox's target is its whole label row.
+    const form = leadForm(page);
+    const call = form.getByRole("checkbox");
+    await expect(call).toHaveCount(1);
+    const targets = [
+      ...(await form.getByRole("textbox").all()),
+      ...(await form.getByRole("combobox").all()),
+      ...(await form.getByRole("button").all()),
+      form.locator("label").filter({ has: page.getByRole("checkbox") }),
+    ];
+    expect(targets.length).toBeGreaterThanOrEqual(6);
+    const short: string[] = [];
+    for (const target of targets) {
+      const height = (await target.boundingBox())?.height ?? 0;
+      if (height < 44) short.push(`${await target.textContent()}: ${height}`);
+    }
+    expect(short).toEqual([]);
   });
 }

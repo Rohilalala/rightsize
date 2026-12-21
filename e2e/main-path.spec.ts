@@ -132,7 +132,7 @@ test("an invalid line is caught in the browser: its field shows the error and ta
   const actions = countActions(page);
   const label = `Invalid ${marker}`;
   await openForm(page);
-  await fillLine(page, 1, label, "");
+  await fillLine(page, 1, label, { requests: "" });
   await page.getByRole("button", { name: "Calculate" }).click();
 
   const requests = line(page, 1).getByLabel("Requests per month");

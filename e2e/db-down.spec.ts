@@ -46,37 +46,33 @@ test("with the database down Calculate shows the server-failure message in the f
   await expect(l.getByLabel("Requests per month")).toHaveValue("100000");
 });
 
-// A report made through :3491 is in the page cache both servers read from
-// (.next). With the database down, the page cache still answers people; a
-// link-preview bot bypasses it (http.spec.ts, AGENTS) and needs the database.
-test.describe
-  .serial("a report already in the page cache, with the database down", () => {
-    test.use({ baseURL: "http://localhost:3491" });
-    let path = "";
+// How the framework and this design behave, accepted (not a defect): a report
+// made through :3491 is in the page cache both servers read from (.next);
+// link-preview bots get a fresh render instead (http.spec.ts, AGENTS), and
+// with the database down that render fails.
+test.describe("with the database down", () => {
+  test.use({ baseURL: "http://localhost:3491" });
 
-    test("a person still gets the report", async ({
-      page,
-      request,
-      marker,
-    }) => {
-      path = `/r/${await createReport(page, [`Cached before outage ${marker}`])}`;
-      // :3492 finds the page once :3491 has written it to .next.
-      await expect
-        .poll(async () => (await request.get(DOWN + path)).status())
-        .toBe(200);
-      const res = await request.get(DOWN + path);
-      expect(res.headers()["x-nextjs-cache"]).toBe("HIT");
-      expect(await res.text()).toContain(`Cached before outage ${marker}`);
-    });
+  test("during a database outage a person gets the cached report and a link-preview bot gets a 500 that is not cached", async ({
+    page,
+    request,
+    marker,
+  }) => {
+    const label = `Cached before outage ${marker}`;
+    const path = `/r/${await createReport(page, [label])}`;
+    // :3492 finds the page once :3491 has written it to .next.
+    await expect
+      .poll(async () => (await request.get(DOWN + path)).status())
+      .toBe(200);
+    const person = await request.get(DOWN + path);
+    expect(person.headers()["x-nextjs-cache"]).toBe("HIT");
+    expect(await person.text()).toContain(label);
 
-    test("a link-preview bot gets the report too", async ({ request }) => {
-      test.fail(
-        true,
-        "Finding: Next renders every request from HTML-limited bots afresh, bypassing the page cache, so in an outage a bot gets 500 and no preview while people still get the cached page.",
-      );
-      const res = await request.get(DOWN + path, {
-        headers: { "user-agent": "Twitterbot/1.0" },
-      });
-      expect(res.status()).toBe(200);
+    const bot = await request.get(DOWN + path, {
+      headers: { "user-agent": "Twitterbot/1.0" },
     });
+    expect(bot.status()).toBe(500);
+    expect(bot.headers()["cache-control"]).toContain("no-store");
+    expect(bot.headers()["x-nextjs-cache"]).toBeUndefined();
   });
+});

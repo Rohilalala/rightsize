@@ -100,11 +100,14 @@ export const test = base.extend<
     await context.close();
     expect(seen, "requests to outside services").toEqual([]);
   },
-  // The database is shared: a test counts and deletes only the reports whose
-  // workload holds its own marker (put it in a line label).
+  // The database is shared: a test counts and deletes only the rows that
+  // hold its own marker (a line label; a lead's email or company).
   marker: async ({ sql }, use) => {
     const marker = `e2e${randomUUID().slice(0, 8)}`;
     await use(marker);
+    await sql`delete from leads where position(${marker} in email) > 0
+      or position(${marker} in coalesce(company, '')) > 0
+      or report_id in (select id from reports where position(${marker} in workload::text) > 0)`;
     await sql`delete from reports where position(${marker} in workload::text) > 0`;
   },
 });
@@ -119,7 +122,22 @@ export async function reportsWith(
   return row?.n ?? 0;
 }
 
-// Server Action calls (createReport) the page sends, and how many have ended.
+// Leads holding the marker in their email or company, and how many of them
+// have no email recorded as sent.
+export async function leadsWith(
+  sql: postgres.Sql,
+  marker: string,
+): Promise<{ n: number; unsent: number }> {
+  const [row] = await sql<{ n: number; unsent: number }[]>`
+    select count(*)::int as n,
+      (count(*) filter (where emailed_at is null))::int as unsent
+    from leads
+    where position(${marker} in email) > 0
+      or position(${marker} in coalesce(company, '')) > 0`;
+  return row ?? { n: 0, unsent: 0 };
+}
+
+// Server Action calls (createReport, saveLead) the page sends, and how many have ended.
 export function countActions(page: Page): { sent: number; done: number } {
   const count = { sent: 0, done: 0 };
   const isAction = (r: Request) =>
@@ -144,31 +162,54 @@ export async function openForm(page: Page): Promise<void> {
 export const line = (page: Page, n: number): Locator =>
   page.getByRole("region", { name: `Line ${n}`, exact: true });
 
+// What a line holds besides its label. The default makes a report with
+// savings over $1,000 a month: the "Email me this report" form, Meterline
+// prominent (the call box and "Book a call with Meterline").
+export interface LineInput {
+  model?: string; // an OpenAI model's name
+  requests?: string;
+  quality?: string; // the radio's first words
+}
+// Grade A, nothing to save, Meterline quiet: the price-drop form alone.
+export const EFFICIENT: LineInput = {
+  model: "GPT-6 Luna",
+  requests: "1000",
+  quality: "Cheapest that works",
+};
+// Grade A at a volume where committed capacity is worth over $1,000 a month:
+// the price-drop form with the call box.
+export const EFFICIENT_WITH_METERLINE: LineInput = {
+  ...EFFICIENT,
+  requests: "300000000",
+};
+
 export async function fillLine(
   page: Page,
   n: number,
   label: string,
-  requests = "100000",
+  input: LineInput = {},
 ): Promise<void> {
+  const { model = "GPT-6.3 Astra", requests = "100000", quality } = input;
   const l = line(page, n);
   await l.getByLabel("Label (optional)").fill(label);
   await l.getByLabel("Provider").selectOption({ label: "OpenAI" });
-  await l
-    .getByLabel("Model", { exact: true })
-    .selectOption({ label: "GPT-6.3 Astra" });
+  await l.getByLabel("Model", { exact: true }).selectOption({ label: model });
   await l.getByLabel("Requests per month").fill(requests);
+  if (quality)
+    await l.getByRole("radio", { name: new RegExp(`^${quality}`) }).check();
 }
 
 // Fills one line per label, submits, and returns the new report's ID.
 export async function createReport(
   page: Page,
   labels: string[],
+  input: LineInput = {},
 ): Promise<string> {
   await openForm(page);
   for (const [i, label] of labels.entries()) {
     if (i > 0)
       await page.getByRole("button", { name: "Add another line" }).click();
-    await fillLine(page, i + 1, label);
+    await fillLine(page, i + 1, label, input);
   }
   await page.getByRole("button", { name: "Calculate" }).click();
   await expect(page).toHaveURL(REPORT_URL);
@@ -184,4 +225,19 @@ export function meta(html: string, key: string): string | undefined {
     new RegExp(`<meta (?:property|name)="${key}" content="([^"]*)"`),
   );
   return m?.[1]?.replaceAll("&amp;", "&");
+}
+
+// The visible report's lead form, whichever variant it is.
+export const leadForm = (page: Page): Locator =>
+  page.getByRole("main").getByRole("region", {
+    name: /^(Email me this report|Tell me when prices drop for my stack)$/,
+  });
+
+// Presses `key` until `target` has focus.
+export async function tabTo(page: Page, target: Locator, key = "Tab") {
+  for (let i = 0; i < 300; i++) {
+    if (await target.evaluate((e) => e === document.activeElement)) return;
+    await page.keyboard.press(key);
+  }
+  throw new Error(`${key} never reached ${target}`);
 }
