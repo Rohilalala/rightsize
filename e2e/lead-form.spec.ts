@@ -1,6 +1,5 @@
 import type { APIRequestContext, Locator, Page } from "@playwright/test";
 import {
-  blockOutside,
   countActions,
   createReport,
   EFFICIENT,
@@ -426,7 +425,7 @@ test.describe
     }) => {
       path = `/r/${await createReport(page, [`Bundle ${marker}`])}`;
       // Held back: the link home's prefetch, which loads the home page's
-      // chunks (the next test).
+      // chunks once that link is in view (the next test).
       await page.route(
         (url) => url.pathname === "/",
         (route) =>
@@ -451,34 +450,50 @@ test.describe
       expect(await withZod(request, scripts)).toEqual([]);
     });
 
-    test("reaching the link home loads no zod either", async ({
-      browser,
-      baseURL,
-      request,
+    // Intended (ruled): the prefetch makes the click home fast and starts
+    // only after the report has loaded, when the link is in view. It may
+    // bring the home page's chunks, zod included.
+    test("the extra chunks that load when the link home scrolls into view are Next's prefetch of the home page, requested only once the link is in view", async ({
+      page,
     }) => {
-      test.fail(
-        true,
-        "Defect (low): when 'Grade your own LLM bill' scrolls into view, Next prefetches the home route and preloads its chunks onto the report page, zod's chunk included.",
+      // In order: each prefetch request for "/" and each script request.
+      const sent: string[] = [];
+      page.on("request", (r) => {
+        if (homePrefetch(r)) sent.push("prefetch /");
+        else if (r.resourceType() === "script") sent.push(r.url());
+      });
+      await page.goto(path, { waitUntil: "load" });
+      await page.waitForLoadState("networkidle");
+      const link = page.getByRole("link", { name: "Grade your own LLM bill" });
+      await expect(link).not.toBeInViewport();
+      const atLoad = [...sent];
+      expect(atLoad, "nothing prefetches / at load").not.toContain(
+        "prefetch /",
       );
-      // Its own context: a fixture's teardown check here would be hidden by the
-      // expected failure. The test above loads the same page with the check.
-      const context = await browser.newContext({ baseURL });
-      try {
-        await blockOutside(context);
-        const page = await context.newPage();
-        await page.goto(path, { waitUntil: "load" });
-        const prefetch = page
-          .waitForRequest(homePrefetch, { timeout: 3_000 })
-          .catch(() => null);
-        await page
-          .getByRole("link", { name: "Grade your own LLM bill" })
-          .scrollIntoViewIfNeeded();
-        await prefetch;
-        await page.waitForLoadState("networkidle");
-        expect(await withZod(request, await loadedScripts(page))).toEqual([]);
-      } finally {
-        await context.close();
+
+      await link.scrollIntoViewIfNeeded();
+      await expect(link).toBeInViewport();
+      // The prefetch starts, then the chunks it needs are requested (about
+      // 100 ms later; networkidle would not wait, it was reached at load).
+      const after = () => sent.slice(atLoad.length);
+      const chunks = () => after().filter((e) => e !== "prefetch /");
+      await expect.poll(() => chunks().length).toBeGreaterThan(0);
+      const prefetchAt = after().indexOf("prefetch /");
+      expect(prefetchAt, "the prefetch of / once the link is in view").toBe(0);
+      for (const src of chunks()) {
+        expect(
+          after().indexOf(src),
+          `${src} after the prefetch`,
+        ).toBeGreaterThan(prefetchAt);
+        expect(atLoad, `${src} not at load`).not.toContain(src);
       }
+
+      // They are the home page's own chunks.
+      const added = chunks();
+      await page.goto("/", { waitUntil: "load" });
+      await page.waitForLoadState("networkidle");
+      const home = await loadedScripts(page);
+      expect(added.filter((src) => !home.includes(src))).toEqual([]);
     });
   });
 
