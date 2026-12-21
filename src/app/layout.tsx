@@ -22,13 +22,24 @@ export const metadata: Metadata = {
   description: "See what your LLM workload costs today and what it could cost.",
 };
 
+// Without JavaScript nothing would ever reveal the blocks that rise in: the
+// rise-in blocks (components/RiseIn.tsx) and MagicBento's cells, which its
+// CSS hides until its script runs. This shows them. (The bento's columns come
+// from app/globals.css, script or not.)
+const NO_SCRIPT = `[data-rise],.magic-bento[data-intro] .magic-bento__cell{opacity:1!important;transform:none!important}`;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        <noscript>
+          <style>{NO_SCRIPT}</style>
+        </noscript>
+        {children}
+      </body>
     </html>
   );
 }

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import { Bento } from "@/components/Bento";
 import { Calculator } from "@/components/form/Calculator";
 import { modelChoices } from "@/components/form/draft";
+import { RiseIn } from "@/components/RiseIn";
 import { SiteHeader } from "@/components/SiteHeader";
 import { snapshot } from "@/data/snapshots/2026-12-20";
 import {
@@ -67,7 +69,7 @@ export default function Home() {
           <p className="text-sm text-muted">{CTA_NOTE}</p>
         </div>
 
-        <div id="workload" className="mt-10">
+        <div id="workload" data-rise="" className="mt-10">
           <Calculator models={models} />
         </div>
 
@@ -75,19 +77,24 @@ export default function Home() {
           <h2 id="how" className={h2}>
             {HEADINGS.how}
           </h2>
-          <ol className="mt-4 grid gap-4 sm:grid-cols-3">
-            {STEPS.map((s, i) => (
-              <li key={s.title} className={card}>
-                <h3 className="font-name tracking-name">
-                  <span className="font-mono text-muted tabular-nums">
-                    {i + 1}
-                  </span>{" "}
-                  {s.title}
-                </h3>
-                <p className="mt-2 text-sm text-muted">{s.body}</p>
-              </li>
-            ))}
-          </ol>
+          {/* MagicBento tiles: the number as the label, then the title (an
+              h3) and the body, never clamped. 290 px rows hold the longest
+              body at every width: the narrowest three-column tile is 150 px
+              (a 474 px grid); below 412 px the grid is one column and tiles
+              take their content's height. */}
+          <div className="mt-4">
+            <Bento
+              columns={3}
+              rowHeight={290}
+              textAutoHide={false}
+              items={STEPS.map((s, i) => ({
+                id: s.title,
+                label: String(i + 1),
+                title: s.title,
+                description: s.body,
+              }))}
+            />
+          </div>
         </section>
 
         <section aria-labelledby="quotes" className="mt-16">
@@ -102,6 +109,7 @@ export default function Home() {
             {QUOTES.map((q) => (
               <figure
                 key={q.who}
+                data-rise=""
                 className="rounded-surface border border-dashed border-control bg-surface p-6 max-[480px]:p-4"
               >
                 <blockquote>
@@ -123,7 +131,7 @@ export default function Home() {
             className={`mt-4 divide-y divide-hairline py-1.5 ${card} max-[480px]:py-1.5`}
           >
             {FAQ.map((f) => (
-              <details key={f.q}>
+              <details key={f.q} data-rise="">
                 <summary className="cursor-pointer py-3 font-name tracking-name">
                   {f.q}
                 </summary>
@@ -150,6 +158,7 @@ export default function Home() {
           ))}
         </p>
       </footer>
+      <RiseIn />
     </>
   );
 }

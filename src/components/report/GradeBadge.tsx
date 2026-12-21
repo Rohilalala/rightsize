@@ -10,9 +10,10 @@ const LIT: Record<Letter, string> = {
 };
 const SEGMENTS = 48;
 
-// The grade header: a segmented dial lit to the score with the letter in its
-// middle (ContextMeter's dial: 48 segments in an 80-unit box), the score, and
-// the verdict sentence. The dial is decorative; the sr-only text carries it.
+// The grade tile: the heading and score, a segmented dial lit to the score
+// with the letter in its middle (ContextMeter's dial: 48 segments in an
+// 80-unit box), and the verdict sentence. The dial is decorative; the
+// sr-only text carries it.
 export function GradeBadge(props: {
   grade: Grade;
   verdict: string;
@@ -20,10 +21,26 @@ export function GradeBadge(props: {
 }) {
   const { letter, score } = props.grade;
   return (
-    <div className="grid grid-cols-[auto_1fr] items-center gap-x-5 gap-y-4 sm:gap-x-6">
+    <div className="flex h-full flex-col gap-4">
+      <div>
+        <h2
+          id={`${props.idPrefix}-grade`}
+          className="text-xs font-medium uppercase tracking-wider text-muted"
+        >
+          LLM spend grade
+        </h2>
+        <p className="mt-1 font-mono text-[28px]/[34px] tracking-figure tabular-nums">
+          <span className="sr-only">
+            Grade {letter}, {score} out of 100
+          </span>
+          <span aria-hidden="true">
+            {score} <span className="text-muted">/ 100</span>
+          </span>
+        </p>
+      </div>
       <div
         aria-hidden="true"
-        className="relative grid size-[88px] place-items-center sm:row-span-2 sm:size-28"
+        className="relative mx-auto my-auto grid size-36 shrink-0 place-items-center sm:size-44"
       >
         <svg
           viewBox="0 0 80 80"
@@ -50,27 +67,11 @@ export function GradeBadge(props: {
             />
           ))}
         </svg>
-        <span className="text-[38px]/none font-semibold tracking-figure sm:text-[48px]/none">
+        <span className="text-[56px]/none font-semibold tracking-figure sm:text-[72px]/none">
           {letter}
         </span>
       </div>
-      <div>
-        <h2
-          id={`${props.idPrefix}-grade`}
-          className="text-xs font-medium uppercase tracking-wider text-muted"
-        >
-          LLM spend grade
-        </h2>
-        <p className="mt-1 font-mono text-[28px]/[34px] tracking-figure tabular-nums">
-          <span className="sr-only">
-            Grade {letter}, {score} out of 100
-          </span>
-          <span aria-hidden="true">
-            {score} <span className="text-muted">/ 100</span>
-          </span>
-        </p>
-      </div>
-      <p className="col-span-2 sm:col-span-1 sm:col-start-2">{props.verdict}</p>
+      <p>{props.verdict}</p>
     </div>
   );
 }

@@ -19,6 +19,7 @@ export function ShareBar(props: {
     <div className="flex flex-col gap-4">
       <section
         aria-labelledby={`${props.idPrefix}-share`}
+        data-rise=""
         className="rounded-surface bg-surface p-6 shadow-surface max-[480px]:p-4"
       >
         <h2

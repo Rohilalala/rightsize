@@ -31,6 +31,7 @@ export function EfficientBlock(props: {
   return (
     <section
       aria-labelledby={`${props.idPrefix}-efficient`}
+      data-rise=""
       className="rounded-surface bg-accent-tint p-6 max-[480px]:p-4"
     >
       <h2
@@ -80,6 +81,7 @@ export function MeterlineBlock(props: {
   return (
     <section
       aria-labelledby={`${props.idPrefix}-meterline`}
+      data-rise=""
       className="rounded-surface bg-surface p-6 shadow-surface ring-1 ring-accent max-[480px]:p-4"
     >
       <h2

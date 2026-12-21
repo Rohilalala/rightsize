@@ -147,6 +147,7 @@ export function HowPriced(props: { result: EngineResult; idPrefix: string }) {
   return (
     <section
       aria-labelledby={formulasId(props.idPrefix)}
+      data-rise=""
       className="rounded-surface bg-surface p-6 shadow-surface max-[480px]:p-4"
     >
       <h2

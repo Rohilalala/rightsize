@@ -9,6 +9,14 @@ export const LEVER_BG: Record<Lever, string> = {
   batch: "bg-amber",
 };
 
+// A lever's name in its colour (each passes 4.5:1 on a surface).
+export const LEVER_TEXT: Record<Lever, string> = {
+  downgrade: "text-blue",
+  routing: "text-violet",
+  caching: "text-teal",
+  batch: "text-amber",
+};
+
 // The meter's 9 px swatch beside a lever's name; decorative, the name says it.
 export function Swatch({ lever }: { lever: Lever }) {
   return (

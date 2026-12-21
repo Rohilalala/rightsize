@@ -29,6 +29,7 @@ export function LineBreakdown(props: {
   return (
     <section
       aria-labelledby={id}
+      data-rise=""
       className="rounded-surface bg-surface p-6 shadow-surface max-[480px]:p-4"
     >
       <h3 id={id} className="text-lg font-semibold tracking-name">

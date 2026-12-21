@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { RiseIn } from "@/components/RiseIn";
 import { LeadForm } from "@/components/report/LeadForm";
 import { Report } from "@/components/report/Report";
 import { leadFormFor, modelNamesFrom } from "@/components/report/view";
@@ -112,6 +113,7 @@ export default async function ReportPage({ params }: PageProps<"/r/[id]">) {
           />
         </div>
       </main>
+      <RiseIn />
     </>
   );
 }

@@ -120,6 +120,7 @@ export function LeadForm(props: {
     <section
       id={`${props.idPrefix}-save`}
       aria-labelledby={ids.heading}
+      data-rise=""
       className="relative rounded-surface bg-surface p-6 shadow-surface max-[480px]:p-4"
     >
       <h2 id={ids.heading} className="text-lg font-semibold tracking-name">

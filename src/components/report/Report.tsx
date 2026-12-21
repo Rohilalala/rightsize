@@ -1,11 +1,10 @@
 import type { EngineResult } from "@/engine";
 import type { Workload } from "@/schema/workload";
-import { GradeBadge } from "./GradeBadge";
-import { Headline } from "./Headline";
 import { EfficientBlock, MeterlineBlock } from "./HonestBlocks";
 import { LineBreakdown } from "./LineBreakdown";
 import { HowPriced } from "./MathDetails";
-import { inputFor, leadFormFor, meterlineCase, verdict } from "./view";
+import { Summary } from "./Summary";
+import { inputFor, leadFormFor, meterlineCase } from "./view";
 import { Waterfall } from "./Waterfall";
 
 const REPO = "https://github.com/Rohilalala/rightsize/blob/main";
@@ -20,25 +19,13 @@ export function Report(props: {
   idPrefix: string;
 }) {
   const { result, idPrefix } = props;
-  const { totals, grade } = result;
+  const { totals } = result;
   // The same decision the page gives the lead form, so the links match it.
   const lead = leadFormFor(result);
   return (
     <div className="flex flex-col gap-6">
-      <section
-        aria-labelledby={`${idPrefix}-grade`}
-        className="flex flex-col gap-6 rounded-surface bg-surface p-6 shadow-surface max-[480px]:p-4 sm:gap-8 sm:p-8"
-      >
-        <GradeBadge
-          grade={grade}
-          verdict={verdict(result)}
-          idPrefix={idPrefix}
-        />
-        {/* A well 6 px inside the card's edge (the meter's panel), its
-            content level with the card's. */}
-        <div className="-mx-[18px] -mb-[18px] rounded-well bg-well p-[18px] max-[480px]:-mx-2.5 max-[480px]:-mb-2.5 max-[480px]:p-2.5 sm:-mx-[26px] sm:-mb-[26px] sm:p-[26px]">
-          <Headline totals={totals} />
-        </div>
+      <section aria-labelledby={`${idPrefix}-grade`}>
+        <Summary result={result} idPrefix={idPrefix} />
       </section>
 
       {lead.variant === "price_alert" && (
@@ -51,7 +38,7 @@ export function Report(props: {
         idPrefix={idPrefix}
       />
 
-      <Waterfall totals={totals} gauges={grade.gauges} idPrefix={idPrefix} />
+      <Waterfall totals={totals} idPrefix={idPrefix} />
 
       <section
         aria-labelledby={`${idPrefix}-lines`}

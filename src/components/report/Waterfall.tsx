@@ -1,6 +1,5 @@
 import type { Lever, Totals } from "@/engine";
 import { CostRibbon } from "./CostRibbon";
-import { Gauges } from "./Gauges";
 import { Money } from "./Money";
 import { Swatch } from "./Swatch";
 import { hasLeverSavings, isLever, LEVERS, waterfallBars } from "./view";
@@ -14,13 +13,9 @@ const AFTER: Record<Lever, string> = {
   batch: "After batch",
 };
 
-// The lever gauges, then the cost ribbon; with no lever saving, one sentence
-// and the table instead.
-export function Waterfall(props: {
-  totals: Totals;
-  gauges: Record<Lever, number>;
-  idPrefix: string;
-}) {
+// The cost ribbon; with no lever saving, one sentence and the table instead.
+// The lever gauges are in the summary's lever tiles (Summary.tsx).
+export function Waterfall(props: { totals: Totals; idPrefix: string }) {
   const { totals } = props;
   const bars = waterfallBars(totals);
   const saves = hasLeverSavings(totals);
@@ -34,6 +29,7 @@ export function Waterfall(props: {
   return (
     <section
       aria-labelledby={`${props.idPrefix}-waterfall`}
+      data-rise=""
       className="rounded-surface bg-surface p-6 shadow-surface max-[480px]:p-4"
     >
       <h2
@@ -48,9 +44,6 @@ export function Waterfall(props: {
             Monthly spend, then each change in turn. Every step starts where the
             last one ended, so no saving is counted twice.
           </p>
-          <div className="mt-6">
-            <Gauges gauges={props.gauges} />
-          </div>
           {/* Edge to edge: the ribbon is its own surface, the card's colour,
               with its own padding. */}
           <div className="-mx-6 mt-4 max-[480px]:-mx-4">
