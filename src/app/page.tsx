@@ -102,14 +102,14 @@ export default function Home() {
             {HEADINGS.how}
           </h2>
           {/* MagicBento tiles: the number as the label, then the title (an
-              h3) and the body, never clamped. 290 px rows hold the longest
+              h3) and the body, never clamped. 300 px rows hold the longest
               body at every width: the narrowest three-column tile is 150 px
               (a 474 px grid); below 412 px the grid is one column and tiles
               take their content's height. */}
           <div className="mt-4">
             <Bento
               columns={3}
-              rowHeight={290}
+              rowHeight={300}
               textAutoHide={false}
               items={STEPS.map((s, i) => ({
                 id: s.title,
