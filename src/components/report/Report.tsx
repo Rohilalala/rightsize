@@ -11,37 +11,49 @@ import { Waterfall } from "./Waterfall";
 const REPO = "https://github.com/Rohilalala/rightsize/blob/main";
 
 // The whole report, server-rendered with no client JavaScript. The page
-// supplies the <h1>; headings here start at <h2>.
+// supplies the <h1>; headings here start at <h2>. Every element ID starts
+// with `idPrefix`, unique per report: Next can keep two report pages alive.
 export function Report(props: {
   result: EngineResult;
   workload: Workload;
   modelNames: Record<string, string>;
+  idPrefix: string;
 }) {
-  const { result } = props;
+  const { result, idPrefix } = props;
   const { totals, grade } = result;
   const stands = standing(result);
   return (
     <div className="flex flex-col gap-6">
       <section
-        aria-labelledby="report-grade"
+        aria-labelledby={`${idPrefix}-grade`}
         className="flex flex-col gap-6 rounded-xl border border-hairline bg-surface p-6 max-[480px]:p-4 sm:gap-8 sm:p-8"
       >
-        <GradeBadge grade={grade} verdict={verdict(result)} />
+        <GradeBadge
+          grade={grade}
+          verdict={verdict(result)}
+          idPrefix={idPrefix}
+        />
         <div className="border-t border-hairline pt-6 sm:pt-8">
           <Headline totals={totals} />
         </div>
       </section>
 
-      {stands !== "savings" && <EfficientBlock standing={stands} />}
+      {stands !== "savings" && (
+        <EfficientBlock standing={stands} idPrefix={idPrefix} />
+      )}
       <MeterlineBlock
         why={meterlineCase(result)}
         saving={totals.meterlineSaving}
+        idPrefix={idPrefix}
       />
 
-      <Waterfall totals={totals} gauges={grade.gauges} />
+      <Waterfall totals={totals} gauges={grade.gauges} idPrefix={idPrefix} />
 
-      <section aria-labelledby="report-lines" className="flex flex-col gap-4">
-        <h2 id="report-lines" className="mt-4 text-lg font-semibold">
+      <section
+        aria-labelledby={`${idPrefix}-lines`}
+        className="flex flex-col gap-4"
+      >
+        <h2 id={`${idPrefix}-lines`} className="mt-4 text-lg font-semibold">
           Line by line
         </h2>
         {result.lines.map((line, i) => (
@@ -52,11 +64,12 @@ export function Report(props: {
             input={inputFor(props.workload, line.lineId, i)}
             index={i}
             names={props.modelNames}
+            idPrefix={idPrefix}
           />
         ))}
       </section>
 
-      <HowPriced result={result} />
+      <HowPriced result={result} idPrefix={idPrefix} />
 
       <p className="mt-2 text-[13px] text-muted">
         Prices as of{" "}

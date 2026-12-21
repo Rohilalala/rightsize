@@ -17,11 +17,12 @@ export function LineBreakdown(props: {
   input: WorkloadLine | undefined;
   index: number;
   names: Record<string, string>;
+  idPrefix: string;
 }) {
   const { line, input } = props;
   const name = (id: string) => modelName(props.names, id);
   const title = lineTitle(input, props.index);
-  const id = `report-line-${props.index}`;
+  const id = `${props.idPrefix}-line-${props.index}`;
   const saving = line.currentCost - line.optimisedCost;
   const notes = [...new Set(line.notes)];
   return (
@@ -154,6 +155,7 @@ export function LineBreakdown(props: {
         priceNotes={[...new Set(line.priceNotes)]}
         names={props.names}
         title={title}
+        idPrefix={props.idPrefix}
       />
     </section>
   );

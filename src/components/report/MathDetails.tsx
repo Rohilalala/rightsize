@@ -51,6 +51,7 @@ function Inputs(props: {
 }
 
 const subhead = "text-xs font-medium uppercase tracking-wider text-muted";
+const formulasId = (idPrefix: string) => `${idPrefix}-formulas`;
 
 // A line's math: the models' pricing notes, the inputs that stay the same,
 // then each step's own inputs, sources, and price date. The formulas are
@@ -60,6 +61,7 @@ export function MathDetails(props: {
   priceNotes: string[];
   names: Record<string, string>;
   title: string;
+  idPrefix: string;
 }) {
   const { constants, perStep } = splitInputs(props.steps);
   return (
@@ -69,7 +71,10 @@ export function MathDetails(props: {
       </summary>
       <p className="mt-1 text-[13px] text-muted">
         The formula for each step is under{" "}
-        <a href="#report-formulas" className="underline underline-offset-2">
+        <a
+          href={`#${formulasId(props.idPrefix)}`}
+          className="underline underline-offset-2"
+        >
           How each step is priced
         </a>
         .
@@ -127,14 +132,14 @@ export function MathDetails(props: {
 
 // Every step's formula, once per report: the cost of a line as a list of its
 // terms, then what each step changes.
-export function HowPriced({ result }: { result: EngineResult }) {
-  const { shared, steps } = formulas(result);
+export function HowPriced(props: { result: EngineResult; idPrefix: string }) {
+  const { shared, steps } = formulas(props.result);
   return (
     <section
-      aria-labelledby="report-formulas"
+      aria-labelledby={formulasId(props.idPrefix)}
       className="rounded-xl border border-hairline bg-surface p-6 max-[480px]:p-4"
     >
-      <h2 id="report-formulas" className="text-lg font-semibold">
+      <h2 id={formulasId(props.idPrefix)} className="text-lg font-semibold">
         How each step is priced
       </h2>
       {shared.length > 0 && (

@@ -182,6 +182,7 @@ interface Chart {
 export function Waterfall(props: {
   totals: Totals;
   gauges: Record<Lever, number>;
+  idPrefix: string;
 }) {
   const { totals } = props;
   const bars = waterfallBars(totals);
@@ -193,10 +194,10 @@ export function Waterfall(props: {
   };
   return (
     <section
-      aria-labelledby="report-waterfall"
+      aria-labelledby={`${props.idPrefix}-waterfall`}
       className="@container rounded-xl border border-hairline bg-surface p-6 max-[480px]:p-4"
     >
-      <h2 id="report-waterfall" className="text-lg font-semibold">
+      <h2 id={`${props.idPrefix}-waterfall`} className="text-lg font-semibold">
         Where the savings come from
       </h2>
       {saves ? (

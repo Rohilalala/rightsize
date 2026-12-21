@@ -6,18 +6,23 @@ const outlined =
   "inline-flex min-h-11 items-center justify-center rounded-lg border border-accent bg-surface px-5 font-medium text-accent transition-[color,background-color] duration-150 hover:bg-accent-tint motion-reduce:transition-none";
 
 // Share controls for a report page. Everything but the copy button is plain
-// HTML, so posting works without JavaScript.
-export function ShareBar(props: { url: string; text: string }) {
+// HTML, so posting works without JavaScript. `idPrefix` keeps the heading's
+// ID unique when Next keeps two report pages alive.
+export function ShareBar(props: {
+  url: string;
+  text: string;
+  idPrefix: string;
+}) {
   const { x, linkedin } = shareLinks(props.url, props.text);
   const newTab = <span className="sr-only"> (opens in a new tab)</span>;
   return (
     <div className="flex flex-col gap-4">
       <section
-        aria-labelledby="share-heading"
+        aria-labelledby={`${props.idPrefix}-share`}
         className="rounded-xl border border-hairline bg-surface p-6"
       >
         <h2
-          id="share-heading"
+          id={`${props.idPrefix}-share`}
           className="text-xs font-medium uppercase tracking-wider text-muted"
         >
           Share this report

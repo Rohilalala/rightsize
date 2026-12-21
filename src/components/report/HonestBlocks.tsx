@@ -25,14 +25,15 @@ const EFFICIENT: Record<
 
 export function EfficientBlock(props: {
   standing: Exclude<Standing, "savings">;
+  idPrefix: string;
 }) {
   const { title, body } = EFFICIENT[props.standing];
   return (
     <section
-      aria-labelledby="report-efficient"
+      aria-labelledby={`${props.idPrefix}-efficient`}
       className="rounded-xl bg-accent-tint p-6 max-[480px]:p-4"
     >
-      <h2 id="report-efficient" className="text-lg font-semibold">
+      <h2 id={`${props.idPrefix}-efficient`} className="text-lg font-semibold">
         {title}
       </h2>
       <p className="mt-2">
@@ -52,6 +53,7 @@ export function EfficientBlock(props: {
 export function MeterlineBlock(props: {
   why: ReturnType<typeof meterlineCase>;
   saving: number;
+  idPrefix: string;
 }) {
   const pct = formatPct(METERLINE_DISCOUNT);
   // In a sentence, a figure stays in the text face (mono commas read as gaps).
@@ -70,10 +72,10 @@ export function MeterlineBlock(props: {
   const savingsLed = props.why === "savings";
   return (
     <section
-      aria-labelledby="report-meterline"
+      aria-labelledby={`${props.idPrefix}-meterline`}
       className="rounded-xl border-2 border-accent bg-surface p-6 max-[480px]:p-4"
     >
-      <h2 id="report-meterline" className="text-lg font-semibold">
+      <h2 id={`${props.idPrefix}-meterline`} className="text-lg font-semibold">
         {savingsLed
           ? "Capture this with Meterline"
           : "The lever left is committed capacity"}

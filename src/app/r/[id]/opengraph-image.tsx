@@ -1,4 +1,3 @@
-import { cacheLife } from "next/cache";
 import { notFound } from "next/navigation";
 import { ImageResponse } from "next/og";
 import { OgCard } from "@/components/share/OgCard";
@@ -8,7 +7,7 @@ import {
   shareSummary,
   siteUrl,
 } from "@/components/share/summary";
-import { getReport } from "@/server/reports";
+import { loadReport } from "./load";
 
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
@@ -19,22 +18,16 @@ export const contentType = "image/png";
 const SUCCESS_CACHE =
   "public, max-age=0, s-maxage=86400, stale-while-revalidate=604800";
 
-// A stored report never changes, so its summary is cached under the longest
-// built-in profile. An unknown ID is cached briefly. A database error is
-// thrown, and `use cache` stores no entry for a failed call, so the next
-// request tries again instead of serving a broken image.
+// Read through the page's cached loader (load.ts): it shares the page's
+// lifetimes, and the page's own render reads the database once. A database
+// error is thrown and not cached, so the next request tries again instead of
+// serving a broken image.
 // ponytail: the rendered PNG is held by Next's ISR cache for this route (the
 // first request renders it, later ones are cache hits) and by CDNs for a day
 // via SUCCESS_CACHE; each new build renders a card once more on first request.
 async function summaryFor(id: string): Promise<ShareSummary | null> {
-  "use cache";
-  const report = await getReport(id);
-  if (!report) {
-    cacheLife("minutes");
-    return null;
-  }
-  cacheLife("max");
-  return shareSummary(report.result);
+  const report = await loadReport(id);
+  return report && shareSummary(report.result);
 }
 
 // One image per report, with alt text from its numbers. No report, no image:

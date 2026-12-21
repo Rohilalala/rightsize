@@ -9,7 +9,11 @@ const BADGE: Record<Letter, string> = {
 };
 
 // The grade header: letter badge, score, and the verdict sentence.
-export function GradeBadge(props: { grade: Grade; verdict: string }) {
+export function GradeBadge(props: {
+  grade: Grade;
+  verdict: string;
+  idPrefix: string;
+}) {
   const { letter, score } = props.grade;
   return (
     <div className="grid grid-cols-[auto_1fr] items-center gap-x-5 gap-y-4 sm:gap-x-6">
@@ -21,7 +25,7 @@ export function GradeBadge(props: { grade: Grade; verdict: string }) {
       </div>
       <div>
         <h2
-          id="report-grade"
+          id={`${props.idPrefix}-grade`}
           className="text-xs font-medium uppercase tracking-wider text-muted"
         >
           LLM spend grade
