@@ -16,7 +16,7 @@
       "canWait": null
     },
     {
-      "label": "Nightly ticket tagging",
+      "label": "Nightly job that tags tickets",
       "modelId": null,
       "modelStated": false,
       "requestsPerMonth": 200000,

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { snapshot } from "@/data/snapshots/2026-12-20";
 import supportBot from "./fixtures/support-bot.json";
 import { buildPrompt, catalogueFor } from "./prompt";
+import { intakeOutputSchema } from "./schema";
 
 const catalogue = catalogueFor(snapshot);
 const prompt = buildPrompt(catalogue);
@@ -48,7 +49,7 @@ describe("buildPrompt", () => {
     const start = volumes.indexOf("volumeAssumed is false only when");
     expect(start).toBeGreaterThan(-1);
     expect(neverGuess).toContain(
-      '"40k users a month" gives requestsPerMonth null and volumeAssumed false',
+      '"40k users a month" gives requestsPerMonth null.',
     );
     expect(volumes.slice(start)).not.toMatch(/\busers?\b/i);
   });
@@ -75,12 +76,30 @@ describe("buildPrompt", () => {
     ["exact model names", "modelStated is true only when"],
     ["shared totals", "Never split a total by guess"],
     ["other languages", "The description may be in any language"],
+    ["a team size alone is not a volume", "such as a team size alone"],
+    ["the yearly conversion", "Per year: divide by 12"],
     [
       "the booleans that are never null",
-      "except modelStated and volumeAssumed, which are never null",
+      "modelStated and volumeAssumed are never null",
     ],
   ])("states %s", (_, phrase) => {
     expect(prompt).toContain(phrase);
+  });
+
+  it("has examples that pass the schema, with labels in the person's words", () => {
+    const words = (t: string) => t.toLowerCase().match(/\p{L}+/gu) ?? [];
+    const examples = [
+      ...prompt.matchAll(/Description: (.*)\nOutput:\n(\{[\s\S]*?\n\})\n/g),
+    ];
+    expect(examples).toHaveLength(3);
+    for (const [, description, output] of examples) {
+      const { lines } = intakeOutputSchema.parse(JSON.parse(output));
+      for (const { label } of lines) {
+        for (const w of words(label ?? "")) {
+          expect(words(description)).toContain(w);
+        }
+      }
+    }
   });
 
   it("refuses an empty catalogue with a clear error", () => {

@@ -55,7 +55,7 @@ export function buildPrompt(models: CatalogueModel[]): string {
         canWait: null,
       },
       {
-        label: "Nightly ticket tagging",
+        label: "Nightly job that tags tickets",
         modelId: null,
         modelStated: false,
         requestsPerMonth: 200000,
@@ -90,7 +90,7 @@ export function buildPrompt(models: CatalogueModel[]): string {
         canWait: null,
       },
       {
-        label: "Contract summaries",
+        label: "Summarise contracts",
         modelId: null,
         modelStated: false,
         requestsPerMonth: null,
@@ -110,7 +110,7 @@ export function buildPrompt(models: CatalogueModel[]): string {
   const agents: IntakeOutput = {
     lines: [
       {
-        label: "Agent writing assistant",
+        label: "Internal writing assistant",
         modelId: null,
         modelStated: false,
         requestsPerMonth: 900000,
@@ -125,7 +125,7 @@ export function buildPrompt(models: CatalogueModel[]): string {
         canWait: null,
       },
       {
-        label: "Ticket tagging",
+        label: "Tag tickets",
         modelId: null,
         modelStated: false,
         requestsPerMonth: 120000,
@@ -148,11 +148,11 @@ The description may be in any language. Apply the same rules. Read number words 
 
 # Never guess a number
 
-If the description does not give a count, return null for it. Do not estimate, use a typical value, or work one out from facts such as the team size or the money spent; the only arithmetic allowed is listed under Volumes. A count of users on its own is not a count of requests: "40k users a month" gives requestsPerMonth null and volumeAssumed false. For prompt and response size only, you may also give a length hint ("short", "medium" or "long") when the text supports one. The application fills a missing size, task, quality, repeated context or waiting value from its own defaults and shows it to the person as unconfirmed; a missing volume or model is left for the person to enter. Either way, null is a safe answer and a guessed number is not.
+If the description does not give a count, return null for it. Do not estimate, use a typical value, or work one out from facts such as a team size alone or the money spent; the only arithmetic allowed is listed under Volumes. A count of users on its own is not a count of requests: "40k users a month" gives requestsPerMonth null. For prompt and response size only, you may also give a length hint ("short", "medium" or "long") when the text supports one. The application fills a missing size, task, quality, repeated context or waiting value from its own defaults and shows it to the person as unconfirmed; a missing volume or model is left for the person to enter. Either way, null is a safe answer and a guessed number is not.
 
 # Output
 
-Return {"lines": [...]} with one line per distinct workload, at most 10 lines. A workload is one use of a model, such as a support bot or a nightly tagging job. Every line has every field. Where the text is silent, use null, except modelStated and volumeAssumed, which are never null: use false. If the description contains no LLM workload at all, return {"lines": []}.
+Return {"lines": [...]} with one line per distinct workload, at most 10 lines. A workload is one use of a model, such as a support bot or a nightly tagging job. Every line has every field. Where the text is silent, use null. modelStated and volumeAssumed are never null; their rules are under Models and Volumes. If the description contains no LLM workload at all, return {"lines": []}.
 
 - label: a short name for the workload in the person's words, at most 60 characters; null if nothing names it.
 - modelId and modelStated: see Models.
@@ -180,7 +180,7 @@ Older models are listed because many people still run them. If the person names 
 requestsPerMonth is the number of requests in a 30-day month, as a whole number. volumeAssumed says whether that number rests on an assumption; the application shows an assumed volume to the person as unconfirmed.
 
 - Write out abbreviations: "40k" → 40000; "1.2M" → 1200000.
-- A rate per day or per night ("5k a day", "20k each night"): multiply by 30. Per week: multiply by 30, divide by 7 and round to a whole number.
+- A rate per day or per night ("5k a day", "20k each night"): multiply by 30. Per week: multiply by 30, divide by 7 and round to a whole number. Per year: divide by 12 and round to a whole number.
 - A range: use its midpoint ("2,000 to 4,000" → 3000), then convert the period.
 - Stated figures may be multiplied: a number of chats by the stated messages in each, or a number of users by the stated requests each one makes.
 - One total given for several workloads with no stated split: requestsPerMonth is null for each of them. Never split a total by guess, and never give the same total to two lines.
@@ -188,7 +188,7 @@ requestsPerMonth is the number of requests in a 30-day month, as a whole number.
 - Vague amounts are not numbers: "a few thousand", "lots", "millions" → null.
 
 volumeAssumed is false only when the text states a monthly count of requests, calls or one-shot items (tickets tagged, documents summarised) and you give that count as written. It is true whenever the number depends on anything more:
-- a conversion from a daily or weekly rate;
+- a conversion from a daily, weekly or yearly rate;
 - the midpoint of a range;
 - a product of several stated figures;
 - a period that is missing or ambiguous: give the number as written, treated as monthly, and do not multiply it by a frequency you would have to guess ("a nightly job that tags 200k tickets" → 200000, because 200k could be each night or the monthly total);
@@ -227,7 +227,7 @@ ${json(supportBot)}
 Description: Code review on ${exact.name}: 2,000 to 4,000 API calls a day, prompts around 6k tokens, replies about 800 tokens, and it has to stay on the best model there is. We also summarise a few thousand contracts a month; the contracts are long, the summaries short.
 Output:
 ${json(codeReview)}
-The first line names an exact model. Its volume is the midpoint, 3,000 a day, times 30, and is assumed because it comes from a range and a daily rate. "A few thousand" is not a number, so the second line's requestsPerMonth is null and volumeAssumed is false; its sizes are hints because no token counts are given.
+The first line names an exact model. Its volume is the midpoint, 3,000 a day, times 30, and is assumed because it comes from a range and a daily rate. "A few thousand" is not a number, so the second line's requestsPerMonth is null; its sizes are hints because no token counts are given.
 
 Description: Our 2,000 support agents each send about 15 requests a day to an internal writing assistant. Separately, we tag 120,000 tickets a month, and the tagging can run overnight.
 Output:

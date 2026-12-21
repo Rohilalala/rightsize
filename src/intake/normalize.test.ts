@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { snapshot } from "@/data/snapshots/2026-12-20";
-import { type DraftLine, draftWorkloadSchema, LIMITS } from "@/schema/workload";
+import {
+  type DraftLine,
+  draftWorkloadSchema,
+  LIMITS,
+  lineSchema,
+} from "@/schema/workload";
 import text from "./fixtures/descriptions.json";
 import filledFromTable from "./fixtures/filled-from-table.json";
 import fullyStated from "./fixtures/fully-stated.json";
@@ -11,6 +16,7 @@ import vagueModel from "./fixtures/vague-model.json";
 import { CAN_WAIT_SHARE, normalize, SHARED_PREFIX_SHARE } from "./normalize";
 
 const modelIds = snapshot.models.map((m) => m.id);
+const fieldOrder = lineSchema.keyof().options;
 const invalid = { ok: false, reason: "invalid_output" };
 
 // Every ok result must load into the form as it is.
@@ -22,6 +28,9 @@ function draftLines(raw: unknown, description: string): DraftLine[] {
   );
   for (const line of result.lines) expect(line.id).toMatch(/^[0-9a-f-]{32,}$/);
   expect(new Set(result.lines.map((l) => l.id)).size).toBe(result.lines.length);
+  for (const { inferred } of result.lines) {
+    expect(inferred).toEqual(fieldOrder.filter((k) => inferred.includes(k)));
+  }
   return result.lines;
 }
 
@@ -54,16 +63,16 @@ describe("normalize: valid output", () => {
       inferred: [
         "modelId",
         "requestsPerMonth", // chats can be several requests each
-        "quality",
         "inputTokens",
         "outputTokens",
+        "quality",
         "cachedPrefixShare",
         "batchableShare",
       ],
     });
     expect(tagging).toEqual({
       id: tagging.id,
-      label: "Nightly ticket tagging",
+      label: "Nightly job that tags tickets",
       modelId: null,
       requestsPerMonth: 200_000,
       inputTokens: 800, // classification, medium prompt
@@ -76,9 +85,9 @@ describe("normalize: valid output", () => {
       usesBatch: false,
       inferred: [
         "requestsPerMonth", // per night or in total: the period is ambiguous
-        "quality",
         "inputTokens",
         "outputTokens",
+        "quality",
         "cachedPrefixShare",
         "batchableShare",
       ],
@@ -128,7 +137,7 @@ describe("normalize: valid output", () => {
       task: "chat",
       inputTokens: 4_000,
       outputTokens: 400,
-      inferred: ["task", "inputTokens", "outputTokens"],
+      inferred: ["inputTokens", "outputTokens", "task"],
     });
     // promptLength null → summarisation's medium input; responseLength "short"
     expect(summary).toMatchObject({
@@ -166,10 +175,10 @@ describe("normalize: valid output", () => {
       inferred: [
         "modelId",
         "requestsPerMonth",
-        "task",
-        "quality",
         "inputTokens",
         "outputTokens",
+        "task",
+        "quality",
         "cachedPrefixShare",
         "batchableShare",
       ],
@@ -214,6 +223,69 @@ describe("normalize: numbers checked against the description", () => {
     const [line] = draftLines(fullyStated, noVolume);
     expect(line.requestsPerMonth).toBe(25_000);
     expect(line.inferred).toEqual(["requestsPerMonth"]);
+  });
+});
+
+describe("normalize: token counts must be written in the description", () => {
+  const team =
+    "Our 5-person team uses Claude Sonnet 4.6 for 3,000 code reviews a month, 2 or 3 calls per review.";
+  const staff =
+    "250 employees use GPT-4o mini, about 10 questions per person per day.";
+  const withInput = (n: number, description: string) =>
+    draftLines({ lines: [{ ...stated, inputTokens: n }] }, description)[0];
+
+  it.each([
+    [team, 150],
+    [team, 300],
+    [team, 1_000],
+    [team, 1_200],
+    [staff, 150],
+    [staff, 300],
+    [staff, 1_000],
+    [staff, 1_200],
+    ["We moved off GPT-4", 4],
+    ["We moved off GPT-4", 120],
+    ["We moved off GPT-4", 4_000],
+  ])("%j marks an inputTokens of %i", (description, n) => {
+    const line = withInput(n, description);
+    expect(line.inputTokens).toBe(n);
+    expect(line.inferred).toContain("inputTokens");
+  });
+
+  it.each([
+    [team, 3_000],
+    ["about 2k tokens of context", 2_000],
+    ["between 1,000 and 2,000 tokens", 1_500],
+  ])("%j does not mark an inputTokens of %i", (description, n) => {
+    expect(withInput(n, description).inferred).not.toContain("inputTokens");
+  });
+
+  it("keeps inferred in field order when one token count is untraced and the other filled", () => {
+    const raw = {
+      lines: [{ ...stated, inputTokens: 12_345, outputTokens: null }],
+    };
+    expect(draftLines(raw, statedText)[0].inferred).toEqual([
+      "inputTokens",
+      "outputTokens",
+    ]);
+  });
+
+  it("traces a volume through the allowed arithmetic, not only as written", () => {
+    const raw = {
+      lines: [{ ...stated, requestsPerMonth: 90_000, volumeAssumed: false }],
+    };
+    const description = "3,000 API calls a day, 12k tokens in, 900 out";
+    expect(draftLines(raw, description)[0].inferred).toEqual([]);
+  });
+
+  it("traces a yearly volume divided by 12, marking only the assumption", () => {
+    const raw = {
+      lines: [{ ...stated, requestsPerMonth: 41_667, volumeAssumed: true }],
+    };
+    const description = "500k requests a year, 12k tokens in, 900 out";
+    expect(draftLines(raw, description)[0].inferred).toEqual([
+      "requestsPerMonth",
+    ]);
   });
 });
 

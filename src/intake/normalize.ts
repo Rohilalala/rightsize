@@ -1,13 +1,21 @@
 import { newId } from "@/components/form/draft";
 import { TOKEN_DEFAULTS } from "@/data/defaults";
-import { type DraftLine, LIMITS, type WorkloadLine } from "@/schema/workload";
-import { isGrounded } from "./grounding";
+import {
+  type DraftLine,
+  LIMITS,
+  lineSchema,
+  type WorkloadLine,
+} from "@/schema/workload";
+import { isGrounded, isStated } from "./grounding";
 import { intakeOutputSchema } from "./schema";
 
 // Share of input assumed to repeat when a long system prompt or shared context is mentioned.
 export const SHARED_PREFIX_SHARE = 0.6;
 // Share of requests assumed able to wait when the work is described as batch, nightly or offline.
 export const CAN_WAIT_SHARE = 1;
+
+// `inferred` is always listed in the line's field order.
+const FIELD_ORDER = lineSchema.keyof().options;
 
 export type NormalizeResult =
   | { ok: true; lines: DraftLine[] }
@@ -29,7 +37,9 @@ function cut(text: string, max: number): string {
 // filled from a fixed default and listed in `inferred`; a missing volume or an
 // unknown model stays null for the user to fill. A number the model returned is
 // also listed when it rests on an assumption or cannot be traced to
-// `description`, the visitor's own text; it is kept either way.
+// `description`, the visitor's own text: a token count must be written there
+// (`isStated`), a volume may come from allowed arithmetic (`isGrounded`). The
+// number is kept either way.
 export function normalize(
   raw: unknown,
   modelIds: readonly string[],
@@ -52,15 +62,15 @@ export function normalize(
       return fallback;
     };
 
-    const untraced = (n: number | null) =>
-      n !== null && !isGrounded(n, description);
+    const unstated = (n: number | null) =>
+      n !== null && !isStated(n, description);
 
     const wanted = l.modelId?.toLowerCase();
     const modelId = modelIds.find((id) => id.toLowerCase() === wanted) ?? null;
     if (modelId !== null && !l.modelStated) inferred.push("modelId");
     if (
       l.requestsPerMonth !== null &&
-      (l.volumeAssumed || untraced(l.requestsPerMonth))
+      (l.volumeAssumed || !isGrounded(l.requestsPerMonth, description))
     ) {
       inferred.push("requestsPerMonth");
     }
@@ -77,8 +87,8 @@ export function normalize(
       l.outputTokens,
       tokens.output[l.responseLength ?? "medium"],
     );
-    if (untraced(l.inputTokens)) inferred.push("inputTokens");
-    if (untraced(l.outputTokens)) inferred.push("outputTokens");
+    if (unstated(l.inputTokens)) inferred.push("inputTokens");
+    if (unstated(l.outputTokens)) inferred.push("outputTokens");
     // false means the user said "none" / "not waitable": 0, stated. null is 0, unconfirmed.
     if (l.hasLongSharedPrefix !== false) inferred.push("cachedPrefixShare");
     if (l.canWait !== false) inferred.push("batchableShare");
@@ -96,7 +106,7 @@ export function normalize(
       batchableShare: l.canWait ? CAN_WAIT_SHARE : 0,
       usesCaching: false,
       usesBatch: false,
-      inferred,
+      inferred: FIELD_ORDER.filter((k) => inferred.includes(k)),
     };
   });
   return { ok: true, lines };
