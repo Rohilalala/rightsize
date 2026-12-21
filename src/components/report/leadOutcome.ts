@@ -15,6 +15,12 @@ export type Outcome =
 const SUCCESS =
   "Saved. We will try to email you the link. This page's address is your report, so keep it.";
 
+// After a call request when no meeting link is set: the request is stored
+// (server/leads.ts, wants_call) for a person at Meterline; nothing about the
+// call is sent. The report link email is, so the sentence says which.
+export const CALL_SAVED =
+  "Your call request is saved with your email. A person at Meterline follows up by email; nothing about the call is sent automatically.";
+
 const FAILURE: Record<Failure, string> = {
   invalid: "Check the fields and try again.",
   rate_limited: "Too many attempts from this network. Try again in an hour.",

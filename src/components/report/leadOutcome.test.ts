@@ -2,7 +2,7 @@ import { describe, expect, test, vi } from "vitest";
 import { LEAD_LIMITS } from "@/schema/leadLimits";
 import { leadSchema } from "@/schema/workload";
 import { saveLeadWith } from "@/server/leads";
-import { emailProblem, leadFrom, leadOutcome } from "./leadOutcome";
+import { CALL_SAVED, emailProblem, leadFrom, leadOutcome } from "./leadOutcome";
 
 // saveLeadWith is used end to end below; its server modules are stubbed.
 vi.mock("server-only", () => ({}));
@@ -199,4 +199,13 @@ describe("leadFrom: the submitted form as the action's input", () => {
     expect(save).toHaveBeenCalledTimes(stored ? 1 : 0);
     expect(defer).toHaveBeenCalledTimes(stored ? 1 : 0);
   });
+});
+
+// Shown under the success message after a call request when no meeting link
+// is set. Nothing about the call is sent: server/leads.ts stores wants_call
+// only. The report link email above it is sent, so the sentence is scoped.
+test("a call request without a meeting link says it is stored for a person to follow up", () => {
+  expect(CALL_SAVED).toBe(
+    "Your call request is saved with your email. A person at Meterline follows up by email; nothing about the call is sent automatically.",
+  );
 });

@@ -34,7 +34,8 @@ export async function generateStaticParams() {
 }
 
 // MEETING_URL becomes the "Pick a time for the call" link, so only an
-// http(s) URL is used; anything else means "we will email you".
+// http(s) URL is used; anything else means the call request is only stored,
+// for a person at Meterline to follow up (CALL_SAVED in leadOutcome.ts).
 function meetingUrl(): string | null {
   try {
     const url = new URL(process.env.MEETING_URL ?? "");

@@ -7,6 +7,7 @@ import { control } from "@/components/control";
 import { aria, Check, Field } from "@/components/formParts";
 import { LEAD_LIMITS } from "@/schema/leadLimits";
 import {
+  CALL_SAVED,
   emailProblem,
   leadFrom,
   leadOutcome,
@@ -156,10 +157,7 @@ export function LeadForm(props: {
                   <span className="sr-only"> (opens in a new tab)</span>
                 </a>
               ) : (
-                <span>
-                  Your call request is saved with your email. A person at
-                  Meterline follows up by email; nothing is sent automatically.
-                </span>
+                <span>{CALL_SAVED}</span>
               ))}
           </span>
         )}

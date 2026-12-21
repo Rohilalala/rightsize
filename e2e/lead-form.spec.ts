@@ -285,7 +285,7 @@ test("a call request without a meeting link says it is saved for a person at Met
   const status = form.getByRole("status");
   await expect(status).toContainText(SAVED);
   await expect(status).toContainText(
-    "Your call request is saved with your email. A person at Meterline follows up by email; nothing is sent automatically.",
+    "Your call request is saved with your email. A person at Meterline follows up by email; nothing about the call is sent automatically.",
   );
   await expect(status).not.toContainText("We will email you");
 });

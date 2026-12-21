@@ -48,7 +48,7 @@ test("the save_report email, exactly", async () => {
       "Your LLM spend gets a grade of B, with a score of 82 out of 100.",
       "About $12,345 a year could be saved.",
       URL_,
-      "You asked for this at rightsize.example. We will not email you about anything else, except that a person at Meterline follows up by email if you asked for a call.",
+      "You asked for this at rightsize.example. We will not email you about anything else, except about the call, if you asked for one.",
     ].join("\n\n"),
   );
 });
@@ -65,7 +65,7 @@ test("the price_alert email, exactly", async () => {
       "About $12,345 a year could be saved.",
       URL_,
       "You asked to be told when a price change would move this report. We keep that request with your email; price-change emails are not automated yet.",
-      "You asked for this at rightsize.example. We will not email you about anything else, except that a person at Meterline follows up by email if you asked for a call.",
+      "You asked for this at rightsize.example. We will not email you about anything else, except about the call, if you asked for one.",
     ].join("\n\n"),
   );
 });

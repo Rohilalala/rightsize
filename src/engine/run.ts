@@ -87,8 +87,9 @@ type Run = Omit<
   plan: Config;
 };
 
-// Lever order. Caching comes before batch because batched requests give up
-// caching, so batch must beat the cost that already includes caching.
+// Lever order. Caching comes before batch because, in a change, batched
+// requests get no cache prices, so batch must beat the cost that already
+// includes caching.
 const LEVERS: Lever[] = ["downgrade", "routing", "caching", "batch"];
 const all = (modelId: string): Allocation[] => [{ modelId, share: 1 }];
 
