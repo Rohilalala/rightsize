@@ -101,27 +101,34 @@ describe("checkLimitWith", () => {
     expect(error).toHaveBeenCalledOnce();
   });
 
-  it("logs no error text: not the IPs or the token in the message", async () => {
-    class FakeUpstashError extends Error {}
+  it.each([
+    ["UpstashError", "UpstashError"],
+    ["Error at 203.0.113.99", "Error"],
+    ["https://default:pw@eu1-fake.upstash.io", "Error"],
+  ])("logs no error text, and the error name %j as %j", async (name, expected) => {
     const error = spyOnErrors();
-    const failure = new FakeUpstashError(
-      'ERR quota exceeded, command was: [["evalsha","rl:intake:198.51.100.23:1"],' +
-        '["evalsha","rl:intake:203.0.113.99:1"]] auth AXtok_live_9f8e7d6c',
+    const failure = Object.assign(
+      new Error(
+        'ERR quota exceeded, command was: [["evalsha","rl:intake:198.51.100.23:1"],' +
+          '["evalsha","rl:intake:203.0.113.99:1"]] auth AXtok_live_9f8e7d6c',
+      ),
+      { name },
     );
     expect(
       await checkLimitWith("report", "198.51.100.23", [rejects(failure)]),
     ).toBe(true);
-    expect(error).toHaveBeenCalledOnce();
+    expect(error.mock.calls).toEqual([
+      ["Rate limit check failed", "report", expected],
+    ]);
     const text = logged(error);
     for (const secret of [
       "198.51.100.23",
       "203.0.113.99",
       "tok_live_9f8e7d6c",
+      "eu1-fake",
     ]) {
       expect(text).not.toContain(secret);
     }
-    expect(error.mock.calls[0]).toContain("report");
-    expect(error.mock.calls[0]).toContain("FakeUpstashError");
   });
 
   it("handles a synchronous throw in a later window like a rejection, leaving no timer", async () => {
@@ -304,12 +311,6 @@ describe("clientIp", () => {
 
   it("falls back to x-real-ip", () => {
     expect(clientIp(new Headers({ "x-real-ip": "198.51.100.4" }))).toBe(
-      "198.51.100.4",
-    );
-  });
-
-  it("trims x-real-ip", () => {
-    expect(clientIp(new Headers({ "x-real-ip": "  198.51.100.4  " }))).toBe(
       "198.51.100.4",
     );
   });

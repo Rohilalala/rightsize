@@ -70,15 +70,17 @@ export async function checkLimitWith(
     }
     return true;
   } catch (error) {
-    // Never log the error's message, stack, cause or properties: Upstash
-    // messages quote whole Redis commands, which can hold other users' IPs
-    // when requests share a pipeline.
+    // Never log the error's message, stack or cause: Upstash messages quote
+    // whole Redis commands, which can hold other users' IPs when requests
+    // share a pipeline. Only a name shaped like a class name is logged (the
+    // constructor name is minified in production builds).
+    const name = error instanceof Error ? error.name : undefined;
     const reason =
       error === TIMED_OUT
         ? "timeout"
-        : error instanceof Error
-          ? error.constructor.name
-          : typeof error;
+        : typeof name === "string" && /^[A-Z][A-Za-z]*Error$/.test(name)
+          ? name
+          : "Error";
     console.error("Rate limit check failed", kind, reason);
     return !failClosed;
   }
