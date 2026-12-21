@@ -25,12 +25,25 @@ const share = z.number().min(0).max(1);
 // No U+0000–U+001F or U+007F: Postgres text and jsonb cannot store U+0000.
 // biome-ignore lint/suspicious/noControlCharactersInRegex: matching them is the point
 const noControl = /^[^\u0000-\u001F\u007F]*$/;
-// No lone surrogate: not valid Unicode, so the database would reject it.
-const wellFormed = (s: string) => s.isWellFormed();
+// False when `s` has a lone surrogate, which is not valid Unicode and which
+// the database would reject. A loop, because String.prototype.isWellFormed
+// is missing in browsers before 2023 and this schema also runs in the form.
+export function isWellFormedText(s: string): boolean {
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if (c >= 0xdc00 && c <= 0xdfff) return false; // low with no high before it
+    if (c >= 0xd800 && c <= 0xdbff) {
+      const next = s.charCodeAt(i + 1); // NaN past the end
+      if (!(next >= 0xdc00 && next <= 0xdfff)) return false;
+      i++; // skip the low half of the pair
+    }
+  }
+  return true;
+}
 
 export const lineSchema = z.object({
-  id: z.string().min(1).max(64).regex(noControl).refine(wellFormed), // line IDs are 32–36 characters
-  label: z.string().max(LIMITS.label).regex(noControl).refine(wellFormed),
+  id: z.string().min(1).max(64).regex(noControl).refine(isWellFormedText), // line IDs are 32–36 characters
+  label: z.string().max(LIMITS.label).regex(noControl).refine(isWellFormedText),
   modelId: z.string().min(1),
   requestsPerMonth,
   inputTokens: z.int().min(0).max(LIMITS.inputTokens),

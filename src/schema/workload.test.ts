@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   draftWorkloadSchema,
+  isWellFormedText,
   leadSchema,
   lineSchema,
   type WorkloadLine,
@@ -156,5 +157,43 @@ describe("leadSchema", () => {
     const result = leadSchema.safeParse({ ...lead, email: "not-an-email" });
     expect(result.success).toBe(false);
     expect(result.error?.issues[0]?.path).toEqual(["email"]);
+  });
+});
+
+describe("isWellFormedText", () => {
+  it.each([
+    ["a lone high surrogate", false, "a\uD800b"],
+    ["a lone low surrogate", false, "a\uDC00b"],
+    ["a reversed pair", false, "\uDE00\uD83D"],
+    ["a high surrogate at the end", false, "ok\uD83D"],
+    ["a valid pair", true, "\uD83D\uDE00"],
+    ["an emoji joiner sequence", true, "\u{1F469}\u200D\u{1F4BB}"],
+    ["accents, Devanagari and CJK", true, "Café ग्राहक 客服"],
+    ["an empty string", true, ""],
+  ])("%s gives %s", (_, expected, s) => {
+    expect(isWellFormedText(s)).toBe(expected);
+  });
+
+  it("validation works where String.prototype.isWellFormed is missing", () => {
+    const original = Object.getOwnPropertyDescriptor(
+      String.prototype,
+      "isWellFormed",
+    );
+    Object.defineProperty(String.prototype, "isWellFormed", {
+      value: undefined,
+      configurable: true,
+      writable: true,
+    });
+    try {
+      expect(lineSchema.safeParse({ ...line, label: "a\uD800" }).success).toBe(
+        false,
+      );
+      expect(
+        lineSchema.safeParse({ ...line, label: "Support \u{1F916}" }).success,
+      ).toBe(true);
+    } finally {
+      if (original)
+        Object.defineProperty(String.prototype, "isWellFormed", original);
+    }
   });
 });
