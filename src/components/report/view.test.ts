@@ -1,7 +1,11 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 import { engineData } from "@/data";
+import type { EngineData, ModelPrice } from "@/data/types";
 import type { Totals } from "@/engine";
 import { type EngineResult, flagsFor, runEngine } from "@/engine";
+import { fixtureData } from "@/engine/fixture";
 import { candidates } from "@/engine/select";
 import {
   QUALITIES,
@@ -9,6 +13,7 @@ import {
   type Workload,
   type WorkloadLine,
 } from "@/schema/workload";
+import { Summary } from "./Summary";
 import {
   figureSize,
   formulas,
@@ -388,33 +393,84 @@ test("formulas: each step once per report, the shared pricing split off once", (
   expect(`${steps[0].text} ${shared.join(" ")}`).toBe(baseline);
 });
 
-// A lever's cut: its saving over the whole report ÷ the cost that reaches its
-// step (the lines' costEntering, summed). The engine's gauge is the
-// complement (1 − cut, "share already captured"); the tile shows the cut.
-test("leverCut: the share of the cost at a lever's step that the lever removes", () => {
-  const result = (saving: number, entering: number[]) =>
-    ({
-      totals: {
-        savings: { downgrade: saving, routing: 0, caching: 0, batch: 0 },
-      },
-      lines: entering.map((e) => ({
-        costEntering: { downgrade: e, routing: 0, caching: 0, batch: 0 },
-      })),
-    }) as unknown as EngineResult;
-  // Worked case 1: $2,450 off $2,800 reaching the model switch → 88%.
-  expect(leverCut(result(2_450, [2_800]), "downgrade")).toEqual({
-    share: 0.875,
-    pct: "88%",
-  });
+// A lever's cut: what its own step removed (the math trail's cost before and
+// after the step, summed over lines, never below 0 on a line) ÷ the cost
+// entering it. The tile's dollars stay the engine's settled saving.
+const stepResult = (
+  saving: number,
+  steps: { before: number; after: number }[] | null,
+  entering: number[],
+) =>
+  ({
+    totals: {
+      savings: { downgrade: saving, routing: 0, caching: 0, batch: 0 },
+    },
+    lines: entering.map((e, i) => ({
+      currentModelId: "a",
+      recommendedModelId: "a",
+      costEntering: { downgrade: e, routing: 0, caching: 0, batch: 0 },
+      math:
+        steps === null
+          ? [{ step: "downgrade", inputs: {} }]
+          : [
+              {
+                step: "downgrade",
+                inputs: { costBefore: steps[i].before, cost: steps[i].after },
+              },
+            ],
+    })),
+  }) as unknown as EngineResult;
+
+test("leverCut: the share of the cost entering a lever's step that the step removed", () => {
+  // Worked case 1: $2,450 off $2,800 at the model switch → 88%.
+  expect(
+    leverCut(
+      stepResult(2_450, [{ before: 2_800, after: 350 }], [2_800]),
+      "downgrade",
+    ),
+  ).toEqual({ kind: "cut", share: 0.875, pct: "88%", paysForSwitch: false });
   // Worked case 2: two lines, $300 off $700 + $300 → 30%.
-  expect(leverCut(result(300, [700, 300]), "downgrade")?.pct).toBe("30%");
-  // A real saving that rounds to 0% reads "under 1%"; nothing saved is null.
-  expect(leverCut(result(4, [1_000]), "downgrade")?.pct).toBe("under 1%");
-  expect(leverCut(result(0, [1_000]), "downgrade")).toBeNull();
-  expect(leverCut(result(1e-9, [1_000]), "downgrade")).toBeNull();
+  const two = stepResult(
+    300,
+    [
+      { before: 700, after: 500 },
+      { before: 300, after: 200 },
+    ],
+    [700, 300],
+  );
+  expect(leverCut(two, "downgrade")).toMatchObject({ pct: "30%" });
+  // Guards at both ends; a step that removed nothing is null.
+  expect(
+    leverCut(
+      stepResult(4, [{ before: 1_000, after: 996 }], [1_000]),
+      "downgrade",
+    ),
+  ).toMatchObject({ pct: "under 1%" });
+  expect(
+    leverCut(
+      stepResult(996, [{ before: 1_000, after: 4 }], [1_000]),
+      "downgrade",
+    ),
+  ).toMatchObject({ pct: "over 99%" });
+  expect(
+    leverCut(
+      stepResult(0, [{ before: 1_000, after: 1_000 }], [1_000]),
+      "downgrade",
+    ),
+  ).toBeNull();
 });
 
-test("leverCut is the complement of the engine's gauge on a real report", () => {
+test("leverCut falls back to saving ÷ cost entering for a stored report without step costs", () => {
+  expect(leverCut(stepResult(300, null, [1_000]), "downgrade")).toEqual({
+    kind: "cut",
+    share: 0.3,
+    pct: "30%",
+    paysForSwitch: false,
+  });
+  expect(leverCut(stepResult(0, null, [1_000]), "downgrade")).toBeNull();
+});
+
+test("leverCut is the complement of the engine's gauge on a report with no costlier switch", () => {
   const workload: Workload = {
     lines: [
       {
@@ -436,8 +492,153 @@ test("leverCut is the complement of the engine's gauge on a real report", () => 
   const r = runEngine(workload, engineData);
   for (const lever of ["downgrade", "routing"] as const) {
     const cut = leverCut(r, lever);
-    expect(cut, lever).not.toBeNull();
-    expect(cut?.share ?? 0).toBeCloseTo(1 - r.grade.gauges[lever], 9);
+    expect(cut?.kind, lever).toBe("cut");
+    expect(cut?.kind === "cut" ? cut.share : 0).toBeCloseTo(
+      1 - r.grade.gauges[lever],
+      9,
+    );
   }
   expect(leverCut(r, "batch")).toBeNull();
+});
+
+// The engine's costlier-switch case (run.test.ts): a switch from "cur" to
+// "mid" raises the cost from $320 to $352; routing then cuts $160 of it and
+// batch $88, and the engine settles the $32 into routing ($128), so the four
+// savings still sum to the total.
+const costlierSwitch = (() => {
+  const cur: ModelPrice = {
+    id: "cur",
+    provider: "openai",
+    name: "Cur",
+    role: "mid",
+    inputPerM: 2,
+    outputPerM: 6,
+    caching: { kind: "none" },
+    batchDiscount: null,
+    sourceUrl: "https://example.com/cur",
+    checkedOn: "2026-01-01",
+  };
+  const data: EngineData = {
+    ...fixtureData,
+    snapshot: {
+      ...fixtureData.snapshot,
+      models: [
+        ...fixtureData.snapshot.models.map((m) =>
+          m.id === "mid" ? { ...m, inputPerM: 2.2, outputPerM: 6.6 } : m,
+        ),
+        cur,
+      ],
+    },
+    tiers: [
+      ...fixtureData.tiers,
+      ...TASKS.map((task) => ({
+        modelId: "cur",
+        task,
+        tier: "B" as const,
+        sourceUrl: "https://example.com/cur",
+        judgment: false,
+      })),
+    ],
+  };
+  const workload: Workload = {
+    lines: [
+      {
+        id: "l",
+        label: "",
+        modelId: "cur",
+        requestsPerMonth: 100_000,
+        inputTokens: 1_000,
+        outputTokens: 200,
+        task: "classification",
+        quality: "good_enough",
+        cachedPrefixShare: 0,
+        batchableShare: 1,
+        usesCaching: false,
+        usesBatch: false,
+      },
+    ],
+  };
+  return { data, workload, result: runEngine(workload, data) };
+})();
+
+test("on a costlier switch, each tile says what its step did", () => {
+  const r = costlierSwitch.result;
+  expect(r.lines[0].recommendedModelId).toBe("mid");
+  expect(r.totals.savings).toEqual({
+    downgrade: 0,
+    routing: expect.closeTo(128, 6),
+    caching: 0,
+    batch: expect.closeTo(88, 6),
+  });
+  // The switch raised the cost; later steps paid it back.
+  expect(leverCut(r, "downgrade")).toEqual({ kind: "costlier-switch" });
+  // Routing's own step cut $160 of $352: 45%, though its settled saving is
+  // $128, so part of it pays for the switch.
+  expect(leverCut(r, "routing")).toEqual({
+    kind: "cut",
+    share: expect.closeTo(160 / 352, 9),
+    pct: "45%",
+    paysForSwitch: true,
+  });
+  expect(leverCut(r, "caching")).toBeNull();
+  expect(leverCut(r, "batch")).toMatchObject({
+    pct: "46%",
+    paysForSwitch: false,
+  });
+});
+
+// The tiles' words, rendered as the report renders them (Summary.tsx).
+const tiles = (result: EngineResult, workload: Workload) =>
+  renderToStaticMarkup(
+    createElement(Summary, { result, workload, idPrefix: "report-X" }),
+  )
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ");
+
+test("the lever tiles say what each number is: the default example", () => {
+  const workload: Workload = {
+    lines: [
+      {
+        id: "a",
+        label: "",
+        modelId: "gpt-6.3-astra",
+        requestsPerMonth: 100_000,
+        inputTokens: 1_500,
+        outputTokens: 400,
+        task: "chat",
+        quality: "good_enough",
+        cachedPrefixShare: 0,
+        batchableShare: 0,
+        usesCaching: false,
+        usesBatch: false,
+      },
+    ],
+  };
+  const text = tiles(runEngine(workload, engineData), workload);
+  expect(text).toContain(
+    "Model switch Still to save $2,450 /month Cuts 88% of the cost at this step",
+  );
+  expect(text).toContain(
+    "Routing Still to save $78.75 /month Cuts 23% of the cost at this step",
+  );
+  expect(text).toContain("Caching Still to save — none Nothing left to gain");
+  expect(text).toContain("Batch Still to save — none Nothing left to gain");
+  expect(text).not.toMatch(
+    /captured|pays for the model switch|switch costs more/,
+  );
+});
+
+test("the lever tiles say what each number is: a costlier switch paid back later", () => {
+  const text = tiles(costlierSwitch.result, costlierSwitch.workload);
+  expect(text).toContain(
+    "Model switch Still to save — none The switch costs more at this step; later steps pay it back.",
+  );
+  expect(text).toContain(
+    "Routing Still to save $128 /month Cuts 45% of the cost at this step Part of this pays for the model switch.",
+  );
+  expect(text).toContain("Caching Still to save — none Nothing left to gain");
+  expect(text).toContain(
+    "Batch Still to save $88.00 /month Cuts 46% of the cost at this step",
+  );
+  expect(text.match(/Part of this pays/g)).toHaveLength(1);
 });

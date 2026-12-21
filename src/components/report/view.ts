@@ -210,20 +210,59 @@ export function sourceLink(
   };
 }
 
-// What a lever removes from the cost that reaches its step, over the whole
-// report: its monthly saving ÷ the lines' cost entering it (the engine's
-// costEntering; its grade gauge is the complement, 1 − this). Null when the
-// lever saves nothing; a real share that rounds to 0% reads "under 1%".
-export function leverCut(
-  result: EngineResult,
-  lever: Lever,
-): { share: number; pct: string } | null {
+// What a lever's own step removed, over the whole report: on each line the
+// cost entering the step minus the cost after it (the math trail's
+// costBefore and cost, never below 0 on a line), summed, ÷ the cost entering
+// it. The tile's dollars stay the engine's settled saving, which can be
+// smaller where part of the step pays for a costlier model switch
+// (`paysForSwitch`). A switch that raised the cost at its own step, paid back
+// by later levers (the engine recommends no other kind), is
+// "costlier-switch". A stored report whose steps carry no costs falls back to
+// saving ÷ cost entering. A share that rounds to 0% or 100% reads "under 1%"
+// or "over 99%"; null when the step removed nothing.
+export type LeverCut =
+  | { kind: "cut"; share: number; pct: string; paysForSwitch: boolean }
+  | { kind: "costlier-switch" }
+  | null;
+export function leverCut(result: EngineResult, lever: Lever): LeverCut {
   const saving = result.totals.savings[lever];
-  if (isZeroUsd(saving)) return null;
   const entering = result.lines.reduce((s, l) => s + l.costEntering[lever], 0);
-  const share = entering > 0 ? Math.min(Math.max(saving / entering, 0), 1) : 0;
+  const steps = result.lines.map((l) => {
+    const step = l.math.find((m) => m.step === lever);
+    const before = step?.inputs.costBefore;
+    const after = step?.inputs.cost;
+    if (!step) return { drop: 0, raised: false, switched: false };
+    if (typeof before !== "number" || typeof after !== "number") return null;
+    return {
+      drop: Math.max(before - after, 0),
+      raised: after > before,
+      switched: l.recommendedModelId !== l.currentModelId,
+    };
+  });
+  const known = steps.every((s) => s !== null);
+  const drop = known
+    ? steps.reduce((sum, s) => sum + (s?.drop ?? 0), 0)
+    : saving;
+  if (isZeroUsd(drop))
+    return lever === "downgrade" &&
+      isZeroUsd(saving) &&
+      steps.some((s) => s?.raised && s.switched)
+      ? { kind: "costlier-switch" }
+      : null;
+  const share = entering > 0 ? Math.min(Math.max(drop / entering, 0), 1) : 0;
   const rounded = Math.round(share * 100);
-  return { share, pct: rounded === 0 ? "under 1%" : `${rounded}%` };
+  const pct =
+    rounded === 0
+      ? "under 1%"
+      : rounded === 100 && share < 1
+        ? "over 99%"
+        : `${rounded}%`;
+  return {
+    kind: "cut",
+    share,
+    pct,
+    paysForSwitch: known && drop - saving > 0.005,
+  };
 }
 
 // The workload line a result line came from: the same index if its ID

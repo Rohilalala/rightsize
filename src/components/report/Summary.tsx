@@ -29,10 +29,13 @@ const tile = (content: ReactNode, wide = false) => (
   </div>
 );
 
-// A lever: its name in its colour, what it still saves a month, and a thin
-// track (the meter's) filled to the share of the cost reaching its step that
-// it removes, with those words ("Cuts 88% of the cost at this step"). A
-// lever that saves nothing shows an empty track and "Nothing left to gain".
+// A lever: its name in its colour, what it still saves a month (the engine's
+// settled saving, so the four tiles sum to the total), and a thin track (the
+// meter's) filled to the share of the cost reaching its step that the step
+// removes, with those words (leverCut in view.ts). Where part of that step
+// pays for a costlier model switch, one more line says so; the switch's own
+// tile then says it costs more at its step. A lever that removes nothing
+// shows an empty track and "Nothing left to gain".
 function LeverTile(props: {
   lever: Lever;
   saving: number;
@@ -65,12 +68,14 @@ function LeverTile(props: {
       >
         <div
           className={`h-full rounded-[inherit] ${LEVER_BG[lever]}`}
-          style={{ width: `${(cut?.share ?? 0) * 100}%` }}
+          style={{ width: `${cut?.kind === "cut" ? cut.share * 100 : 0}%` }}
         />
       </div>
       <p className="mt-2 text-xs text-muted">
         {cut === null ? (
           "Nothing left to gain"
+        ) : cut.kind === "costlier-switch" ? (
+          "The switch costs more at this step; later steps pay it back."
         ) : (
           <>
             Cuts <span className="font-mono tabular-nums">{cut.pct}</span> of
@@ -78,6 +83,11 @@ function LeverTile(props: {
           </>
         )}
       </p>
+      {cut?.kind === "cut" && cut.paysForSwitch && (
+        <p className="mt-1 text-xs text-muted">
+          Part of this pays for the model switch.
+        </p>
+      )}
     </>
   );
 }
