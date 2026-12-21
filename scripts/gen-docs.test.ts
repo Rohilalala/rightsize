@@ -123,8 +123,9 @@ test("Assumptions names every model whose cache minimum or lifetime is assumed, 
   }
   expect(assumptions).toContain("1,024 tokens");
   expect(assumptions).toContain(
-    "An assumption can therefore only lower the saving shown, never raise it.",
+    "So an open value never makes today's bill look higher than its lowest reading, but an alternative can still turn out dearer than shown",
   );
+  expect(assumptions).not.toMatch(/never raise/);
   expect(assumptions).not.toMatch(/understates caching savings/);
 });
 
