@@ -152,6 +152,18 @@ test("saveLead checks the lead limit and the email limits, keyed by the client's
   expect(h.checkEmailTo.mock.calls).toEqual([["ana@example.com"]]);
 });
 
+test("an unknown report ID is invalid: nothing saved, nothing deferred", async () => {
+  h.getReport.mockResolvedValue(null);
+  const { saveLead } = await load();
+  await expect(saveLead(lead)).resolves.toEqual({
+    ok: false,
+    error: "invalid",
+  });
+  expect(h.getReport).toHaveBeenCalledWith(ID);
+  expect(h.saveLead).not.toHaveBeenCalled();
+  expect(h.after).not.toHaveBeenCalled();
+});
+
 test.each([
   true,
   false,

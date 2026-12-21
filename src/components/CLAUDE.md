@@ -1,10 +1,10 @@
 # components
 
 ## Purpose
-Client UI. `form/` is the workload form: `Calculator` owns the draft and local storage, `WorkloadForm` and `LineEditor` render it, and `draft.ts` / `saved.ts` hold the pure logic. `report/LeadForm.tsx` is the email capture shown below a report's results.
+Client UI. `form/` is the workload form: `Calculator` owns the draft and local storage, `WorkloadForm` and `LineEditor` render it, and `draft.ts` / `saved.ts` hold the pure logic. `report/LeadForm.tsx` is the email capture shown below a report's results; `report/leadOutcome.ts` holds its pure parts (the form → action input, the email check, the answer → what is shown).
 
 ## Run / test
-- `npx vitest run src/components` — pure helper tests, plus `report/LeadForm.test.ts`, which checks the server-rendered markup with `react-dom/server` (no DOM library)
+- `npx vitest run src/components` — pure helper tests (`report/leadOutcome.test.ts` among them), plus `report/LeadForm.test.ts`, which checks the server-rendered markup with `react-dom/server` (no DOM library). Focus moving and typed values surviving are browser-only checks, listed for the planned Playwright end-to-end test.
 - `npm run dev` — check the form in a browser at `/`
 
 ## Debug

@@ -156,6 +156,16 @@ describe("checkLimitWith", () => {
     expect(error).toHaveBeenCalledOnce();
   });
 
+  // An empty list checks nothing: a fail-closed kind must refuse it, as it
+  // refuses an unconfigured limiter.
+  it.each([
+    ["intake", false],
+    ["email_ip", false],
+    ["report", true],
+  ] as const)("with no limiters at all, %s answers %s", async (kind, expected) => {
+    expect(await checkLimitWith(kind, IP, [])).toBe(expected);
+  });
+
   it("allows a report when rate limiting is not configured", async () => {
     expect(await checkLimitWith("report", IP, null)).toBe(true);
   });

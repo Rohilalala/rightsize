@@ -4,10 +4,14 @@ import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { saveLead } from "@/app/actions";
 import { aria, Check, control, Field } from "@/components/form/Field";
-import { leadSchema } from "@/schema/workload";
+import {
+  emailProblem,
+  leadFrom,
+  leadOutcome,
+  type Outcome,
+} from "./leadOutcome";
 
 type Variant = "save_report" | "price_alert";
-type Result = Awaited<ReturnType<typeof saveLead>>;
 
 const COPY: Record<
   Variant,
@@ -33,13 +37,6 @@ const SPEND_BANDS = [
   ["10k-50k", "$10,000 to $50,000"],
   ["50k+", "Over $50,000"],
 ] as const;
-
-const FAILURE: Record<Extract<Result, { ok: false }>["error"], string> = {
-  invalid: "Check the fields and try again.",
-  rate_limited: "Too many attempts from this network. Try again in an hour.",
-  server:
-    "Something went wrong on our side. Your report link still works; try again in a minute.",
-};
 
 const button =
   "min-h-11 rounded-lg px-5 font-medium transition-[color,background-color] duration-150 motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50";
@@ -69,7 +66,7 @@ export function LeadForm(props: {
   const inFlight = useRef(false); // state lags a fast double submit; this does not
   const [emailError, setEmailError] = useState<string>();
   const [formError, setFormError] = useState<string>();
-  const [done, setDone] = useState<{ call: boolean }>();
+  const [done, setDone] = useState<{ message: string; call: boolean }>();
   const emailInput = useRef<HTMLInputElement>(null);
   const confirmation = useRef<HTMLOutputElement>(null);
   const alert = useRef<HTMLParagraphElement>(null);
@@ -78,48 +75,38 @@ export function LeadForm(props: {
     if (done) confirmation.current?.focus();
   }, [done]);
 
+  // Shows an outcome (leadOutcome.ts). An error is rendered first, so the
+  // element that then takes focus is announced with its message.
+  function show(outcome: Outcome, call: boolean) {
+    if (outcome.kind === "success")
+      return setDone({ message: outcome.message, call });
+    const toEmail = outcome.focus === "email";
+    flushSync(() => {
+      setEmailError(toEmail ? outcome.message : undefined);
+      setFormError(toEmail ? undefined : outcome.message);
+    });
+    (toEmail ? emailInput : alert).current?.focus();
+  }
+
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (inFlight.current) return;
-    const form = new FormData(e.currentTarget);
-    const text = (name: string) => String(form.get(name) ?? "");
-    const email = text("email").trim();
-    if (!leadSchema.shape.email.safeParse(email).success) {
-      // Render the error first, so the focused field is announced with it.
-      flushSync(() => {
-        setEmailError("Enter a valid email address");
-        setFormError(undefined);
-      });
-      emailInput.current?.focus();
-      return;
-    }
+    const call = offerCall && wantsCall;
+    const lead = leadFrom(new FormData(e.currentTarget), {
+      reportId,
+      kind: variant,
+      wantsCall: call,
+    });
+    const problem = emailProblem(lead.email);
+    if (problem) return show(problem, call);
     setEmailError(undefined);
     setFormError(undefined);
     inFlight.current = true;
     setSending(true);
-    const call = offerCall && wantsCall;
-    let result: Result;
-    try {
-      result = await action({
-        email,
-        company: text("company"),
-        role: text("role"),
-        spendBand: text("spendBand") || undefined,
-        kind: variant,
-        wantsCall: call,
-        reportId,
-        website: text("rs_extra"), // the honeypot
-      });
-    } catch {
-      result = { ok: false, error: "server" }; // offline, or the request failed
-    }
+    const outcome = await leadOutcome(() => action(lead));
     inFlight.current = false;
     setSending(false);
-    if (result.ok) return setDone({ call });
-    // Render the message first, so focusing it announces it.
-    const message = FAILURE[result.error];
-    flushSync(() => setFormError(message));
-    alert.current?.focus();
+    show(outcome, call);
   }
 
   return (
@@ -143,12 +130,7 @@ export function LeadForm(props: {
       >
         {done && (
           <span className="flex flex-col gap-1 rounded-lg bg-accent-tint p-4">
-            {/* One message, true whatever the email does: the answer never
-                says whether the address was already stored or was emailed. */}
-            <span className="font-medium">
-              Saved. We are emailing you the link now. If it does not arrive,
-              this page's address is your report, so keep it.
-            </span>
+            <span className="font-medium">{done.message}</span>
             {done.call &&
               (meetingUrl ? (
                 <a

@@ -84,7 +84,8 @@ export async function checkLimitWith(
   limiters: Limiter[] | null,
 ): Promise<boolean> {
   const { failClosed } = LIMITS_BY_KIND[kind];
-  if (!limiters) return !failClosed;
+  // Nothing to check (unconfigured, or an empty list): a fail-closed kind refuses.
+  if (!limiters?.length) return !failClosed;
   const key = `${kind}:${subject}`;
   try {
     for (const limiter of limiters) {
