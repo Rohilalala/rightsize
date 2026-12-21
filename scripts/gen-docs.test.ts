@@ -72,7 +72,7 @@ test("each model's block shows its cache minimum, long-prompt band and context w
       c.minPrefixTokens === undefined
         ? []
         : [
-            `- Minimum cacheable prefix: ${n(c.minPrefixTokens)} tokens${c.minPrefixAssumed ? ", assumed (none is published)" : ""} — ${c.minPrefixSourceUrl} — ${date}`,
+            `- Minimum cacheable prefix: ${n(c.minPrefixTokens)} tokens${c.minPrefixAssumed ? ", assumed (none is published)" : c.minPrefixOf === "unclear" ? ", worded both per request and per prefix" : ""} — ${c.minPrefixSourceUrl} — ${date}`,
           ],
     );
     expect(linesOf(block, /^- Long-prompt price band: /), m.id).toEqual(
@@ -82,24 +82,50 @@ test("each model's block shows its cache minimum, long-prompt band and context w
             `- Long-prompt price band: above ${n(m.longPromptAbove)} input tokens a request — ${m.longPromptSourceUrl} — ${date}`,
           ],
     );
+    const label = m.contextIsInputLimit
+      ? " (published as the input token limit)"
+      : m.contextPublishedAs
+        ? ` (published as "${m.contextPublishedAs}", rounded)`
+        : "";
     expect(linesOf(block, /^- Context window: /), m.id).toEqual(
       m.contextWindow === undefined
         ? []
         : [
-            `- Context window: ${n(m.contextWindow)} tokens — ${m.contextSourceUrl} — ${date}`,
+            `- Context window: ${n(m.contextWindow)} tokens${label} — ${m.contextSourceUrl} — ${date}`,
+          ],
+    );
+    expect(linesOf(block, /^- Maximum input: /), m.id).toEqual(
+      m.maxInputTokens === undefined
+        ? []
+        : [
+            `- Maximum input: ${n(m.maxInputTokens)} tokens — ${m.maxInputSourceUrl} — ${date}`,
+          ],
+    );
+    expect(linesOf(block, /^- Caching on batched requests: /), m.id).toEqual(
+      c.withBatch === undefined
+        ? []
+        : [
+            `- Caching on batched requests: ${{ combines: "the two discounts combine", unstated: "not stated", separate: "the two discounts do not combine" }[c.withBatch]} — ${c.withBatchSourceUrl} — ${date}`,
           ],
     );
   }
 });
 
-test("Assumptions names every model whose cache minimum is assumed", () => {
+test("Assumptions names every model whose cache minimum or lifetime is assumed, and states the rule", () => {
   const assumptions = pricing.slice(pricing.indexOf("## Assumptions"));
-  const assumed = engineData.snapshot.models.filter(
-    (m) => m.caching.minPrefixAssumed,
-  );
-  expect(assumed.length).toBeGreaterThan(0);
-  for (const m of assumed) expect(assumptions, m.id).toContain(m.name);
+  const { models } = engineData.snapshot;
+  for (const assumed of [
+    models.filter((m) => m.caching.minPrefixAssumed),
+    models.filter((m) => m.caching.ttlAssumed),
+  ]) {
+    expect(assumed.length).toBeGreaterThan(0);
+    for (const m of assumed) expect(assumptions, m.id).toContain(m.name);
+  }
   expect(assumptions).toContain("1,024 tokens");
+  expect(assumptions).toContain(
+    "An assumption can therefore only lower the saving shown, never raise it.",
+  );
+  expect(assumptions).not.toMatch(/understates caching savings/);
 });
 
 test("PRICING_SOURCES.md has the six provider headings in order, then Assumptions", () => {

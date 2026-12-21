@@ -10,9 +10,11 @@ Every price the engine uses is listed below with the official page it was read f
 - Prompt caching: write $10.00 / read $0.40 per 1M tokens — https://developers.openai.com/api/docs/guides/prompt-caching — checked 2026-12-20
 - Caching details: automatic; cache lifetime 1800 s
 - Minimum cacheable prefix: 1,024 tokens — https://developers.openai.com/api/docs/guides/prompt-caching — checked 2026-12-21
+- Caching on batched requests: the two discounts combine — https://developers.openai.com/api/docs/pricing — checked 2026-12-21
 - Batch: 50% off — https://developers.openai.com/api/docs/models/gpt-6.3-astra — checked 2026-12-20
 - Long-prompt price band: above 272,000 input tokens a request — https://developers.openai.com/api/docs/pricing — checked 2026-12-21
 - Context window: 1,050,000 tokens — https://developers.openai.com/api/docs/models/gpt-6.3-astra — checked 2026-12-21
+- Maximum input: 922,000 tokens — https://developers.openai.com/api/docs/models/gpt-6.3-astra — checked 2026-12-21
 - Note: Requests over 272,000 input tokens are billed entirely at Long rates (2x input, cached input and cache writes; 1.5x output), and the model page caps input at 922,000 tokens within the 1,050,000-token context window.
 
 ### GPT-6.2 Sol
@@ -21,9 +23,11 @@ Every price the engine uses is listed below with the official page it was read f
 - Prompt caching: write $2.50 / read $0.10 per 1M tokens — https://developers.openai.com/api/docs/guides/prompt-caching — checked 2026-12-20
 - Caching details: automatic; cache lifetime 1800 s
 - Minimum cacheable prefix: 1,024 tokens — https://developers.openai.com/api/docs/guides/prompt-caching — checked 2026-12-21
+- Caching on batched requests: the two discounts combine — https://developers.openai.com/api/docs/pricing — checked 2026-12-21
 - Batch: 50% off — https://developers.openai.com/api/docs/models/gpt-6.2-sol — checked 2026-12-20
 - Long-prompt price band: above 272,000 input tokens a request — https://developers.openai.com/api/docs/pricing — checked 2026-12-21
 - Context window: 1,050,000 tokens — https://developers.openai.com/api/docs/models/gpt-6.2-sol — checked 2026-12-21
+- Maximum input: 922,000 tokens — https://developers.openai.com/api/docs/models/gpt-6.2-sol — checked 2026-12-21
 - Note: Requests over 272,000 input tokens are billed entirely at Long rates (2x input, cached input and cache writes; 1.5x output), and the model page caps input at 922,000 tokens within the 1,050,000-token context window.
 
 ### GPT-6.1 Terra
@@ -32,6 +36,7 @@ Every price the engine uses is listed below with the official page it was read f
 - Prompt caching: write $1.25 / read $0.05 per 1M tokens — https://developers.openai.com/api/docs/guides/prompt-caching — checked 2026-12-20
 - Caching details: automatic; cache lifetime 1800 s
 - Minimum cacheable prefix: 1,024 tokens — https://developers.openai.com/api/docs/guides/prompt-caching — checked 2026-12-21
+- Caching on batched requests: the two discounts combine — https://developers.openai.com/api/docs/pricing — checked 2026-12-21
 - Batch: 50% off — https://developers.openai.com/api/docs/pricing — checked 2026-12-20
 - Long-prompt price band: above 272,000 input tokens a request — https://developers.openai.com/api/docs/pricing — checked 2026-12-21
 - Context window: 1,050,000 tokens — https://developers.openai.com/api/docs/models/gpt-6.1-terra — checked 2026-12-21
@@ -43,6 +48,7 @@ Every price the engine uses is listed below with the official page it was read f
 - Prompt caching: write $0.125 / read $0.01 per 1M tokens — https://developers.openai.com/api/docs/guides/prompt-caching — checked 2026-12-20
 - Caching details: automatic; cache lifetime 1800 s
 - Minimum cacheable prefix: 1,024 tokens — https://developers.openai.com/api/docs/guides/prompt-caching — checked 2026-12-21
+- Caching on batched requests: the two discounts combine — https://developers.openai.com/api/docs/pricing — checked 2026-12-21
 - Batch: 50% off — https://developers.openai.com/api/docs/models/gpt-6-luna — checked 2026-12-20
 - Long-prompt price band: above 272,000 input tokens a request — https://developers.openai.com/api/docs/pricing — checked 2026-12-21
 - Context window: 1,050,000 tokens — https://developers.openai.com/api/docs/models/gpt-6-luna — checked 2026-12-21
@@ -54,6 +60,7 @@ Every price the engine uses is listed below with the official page it was read f
 - Prompt caching: write $2.50 / read $1.25 per 1M tokens — https://developers.openai.com/api/docs/guides/prompt-caching — checked 2026-12-20
 - Caching details: automatic; cache lifetime 300 s; no write premium
 - Minimum cacheable prefix: 1,024 tokens, assumed (none is published) — https://developers.openai.com/api/docs/guides/prompt-caching — checked 2026-12-21
+- Caching on batched requests: the two discounts do not combine — https://developers.openai.com/api/docs/pricing — checked 2026-12-21
 - Batch: 50% off — https://developers.openai.com/api/docs/guides/batch — checked 2026-12-20
 - Context window: 128,000 tokens — https://developers.openai.com/api/docs/models/gpt-4o — checked 2026-12-21
 - Shutdown date: 2027-01-14
@@ -65,6 +72,7 @@ Every price the engine uses is listed below with the official page it was read f
 - Prompt caching: write $0.15 / read $0.075 per 1M tokens — https://developers.openai.com/api/docs/guides/prompt-caching — checked 2026-12-20
 - Caching details: automatic; cache lifetime 300 s; no write premium
 - Minimum cacheable prefix: 1,024 tokens, assumed (none is published) — https://developers.openai.com/api/docs/guides/prompt-caching — checked 2026-12-21
+- Caching on batched requests: the two discounts do not combine — https://developers.openai.com/api/docs/pricing — checked 2026-12-21
 - Batch: 50% off — https://developers.openai.com/api/docs/guides/batch — checked 2026-12-20
 - Context window: 128,000 tokens — https://developers.openai.com/api/docs/models/gpt-4o-mini — checked 2026-12-21
 - Shutdown date: 2027-01-14
@@ -77,37 +85,41 @@ Every price the engine uses is listed below with the official page it was read f
 - Claude Fable 5.2 (`claude-fable-5-2`): input $8.00 / output $40.00 per 1M tokens — https://platform.claude.com/docs/en/about-claude/pricing#model-pricing — checked 2026-12-20
 - Prompt caching: write $10.00 / read $0.20 per 1M tokens — https://platform.claude.com/docs/en/build-with-claude/prompt-caching — checked 2026-12-20
 - Caching details: needs a code change; cache lifetime 300 s
-- Minimum cacheable prefix: 512 tokens — https://platform.claude.com/docs/en/build-with-claude/prompt-caching#cache-limitations — checked 2026-12-21
+- Minimum cacheable prefix: 512 tokens, worded both per request and per prefix — https://platform.claude.com/docs/en/build-with-claude/prompt-caching#cache-limitations — checked 2026-12-21
+- Caching on batched requests: the two discounts combine — https://platform.claude.com/docs/en/about-claude/pricing — checked 2026-12-21
 - Batch: 50% off — https://platform.claude.com/docs/en/about-claude/pricing#batch-processing — checked 2026-12-20
-- Context window: 1,000,000 tokens — https://platform.claude.com/docs/en/about-claude/models/overview — checked 2026-12-21
+- Context window: 1,000,000 tokens (published as "1M tokens", rounded) — https://platform.claude.com/docs/en/about-claude/models/overview — checked 2026-12-21
 
 ### Claude Opus 5.5
 
 - Claude Opus 5.5 (`claude-opus-5-5`): input $4.00 / output $20.00 per 1M tokens — https://platform.claude.com/docs/en/about-claude/pricing#model-pricing — checked 2026-12-20
 - Prompt caching: write $5.00 / read $0.20 per 1M tokens — https://platform.claude.com/docs/en/build-with-claude/prompt-caching — checked 2026-12-20
 - Caching details: needs a code change; cache lifetime 300 s
-- Minimum cacheable prefix: 512 tokens — https://platform.claude.com/docs/en/build-with-claude/prompt-caching#cache-limitations — checked 2026-12-21
+- Minimum cacheable prefix: 512 tokens, worded both per request and per prefix — https://platform.claude.com/docs/en/build-with-claude/prompt-caching#cache-limitations — checked 2026-12-21
+- Caching on batched requests: the two discounts combine — https://platform.claude.com/docs/en/about-claude/pricing — checked 2026-12-21
 - Batch: 50% off — https://platform.claude.com/docs/en/about-claude/pricing#batch-processing — checked 2026-12-20
-- Context window: 1,000,000 tokens — https://platform.claude.com/docs/en/about-claude/models/overview — checked 2026-12-21
+- Context window: 1,000,000 tokens (published as "1M tokens", rounded) — https://platform.claude.com/docs/en/about-claude/models/overview — checked 2026-12-21
 
 ### Claude Sonnet 5.5
 
 - Claude Sonnet 5.5 (`claude-sonnet-5-5`): input $2.00 / output $10.00 per 1M tokens — https://platform.claude.com/docs/en/about-claude/pricing#model-pricing — checked 2026-12-20
 - Prompt caching: write $2.50 / read $0.10 per 1M tokens — https://platform.claude.com/docs/en/build-with-claude/prompt-caching — checked 2026-12-20
 - Caching details: needs a code change; cache lifetime 300 s
-- Minimum cacheable prefix: 512 tokens — https://platform.claude.com/docs/en/build-with-claude/prompt-caching#cache-limitations — checked 2026-12-21
+- Minimum cacheable prefix: 512 tokens, worded both per request and per prefix — https://platform.claude.com/docs/en/build-with-claude/prompt-caching#cache-limitations — checked 2026-12-21
+- Caching on batched requests: the two discounts combine — https://platform.claude.com/docs/en/about-claude/pricing — checked 2026-12-21
 - Batch: 50% off — https://platform.claude.com/docs/en/about-claude/pricing#batch-processing — checked 2026-12-20
-- Context window: 1,000,000 tokens — https://platform.claude.com/docs/en/about-claude/models/overview — checked 2026-12-21
+- Context window: 1,000,000 tokens (published as "1M tokens", rounded) — https://platform.claude.com/docs/en/about-claude/models/overview — checked 2026-12-21
 
 ### Claude Haiku 5.5
 
 - Claude Haiku 5.5 (`claude-haiku-5-5`): input $0.10 / output $0.50 per 1M tokens — https://platform.claude.com/docs/en/about-claude/pricing#model-pricing — checked 2026-12-20
 - Prompt caching: write $0.125 / read $0.01 per 1M tokens — https://platform.claude.com/docs/en/build-with-claude/prompt-caching — checked 2026-12-20
 - Caching details: needs a code change; cache lifetime 300 s
-- Minimum cacheable prefix: 512 tokens — https://platform.claude.com/docs/en/build-with-claude/prompt-caching#cache-limitations — checked 2026-12-21
+- Minimum cacheable prefix: 512 tokens, worded both per request and per prefix — https://platform.claude.com/docs/en/build-with-claude/prompt-caching#cache-limitations — checked 2026-12-21
+- Caching on batched requests: the two discounts combine — https://platform.claude.com/docs/en/about-claude/pricing — checked 2026-12-21
 - Batch: 50% off — https://platform.claude.com/docs/en/about-claude/pricing#batch-processing — checked 2026-12-20
 - Long-prompt price band: above 100,000 input tokens a request — https://platform.claude.com/docs/en/about-claude/pricing#long-context-pricing — checked 2026-12-21
-- Context window: 1,000,000 tokens — https://platform.claude.com/docs/en/about-claude/models/overview — checked 2026-12-21
+- Context window: 1,000,000 tokens (published as "1M tokens", rounded) — https://platform.claude.com/docs/en/about-claude/models/overview — checked 2026-12-21
 - Note: Requests over 100,000 prompt tokens (cache reads and writes count) are billed at the higher band ($0.50 input, $0.05 cache read, $0.625 5-minute cache write, $2.50 output per 1M).
 
 ### Claude Sonnet 4.6 (older model)
@@ -115,18 +127,20 @@ Every price the engine uses is listed below with the official page it was read f
 - Claude Sonnet 4.6 (`claude-sonnet-4-6`): input $3.00 / output $15.00 per 1M tokens — https://platform.claude.com/docs/en/about-claude/pricing#model-pricing — checked 2026-12-20
 - Prompt caching: write $3.75 / read $0.30 per 1M tokens — https://platform.claude.com/docs/en/build-with-claude/prompt-caching — checked 2026-12-20
 - Caching details: needs a code change; cache lifetime 300 s
-- Minimum cacheable prefix: 1,024 tokens — https://platform.claude.com/docs/en/build-with-claude/prompt-caching#cache-limitations — checked 2026-12-21
+- Minimum cacheable prefix: 1,024 tokens, worded both per request and per prefix — https://platform.claude.com/docs/en/build-with-claude/prompt-caching#cache-limitations — checked 2026-12-21
+- Caching on batched requests: the two discounts combine — https://platform.claude.com/docs/en/about-claude/pricing — checked 2026-12-21
 - Batch: 50% off — https://platform.claude.com/docs/en/about-claude/pricing#batch-processing — checked 2026-12-20
-- Context window: 1,000,000 tokens — https://platform.claude.com/docs/en/about-claude/models/overview — checked 2026-12-21
+- Context window: 1,000,000 tokens (published as "1M tokens", rounded) — https://platform.claude.com/docs/en/about-claude/models/overview — checked 2026-12-21
 
 ### Claude Haiku 4.5 (older model)
 
 - Claude Haiku 4.5 (`claude-haiku-4-5-20251001`): input $1.00 / output $5.00 per 1M tokens — https://platform.claude.com/docs/en/about-claude/pricing#model-pricing — checked 2026-12-20
 - Prompt caching: write $1.25 / read $0.10 per 1M tokens — https://platform.claude.com/docs/en/build-with-claude/prompt-caching — checked 2026-12-20
 - Caching details: needs a code change; cache lifetime 300 s
-- Minimum cacheable prefix: 4,096 tokens — https://platform.claude.com/docs/en/build-with-claude/prompt-caching#cache-limitations — checked 2026-12-21
+- Minimum cacheable prefix: 4,096 tokens, worded both per request and per prefix — https://platform.claude.com/docs/en/build-with-claude/prompt-caching#cache-limitations — checked 2026-12-21
+- Caching on batched requests: the two discounts combine — https://platform.claude.com/docs/en/about-claude/pricing — checked 2026-12-21
 - Batch: 50% off — https://platform.claude.com/docs/en/about-claude/pricing#batch-processing — checked 2026-12-20
-- Context window: 200,000 tokens — https://platform.claude.com/docs/en/about-claude/models/overview — checked 2026-12-21
+- Context window: 200,000 tokens (published as "200K tokens", rounded) — https://platform.claude.com/docs/en/about-claude/models/overview — checked 2026-12-21
 
 ## Google
 
@@ -135,7 +149,8 @@ Every price the engine uses is listed below with the official page it was read f
 - Gemini Carbon (`gemini-4-carbon`): input $4.00 / output $20.00 per 1M tokens — https://aistudio.google.com/docs/pricing#gemini-4-carbon — checked 2026-12-20
 - Prompt caching: write $4.00 / read $0.20 per 1M tokens — https://aistudio.google.com/docs/caching#implicit-caching — checked 2026-12-20
 - Caching details: automatic; cache lifetime 300 s; no write premium
-- Minimum cacheable prefix: 4,096 tokens — https://aistudio.google.com/docs/caching#implicit-caching — checked 2026-12-21
+- Minimum cacheable prefix: 4,096 tokens, worded both per request and per prefix — https://aistudio.google.com/docs/caching#implicit-caching — checked 2026-12-21
+- Caching on batched requests: the two discounts combine — https://aistudio.google.com/docs/caching#implicit-caching — checked 2026-12-21
 - Batch: 50% off — https://aistudio.google.com/docs/batch-api — checked 2026-12-20
 - Context window: 1,048,576 tokens — https://aistudio.google.com/docs/models/gemini-4-carbon — checked 2026-12-21
 - Note: Cache lifetime not published; 300 s assumed (the shortest any provider documents).
@@ -145,7 +160,8 @@ Every price the engine uses is listed below with the official page it was read f
 - Gemini Neon (`gemini-4-neon`): input $3.00 / output $15.00 per 1M tokens — https://aistudio.google.com/docs/pricing#gemini-4-neon — checked 2026-12-20
 - Prompt caching: write $3.00 / read $0.15 per 1M tokens — https://aistudio.google.com/docs/caching#implicit-caching — checked 2026-12-20
 - Caching details: automatic; cache lifetime 300 s; no write premium
-- Minimum cacheable prefix: 4,096 tokens — https://aistudio.google.com/docs/caching#implicit-caching — checked 2026-12-21
+- Minimum cacheable prefix: 4,096 tokens, worded both per request and per prefix — https://aistudio.google.com/docs/caching#implicit-caching — checked 2026-12-21
+- Caching on batched requests: the two discounts combine — https://aistudio.google.com/docs/caching#implicit-caching — checked 2026-12-21
 - Batch: 50% off — https://aistudio.google.com/docs/batch-api — checked 2026-12-20
 - Context window: 1,048,576 tokens — https://aistudio.google.com/docs/models/gemini-4-neon — checked 2026-12-21
 - Note: Cache lifetime not published; 300 s assumed (the shortest any provider documents).
@@ -155,7 +171,8 @@ Every price the engine uses is listed below with the official page it was read f
 - Gemini Helium (`gemini-helium`): input $1.50 / output $7.50 per 1M tokens — https://aistudio.google.com/docs/pricing#gemini-helium — checked 2026-12-20
 - Prompt caching: write $1.50 / read $0.075 per 1M tokens — https://aistudio.google.com/docs/caching#implicit-caching — checked 2026-12-20
 - Caching details: automatic; cache lifetime 300 s; no write premium
-- Minimum cacheable prefix: 4,096 tokens — https://aistudio.google.com/docs/caching#implicit-caching — checked 2026-12-21
+- Minimum cacheable prefix: 4,096 tokens, worded both per request and per prefix — https://aistudio.google.com/docs/caching#implicit-caching — checked 2026-12-21
+- Caching on batched requests: the two discounts combine — https://aistudio.google.com/docs/caching#implicit-caching — checked 2026-12-21
 - Batch: 50% off — https://aistudio.google.com/docs/batch-api — checked 2026-12-20
 - Context window: 1,048,576 tokens — https://aistudio.google.com/docs/models/gemini-helium — checked 2026-12-21
 - Note: Cache lifetime not published; 300 s assumed (the shortest any provider documents).
@@ -165,9 +182,10 @@ Every price the engine uses is listed below with the official page it was read f
 - Gemini 3.5 Flash-Lite (`gemini-3.5-flash-lite`): input $0.30 / output $2.50 per 1M tokens — https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite — checked 2026-12-20
 - Prompt caching: write $0.30 / read $0.03 per 1M tokens — https://aistudio.google.com/docs/caching#implicit-caching — checked 2026-12-20
 - Caching details: automatic; cache lifetime 300 s; no write premium
-- Minimum cacheable prefix: 4,096 tokens — https://aistudio.google.com/docs/caching#limitations — checked 2026-12-21
+- Minimum cacheable prefix: 4,096 tokens, worded both per request and per prefix — https://aistudio.google.com/docs/caching#limitations — checked 2026-12-21
+- Caching on batched requests: the two discounts combine — https://aistudio.google.com/docs/batch-api — checked 2026-12-21
 - Batch: 50% off — https://aistudio.google.com/docs/batch-api — checked 2026-12-20
-- Context window: 1,048,576 tokens — https://aistudio.google.com/docs/models/gemini-3.5-flash-lite — checked 2026-12-21
+- Context window: 1,048,576 tokens (published as the input token limit) — https://aistudio.google.com/docs/models/gemini-3.5-flash-lite — checked 2026-12-21
 - Note: Cache lifetime not published; 300 s assumed (the shortest any provider documents).
 
 ### Gemini 3 Flash Preview (older model)
@@ -175,9 +193,10 @@ Every price the engine uses is listed below with the official page it was read f
 - Gemini 3 Flash Preview (`gemini-3-flash-preview`): input $0.50 / output $3.00 per 1M tokens — https://aistudio.google.com/docs/pricing#gemini-3-flash-preview — checked 2026-12-20
 - Prompt caching: write $0.50 / read $0.05 per 1M tokens — https://aistudio.google.com/docs/caching#implicit-caching — checked 2026-12-20
 - Caching details: automatic; cache lifetime 300 s; no write premium
-- Minimum cacheable prefix: 4,096 tokens — https://aistudio.google.com/docs/caching#limitations — checked 2026-12-21
+- Minimum cacheable prefix: 4,096 tokens, worded both per request and per prefix — https://aistudio.google.com/docs/caching#limitations — checked 2026-12-21
+- Caching on batched requests: the two discounts combine — https://aistudio.google.com/docs/batch-api — checked 2026-12-21
 - Batch: 50% off — https://aistudio.google.com/docs/batch-api — checked 2026-12-20
-- Context window: 1,048,576 tokens — https://aistudio.google.com/docs/models/gemini-3-flash-preview — checked 2026-12-21
+- Context window: 1,048,576 tokens (published as the input token limit) — https://aistudio.google.com/docs/models/gemini-3-flash-preview — checked 2026-12-21
 - Note: Cache lifetime not published; 300 s assumed (the shortest any provider documents).
 
 ### Gemini 2.5 Flash-Lite (older model)
@@ -185,9 +204,10 @@ Every price the engine uses is listed below with the official page it was read f
 - Gemini 2.5 Flash-Lite (`gemini-2.5-flash-lite`): input $0.10 / output $0.40 per 1M tokens — https://aistudio.google.com/docs/pricing#gemini-2.5-flash-lite — checked 2026-12-20
 - Prompt caching: write $0.10 / read $0.01 per 1M tokens — https://aistudio.google.com/docs/caching#implicit-caching — checked 2026-12-20
 - Caching details: automatic; cache lifetime 300 s; no write premium
-- Minimum cacheable prefix: 2,048 tokens — https://aistudio.google.com/docs/caching#limitations — checked 2026-12-21
+- Minimum cacheable prefix: 2,048 tokens, worded both per request and per prefix — https://aistudio.google.com/docs/caching#limitations — checked 2026-12-21
+- Caching on batched requests: the two discounts combine — https://aistudio.google.com/docs/batch-api — checked 2026-12-21
 - Batch: 50% off — https://aistudio.google.com/docs/batch-api — checked 2026-12-20
-- Context window: 1,048,576 tokens — https://aistudio.google.com/docs/models/gemini-2.5-flash-lite — checked 2026-12-21
+- Context window: 1,048,576 tokens (published as the input token limit) — https://aistudio.google.com/docs/models/gemini-2.5-flash-lite — checked 2026-12-21
 - Note: Cache lifetime not published; 300 s assumed (the shortest any provider documents).
 
 ## Mistral
@@ -198,6 +218,7 @@ Every price the engine uses is listed below with the official page it was read f
 - Prompt caching: write $0.70 / read $0.07 per 1M tokens — https://docs.mistral.ai/inference/conversations/advanced/prompt-caching — checked 2026-12-20
 - Caching details: needs a code change; cache lifetime 300 s; no write premium
 - Minimum cacheable prefix: 64 tokens — https://docs.mistral.ai/inference/conversations/advanced/prompt-caching — checked 2026-12-21
+- Caching on batched requests: not stated — https://docs.mistral.ai/inference/batch-processing — checked 2026-12-21
 - Batch: 50% off — https://docs.mistral.ai/inference/batch-processing — checked 2026-12-20
 - Context window: 1,000,000 tokens — https://docs.mistral.ai/models/mistral-large-4-0 — checked 2026-12-21
 - Note: Cache lifetime not published; 300 s assumed (the shortest any provider documents).
@@ -245,7 +266,7 @@ Every price the engine uses is listed below with the official page it was read f
 - Caching details: automatic; cache lifetime 300 s; no write premium
 - Minimum cacheable prefix: 1,024 tokens, assumed (none is published) — https://api-docs.deepseek.com/guides/kv_cache/ — checked 2026-12-21
 - Batch: not available
-- Context window: 1,000,000 tokens — https://api-docs.deepseek.com/quick_start/pricing — checked 2026-12-21
+- Context window: 1,000,000 tokens (published as "1M", rounded) — https://api-docs.deepseek.com/quick_start/pricing — checked 2026-12-21
 - Note: Peak-hour rates (off-peak is half); cache lifetime not published, 300 s assumed (the shortest any provider documents); minimum cacheable prefix not published, 1,024 tokens assumed.
 
 ### DeepSeek-V4.1-Flash
@@ -255,7 +276,7 @@ Every price the engine uses is listed below with the official page it was read f
 - Caching details: automatic; cache lifetime 300 s; no write premium
 - Minimum cacheable prefix: 1,024 tokens, assumed (none is published) — https://api-docs.deepseek.com/guides/kv_cache/ — checked 2026-12-21
 - Batch: not available
-- Context window: 1,000,000 tokens — https://api-docs.deepseek.com/quick_start/pricing — checked 2026-12-21
+- Context window: 1,000,000 tokens (published as "1M", rounded) — https://api-docs.deepseek.com/quick_start/pricing — checked 2026-12-21
 - Note: Peak-hour rates (off-peak is half); cache lifetime not published, 300 s assumed (the shortest any provider documents); minimum cacheable prefix not published, 1,024 tokens assumed.
 
 ### DeepSeek-V4-Flash (older model)
@@ -265,7 +286,7 @@ Every price the engine uses is listed below with the official page it was read f
 - Caching details: automatic; cache lifetime 300 s; no write premium
 - Minimum cacheable prefix: 1,024 tokens, assumed (none is published) — https://api-docs.deepseek.com/guides/kv_cache/ — checked 2026-12-21
 - Batch: not available
-- Context window: 1,000,000 tokens — https://api-docs.deepseek.com/quick_start/pricing — checked 2026-12-21
+- Context window: 1,000,000 tokens (published as "1M", rounded) — https://api-docs.deepseek.com/quick_start/pricing — checked 2026-12-21
 - Note: Retired model whose ID is served by DeepSeek-V4.1-Flash-1214 at Flash peak-hour rates (off-peak is half); cache lifetime not published, 300 s assumed (the shortest any provider documents); minimum cacheable prefix not published, 1,024 tokens assumed.
 
 ## Open-weight (hosted on Together)
@@ -301,5 +322,8 @@ Every price the engine uses is listed below with the official page it was read f
 
 - Meterline committed-capacity discount: a flat 20%. This is an assumption stated in the project brief, not a published price.
 - Prices are each provider's standard real-time rate at the base prompt-size band. Where a provider charges more above a prompt length, the model's Long-prompt price band line gives the threshold. The engine never recommends a model, routes to it or lists it as an option for a line whose prompts are past its threshold. A current model past its threshold is priced at its base rate, and the report says that line's cost and savings are understated.
-- Where a provider does not publish a cache lifetime, the engine takes it as 300 s, the shortest lifetime any provider documents. A shorter lifetime means fewer cache hits, so this understates caching savings rather than overstating them.
-- A prefix shorter than a model's minimum cacheable prefix gets no caching. Where a provider publishes no minimum (GPT-4o, GPT-4o mini, DeepSeek-V4-Pro, DeepSeek-V4.1-Flash, DeepSeek-V4-Flash, Muse Spark Open 816B A42B, and Muse Glimmer 30B), the engine takes it as 1,024 tokens, OpenAI's published minimum for its current models and within the 64 to 4,096 tokens the other providers publish. Assuming a minimum understates caching savings rather than overstating them.
+- A line whose requests do not fit today's model (its context window, or its maximum input where the page gives one) gets no recommendation and is left out of the totals and the grade. No model is recommended, routed to or listed for requests it does not fit.
+- Where a provider does not publish a value or words it two ways, today's setup is priced with the reading that makes today's bill lowest, and every alternative with a cautious one. An assumption can therefore only lower the saving shown, never raise it. The readings are below.
+- Minimum cacheable prefix. A prefix shorter than the minimum gets no caching. Where none is published (GPT-4o, GPT-4o mini, DeepSeek-V4-Pro, DeepSeek-V4.1-Flash, DeepSeek-V4-Flash, Muse Spark Open 816B A42B, and Muse Glimmer 30B), today's setup has no minimum and an alternative takes 1,024 tokens, OpenAI's published minimum for its current models and within the 64 to 4,096 tokens the other providers publish. Where the page words it both per request and per prefix (Anthropic and Google), today's setup counts the whole request's input tokens and an alternative counts only the prefix.
+- Cache lifetime. Where no fixed lifetime is published (GPT-4o, GPT-4o mini, Gemini Carbon, Gemini Neon, Gemini Helium, Gemini 3.5 Flash-Lite, Gemini 3 Flash Preview, Gemini 2.5 Flash-Lite, Mistral Large 4, DeepSeek-V4-Pro, DeepSeek-V4.1-Flash, DeepSeek-V4-Flash, Muse Spark Open 816B A42B, and Muse Glimmer 30B), today's setup counts every request as a cache hit and an alternative takes 300 s, the shortest lifetime any provider documents.
+- Caching on batched requests. Today's setup gets cache prices on its batched requests where the provider documents that the two discounts combine or does not say, never where it says they do not; each model's line above gives which. An alternative never gets cache prices on batched requests.
