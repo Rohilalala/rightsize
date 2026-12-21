@@ -8,12 +8,11 @@ import { Figure } from "./Headline";
 import { Money } from "./Money";
 import { LEVER_BG, LEVER_TEXT } from "./Swatch";
 import {
-  capturedPct,
   figureSize,
-  gaugeShare,
   headline,
   LEVER_NAMES,
   LEVERS,
+  leverCut,
   verdict,
 } from "./view";
 
@@ -30,14 +29,16 @@ const tile = (content: ReactNode, wide = false) => (
   </div>
 );
 
-// A lever: its name in its colour, what is still to save with it a month,
-// and how much of it is already captured, as the meter's thin track. Each
-// number has its own words ("Still to save", "13% already captured", the old
-// gauges' phrase), so the share never reads as a share of the dollars; the
-// track only shows it.
-function LeverTile(props: { lever: Lever; saving: number; gauge: number }) {
-  const { lever, saving, gauge } = props;
-  const pct = capturedPct(gauge);
+// A lever: its name in its colour, what it still saves a month, and a thin
+// track (the meter's) filled to the share of the cost reaching its step that
+// it removes, with those words ("Cuts 88% of the cost at this step"). A
+// lever that saves nothing shows an empty track and "Nothing left to gain".
+function LeverTile(props: {
+  lever: Lever;
+  saving: number;
+  cut: ReturnType<typeof leverCut>;
+}) {
+  const { lever, saving, cut } = props;
   // Sized to the tile like the headline figures, so a long saving fits a
   // phone's half-width tile.
   const figure = isZeroUsd(saving) ? "—" : formatUsd(saving);
@@ -58,24 +59,22 @@ function LeverTile(props: { lever: Lever; saving: number; gauge: number }) {
           <span className="text-sm font-normal text-muted">/month</span>
         )}
       </p>
-      {/* Nothing left to gain draws an empty track: a full one would read
-          as a lever still to use. */}
       <div
         aria-hidden="true"
         className="mt-3 h-[5px] overflow-hidden rounded-[5px] bg-hairline"
       >
         <div
           className={`h-full rounded-[inherit] ${LEVER_BG[lever]}`}
-          style={{ width: `${pct === null ? 0 : gaugeShare(gauge) * 100}%` }}
+          style={{ width: `${(cut?.share ?? 0) * 100}%` }}
         />
       </div>
       <p className="mt-2 text-xs text-muted">
-        {pct === null ? (
+        {cut === null ? (
           "Nothing left to gain"
         ) : (
           <>
-            <span className="font-mono tabular-nums">{pct}</span> already
-            captured
+            Cuts <span className="font-mono tabular-nums">{cut.pct}</span> of
+            the cost at this step
           </>
         )}
       </p>
@@ -136,7 +135,7 @@ export function Summary(props: {
             <LeverTile
               lever={lever}
               saving={totals.savings[lever]}
-              gauge={grade.gauges[lever]}
+              cut={leverCut(result, lever)}
             />,
           ),
         })),

@@ -10,14 +10,13 @@ import {
   type WorkloadLine,
 } from "@/schema/workload";
 import {
-  capturedPct,
   figureSize,
   formulas,
-  gaugeShare,
   hasLeverSavings,
   headline,
   inputFor,
   leadFormFor,
+  leverCut,
   lineTitle,
   meterlineCase,
   modelName,
@@ -312,13 +311,6 @@ test("waterfallBars: six bars, each lever starting where the last one ended", ()
   });
 });
 
-test("capturedPct: a gauge as a percent, never 100% before nothing is left", () => {
-  expect(capturedPct(1)).toBeNull();
-  expect(capturedPct(0.55)).toBe("55%");
-  expect(capturedPct(0.998)).toBe("99%");
-  expect(capturedPct(0)).toBe("0%");
-});
-
 test("modelNamesFrom maps every model ID to its display name", () => {
   const names = modelNamesFrom(engineData.snapshot);
   expect(Object.keys(names)).toHaveLength(engineData.snapshot.models.length);
@@ -354,15 +346,6 @@ test("sourceLink: only a parseable https URL becomes a link", () => {
   expect(sourceLink("/relative/path")).toBeNull();
   expect(sourceLink("not a url")).toBeNull();
   expect(sourceLink("javascript:alert(1)")).toBeNull();
-});
-
-test("gaugeShare: clamped to 0…1, and a non-finite gauge counts as captured", () => {
-  expect(gaugeShare(0.55)).toBe(0.55);
-  expect(gaugeShare(-0.2)).toBe(0);
-  expect(gaugeShare(1.3)).toBe(1);
-  expect(gaugeShare(Number.NaN)).toBe(1);
-  expect(gaugeShare(Number.POSITIVE_INFINITY)).toBe(1);
-  expect(capturedPct(Number.NaN)).toBeNull();
 });
 
 test("inputFor: the workload line by ID, index first for repeated IDs", () => {
@@ -403,4 +386,58 @@ test("formulas: each step once per report, the shared pricing split off once", (
   expect(steps[5].text).toBe(meterline?.formula);
   const baseline = mixed.lines[0].math[0].formula;
   expect(`${steps[0].text} ${shared.join(" ")}`).toBe(baseline);
+});
+
+// A lever's cut: its saving over the whole report ÷ the cost that reaches its
+// step (the lines' costEntering, summed). The engine's gauge is the
+// complement (1 − cut, "share already captured"); the tile shows the cut.
+test("leverCut: the share of the cost at a lever's step that the lever removes", () => {
+  const result = (saving: number, entering: number[]) =>
+    ({
+      totals: {
+        savings: { downgrade: saving, routing: 0, caching: 0, batch: 0 },
+      },
+      lines: entering.map((e) => ({
+        costEntering: { downgrade: e, routing: 0, caching: 0, batch: 0 },
+      })),
+    }) as unknown as EngineResult;
+  // Worked case 1: $2,450 off $2,800 reaching the model switch → 88%.
+  expect(leverCut(result(2_450, [2_800]), "downgrade")).toEqual({
+    share: 0.875,
+    pct: "88%",
+  });
+  // Worked case 2: two lines, $300 off $700 + $300 → 30%.
+  expect(leverCut(result(300, [700, 300]), "downgrade")?.pct).toBe("30%");
+  // A real saving that rounds to 0% reads "under 1%"; nothing saved is null.
+  expect(leverCut(result(4, [1_000]), "downgrade")?.pct).toBe("under 1%");
+  expect(leverCut(result(0, [1_000]), "downgrade")).toBeNull();
+  expect(leverCut(result(1e-9, [1_000]), "downgrade")).toBeNull();
+});
+
+test("leverCut is the complement of the engine's gauge on a real report", () => {
+  const workload: Workload = {
+    lines: [
+      {
+        id: "a",
+        label: "",
+        modelId: "gpt-6.3-astra",
+        requestsPerMonth: 100_000,
+        inputTokens: 1_500,
+        outputTokens: 400,
+        task: "chat",
+        quality: "good_enough",
+        cachedPrefixShare: 0,
+        batchableShare: 0,
+        usesCaching: false,
+        usesBatch: false,
+      },
+    ],
+  };
+  const r = runEngine(workload, engineData);
+  for (const lever of ["downgrade", "routing"] as const) {
+    const cut = leverCut(r, lever);
+    expect(cut, lever).not.toBeNull();
+    expect(cut?.share ?? 0).toBeCloseTo(1 - r.grade.gauges[lever], 9);
+  }
+  expect(leverCut(r, "batch")).toBeNull();
 });

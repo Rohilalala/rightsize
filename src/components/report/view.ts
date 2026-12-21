@@ -210,16 +210,21 @@ export function sourceLink(
   };
 }
 
-// A lever gauge as a 0…1 share; a non-finite gauge reads as fully captured.
-export const gaugeShare = (gauge: number): number =>
-  Number.isFinite(gauge) ? Math.min(Math.max(gauge, 0), 1) : 1;
-
-// A lever gauge as a percent; null once nothing at all is left, so it never
-// reads 100% while a saving remains.
-export const capturedPct = (gauge: number): string | null => {
-  const g = gaugeShare(gauge);
-  return g >= 1 ? null : formatPct(Math.min(g, 0.99));
-};
+// What a lever removes from the cost that reaches its step, over the whole
+// report: its monthly saving ÷ the lines' cost entering it (the engine's
+// costEntering; its grade gauge is the complement, 1 − this). Null when the
+// lever saves nothing; a real share that rounds to 0% reads "under 1%".
+export function leverCut(
+  result: EngineResult,
+  lever: Lever,
+): { share: number; pct: string } | null {
+  const saving = result.totals.savings[lever];
+  if (isZeroUsd(saving)) return null;
+  const entering = result.lines.reduce((s, l) => s + l.costEntering[lever], 0);
+  const share = entering > 0 ? Math.min(Math.max(saving / entering, 0), 1) : 0;
+  const rounded = Math.round(share * 100);
+  return { share, pct: rounded === 0 ? "under 1%" : `${rounded}%` };
+}
 
 // The workload line a result line came from: the same index if its ID
 // matches (IDs can repeat), else the first with that ID.
