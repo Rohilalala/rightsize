@@ -1,6 +1,6 @@
 # Model tiers
 
-For each task type, every current model in the price snapshot is placed in tier A, B or C, or marked not recommended, from public leaderboards and provider documentation. Each row links the page its tier was read from; all were read on {{SNAPSHOT_DATE}}. Older models are priced (see `PRICING_SOURCES.md`) but never recommended, so they have no tier.
+For each task type, every current model in the price snapshot of {{SNAPSHOT_DATE}} is placed in tier A, B or C, or marked not recommended, from public leaderboards and provider documentation. Each row links the page its tier was read from; all were read on {{TIERS_CHECKED_ON}}. Older models are priced (see `PRICING_SOURCES.md`) but never recommended, so they have no tier.
 
 This file is generated from `src/data/tiers.ts`, `src/data/defaults.ts` and `scripts/templates/model-tiers.md` by `npm run gen:docs`. Edit those, not this file.
 
@@ -20,7 +20,7 @@ A model that is not recommended for a task is never recommended for it, whatever
 
 ## How a model is placed
 
-Each task has one primary board and at most one secondary source:
+Each task has one primary board, and a secondary source used only for models the primary board does not list:
 
 | Task | Primary board | Secondary source | Also applied |
 | --- | --- | --- | --- |
@@ -33,17 +33,17 @@ Each task has one primary board and at most one secondary source:
 
 The steps below are applied to every model and task. Each row's Why column gives the evidence and names the step that set the tier.
 
-1. **R1. Boards.** The task's primary board and secondary source are the ones in the table above.
+1. **R1. One primary board per task**, as in the table above.
 2. **R2. One score per model.** Boards list reasoning-effort variants (for example Max, High, Low) as separate rows, and each model is scored on one of them. On the Artificial Analysis Intelligence Index that is the provider's default effort; OpenAI states no default for GPT-6.2 Sol, so Medium is used, the effort OpenAI suggests starting it at. On the Arena boards it is the row named in the Why column, often a higher effort than the API default. The catalogue top is the best catalogue model's score on these rows, which need not be the board's #1 row.
 3. **R3. Primary score to tier.**
    - Arena boards (rating points): gap = catalogue top − model score, and M = catalogue top − the median score of all models on the board. A if gap ≤ 0.25·M, B if gap ≤ 0.5·M, C if gap ≤ M; otherwise not recommended.
    - Artificial Analysis Intelligence Index and Vals Index: r = score ÷ catalogue top. A if r ≥ 0.95, B if r ≥ 0.85, C if r ≥ 0.70; otherwise not recommended.
-4. **R4. Secondary source, capped at C.** A model the primary board does not list is placed from the task's secondary source: the Arena Agent Index by the Arena rule, the Artificial Analysis Intelligence Index by the ratio rule, and Vals LegalBench by an error ratio, e = (100 − score) ÷ (100 − catalogue top), with A if e ≤ 1.25, B if e ≤ 1.75, C if e ≤ 2.5. The result is capped at C and marked as judgment, because under a higher cap, models placed by a secondary source outranked models the primary board had scored. Terminal-Bench 4.1 lists none of the models Arena WebDev lacks, so it sets no tier.
+4. **R4. Secondary source, capped at C.** Only a model the primary board does not list is placed from the task's secondary source (table above): the Arena Agent Index by the Arena rule, the Artificial Analysis Intelligence Index by the ratio rule, and Vals LegalBench by an error ratio, e = (100 − score) ÷ (100 − catalogue top), with A if e ≤ 1.25, B if e ≤ 1.75, C if e ≤ 2.5. The result is capped at C and marked as judgment, because under a higher cap, models placed by a secondary source outranked models the primary board had scored. Terminal-Bench 4.1 lists none of the models Arena WebDev lacks, so it sets no tier.
 5. **R5. Provider floor (classification and summarisation only).** If the provider's own documentation recommends the model for classification, extraction, summarisation or simple high-volume work, the model is at least C on both tasks. The quote is in the Why column. A quote that names only cost, not a kind of work, does not count.
 6. **R6. No public evidence.** A model with no score on the primary board, none on the secondary source, and no floor is not recommended, and the row is marked as judgment.
 7. **R7. Faithfulness veto (summarisation and RAG only).** If the Vectara Hallucination Leaderboard records a hallucination rate above 15% or an answer rate below 95%, the model is not recommended for the task. The veto can only lower a tier. Where a model has no score and also a veto, the row cites the veto, because it is recorded evidence.
-8. **R8. Family order.** Within one provider's family, a model with a higher list input price is never placed below a cheaper one; if it would be, it is raised to the cheaper model's tier. R8 never lowers a tier. A model with no score of its own on any board for the task is raised no higher than C.
-9. **R9. General index marked as judgment.** Where the Artificial Analysis Intelligence Index is the primary board, it measures general capability rather than the task, so every row it places is marked as judgment.
+8. **R8. Family order.** Within one provider's family, a model with a higher list input price is never placed below a cheaper one; if it would be, it is raised to the cheaper model's tier. R8 never lowers a tier and never overrides an R7 veto. A model with no score of its own on any board for the task is raised no higher than C.
+9. **R9. General index marked as judgment.** Every row on classification, summarisation and RAG is marked as judgment, because their primary board, the Artificial Analysis Intelligence Index, measures general capability rather than the task.
 
 ## Where judgment was used
 

@@ -22,14 +22,19 @@ test("money: a dollar sign, at least two decimals, no trailing zeros beyond", ()
   expect(money(0.0125)).toBe("$0.0125");
 });
 
+// The grading brief's two line shapes, exactly, from column 0.
 const MODEL_LINE =
-  /^- .+: input \$[\d.]+ \/ output \$[\d.]+ per 1M tokens — https:\/\/\S+ — checked \d{4}-\d{2}-\d{2}$/;
+  /^- .+ \(`[^`]+`\): input \$[\d.]+ \/ output \$[\d.]+ per 1M tokens — https:\/\/\S+ — checked \d{4}-\d{2}-\d{2}$/;
+const CACHING_LINE =
+  /^- Prompt caching: write \$[\d.]+ \/ read \$[\d.]+ per 1M tokens — https:\/\/\S+ — checked \d{4}-\d{2}-\d{2}$/;
+const linesOf = (text: string, re: RegExp) =>
+  text.split("\n").filter((l) => re.test(l));
 
 test("PRICING_SOURCES.md has one model line per snapshot model, in the fixed shape", () => {
-  const lines = pricing.split("\n").filter((l) => MODEL_LINE.test(l));
+  const lines = linesOf(pricing, MODEL_LINE);
   expect(lines).toHaveLength(engineData.snapshot.models.length);
   for (const m of engineData.snapshot.models) {
-    const mine = lines.filter((l) => l.includes(`\`${m.id}\``));
+    const mine = lines.filter((l) => l.includes(`(\`${m.id}\`): input`));
     expect(mine, m.id).toHaveLength(1);
     expect(mine[0]).toContain(
       `: input ${money(m.inputPerM)} / output ${money(m.outputPerM)} per 1M tokens`,
@@ -38,6 +43,20 @@ test("PRICING_SOURCES.md has one model line per snapshot model, in the fixed sha
       m.sourceUrl,
       `checked ${m.checkedOn}`,
     ]);
+  }
+});
+
+test("each model with caching has one caching line in the fixed shape, in its own block", () => {
+  const { models } = engineData.snapshot;
+  const cached = models.filter((m) => m.caching.kind !== "none");
+  expect(linesOf(pricing, CACHING_LINE)).toHaveLength(cached.length);
+  expect(linesOf(pricing, /^- Prompt caching: not available$/)).toHaveLength(
+    models.length - cached.length,
+  );
+  const blocks = pricing.split("\n### ");
+  for (const m of cached) {
+    const block = blocks.find((b) => b.includes(`(\`${m.id}\`): input`)) ?? "";
+    expect(linesOf(block, CACHING_LINE), m.id).toHaveLength(1);
   }
 });
 

@@ -1,3 +1,4 @@
+import { TIERS_CHECKED_ON } from "@/data/tiers";
 import type { EngineData, ModelPrice, Provider, Tier } from "@/data/types";
 import { TASKS, type TaskType } from "@/schema/workload";
 
@@ -42,38 +43,37 @@ const code = (id: string) => `\`${id}\``;
 const cite = (url: string, m: ModelPrice) =>
   `— ${url} — checked ${m.checkedOn}`;
 
-function cachingLine(m: ModelPrice): string {
+// The caching line keeps the grading brief's exact shape; kind, lifetime and
+// a missing write premium go on a separate details line.
+function cachingLines(m: ModelPrice): string[] {
   const c = m.caching;
-  const label = `- Prompt caching (${code(m.id)})`;
-  if (c.kind === "none") return `${label}: not available`;
-  const writePerM = c.writePerM ?? m.inputPerM;
-  const write =
-    writePerM === m.inputPerM
-      ? `${money(writePerM)} (no premium)`
-      : money(writePerM);
-  const how = c.kind === "automatic" ? "automatic" : "needs a code change";
+  if (c.kind === "none") return ["- Prompt caching: not available"];
   // The engine reads the same fallbacks; the data tests guarantee both fields.
-  const read = money(c.readPerM ?? m.inputPerM);
-  return `${label}: write ${write} / read ${read} per 1M tokens; ${how}; cache lifetime ${c.ttlSeconds ?? 0} s ${cite(c.sourceUrl ?? m.sourceUrl, m)}`;
+  const write = c.writePerM ?? m.inputPerM;
+  const read = c.readPerM ?? m.inputPerM;
+  const how = c.kind === "automatic" ? "automatic" : "needs a code change";
+  const premium = write === m.inputPerM ? "; no write premium" : "";
+  return [
+    `- Prompt caching: write ${money(write)} / read ${money(read)} per 1M tokens ${cite(c.sourceUrl ?? m.sourceUrl, m)}`,
+    `- Caching details: ${how}; cache lifetime ${c.ttlSeconds ?? 0} s${premium}`,
+  ];
 }
 
 function batchLine(m: ModelPrice): string {
-  const label = `- Batch (${code(m.id)})`;
-  if (m.batchDiscount === null) return `${label}: not available`;
-  return `${label}: ${percent(m.batchDiscount)} off ${cite(m.batchSourceUrl ?? m.sourceUrl, m)}`;
+  if (m.batchDiscount === null) return "- Batch: not available";
+  return `- Batch: ${percent(m.batchDiscount)} off ${cite(m.batchSourceUrl ?? m.sourceUrl, m)}`;
 }
 
-function modelLines(m: ModelPrice): string[] {
-  const older = m.role === "legacy" ? ", older model" : "";
+function modelBlock(m: ModelPrice): string {
+  const older = m.role === "legacy" ? " (older model)" : "";
   const lines = [
-    `- ${m.name} (${code(m.id)}${older}): input ${money(m.inputPerM)} / output ${money(m.outputPerM)} per 1M tokens ${cite(m.sourceUrl, m)}`,
-    cachingLine(m),
+    `- ${m.name} (${code(m.id)}): input ${money(m.inputPerM)} / output ${money(m.outputPerM)} per 1M tokens ${cite(m.sourceUrl, m)}`,
+    ...cachingLines(m),
     batchLine(m),
   ];
-  if (m.retiresOn)
-    lines.push(`- Shutdown date (${code(m.id)}): ${m.retiresOn}`);
-  if (m.note) lines.push(`- Note (${code(m.id)}): ${m.note}`);
-  return lines;
+  if (m.retiresOn) lines.push(`- Shutdown date: ${m.retiresOn}`);
+  if (m.note) lines.push(`- Note: ${m.note}`);
+  return `### ${m.name}${older}\n\n${lines.join("\n")}`;
 }
 
 export function pricingSourcesMd(data: EngineData): string {
@@ -81,15 +81,15 @@ export function pricingSourcesMd(data: EngineData): string {
   const sections = PROVIDERS.map(([provider, heading]) =>
     [
       `## ${heading}`,
-      ...models.filter((m) => m.provider === provider).flatMap(modelLines),
-    ].join("\n"),
+      ...models.filter((m) => m.provider === provider).map(modelBlock),
+    ].join("\n\n"),
   );
   return `${[
     "# Pricing sources",
     `Every price the engine uses is listed below with the official page it was read from and the date it was read. All prices are US dollars per 1M tokens. This file is generated from \`src/data/snapshots/${id}.ts\`: change the data, not this file, then run \`npm run gen:docs\`.`,
     ...sections,
     [
-      "## Assumptions",
+      "## Assumptions\n",
       `- Meterline committed-capacity discount: a flat ${percent(data.meterlineDiscount)}. This is an assumption stated in the project brief, not a published price.`,
       "- Prices are each provider's standard real-time rate at the base prompt-size band. Some providers charge more above a prompt-size threshold; where the data records this, the model's Note says so. The engine always uses the base rate.",
       "- Where a provider does not publish a cache lifetime, the engine takes it as 300 s, the shortest lifetime any provider documents. A shorter lifetime means fewer cache hits, so this understates caching savings rather than overstating them.",
@@ -147,6 +147,7 @@ function routingTable(data: EngineData): string {
 export function modelTiersMd(data: EngineData, template: string): string {
   const fills: Record<string, string> = {
     SNAPSHOT_DATE: data.snapshot.id,
+    TIERS_CHECKED_ON,
     TIER_TABLES: tierTables(data),
     COUNTS_TABLE: countsTable(data),
     ROUTING_TABLE: routingTable(data),

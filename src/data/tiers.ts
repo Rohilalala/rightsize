@@ -1,5 +1,8 @@
 import type { TierEntry } from "@/data/types";
 
+// The day the leaderboards and provider pages behind these placements were read; update it when the tiers are re-read, independently of the price snapshot.
+export const TIERS_CHECKED_ON = "2026-12-20";
+
 export const tiers: TierEntry[] = [
   {
     modelId: "gpt-6.3-astra",
@@ -273,7 +276,7 @@ export const tiers: TierEntry[] = [
     tier: "none",
     sourceUrl: "https://artificialanalysis.ai/leaderboards/models",
     judgment: true,
-    note: "No public evidence: no AA Intelligence Index score (AA lists it without one), no LegalBench score in the files and no IFBench catalogue top to normalise its IFBench score against (both Missing), and the files quote no provider floor for it, so none by R6.",
+    note: "No public evidence: no AA Intelligence Index score (AA lists it without one), no LegalBench score found and no IFBench catalogue top to normalise its IFBench score against, and no provider statement recommending it for this kind of work was found, so none by R6.",
   },
   {
     modelId: "ministral-3b-2512",
@@ -281,7 +284,7 @@ export const tiers: TierEntry[] = [
     tier: "none",
     sourceUrl: "https://artificialanalysis.ai/leaderboards/models",
     judgment: true,
-    note: "No public evidence: no AA Intelligence Index score (AA lists it without one), no LegalBench score in the files and no IFBench catalogue top to normalise its IFBench score against (both Missing), and the files quote no provider floor for it, so none by R6.",
+    note: "No public evidence: no AA Intelligence Index score (AA lists it without one), no LegalBench score found and no IFBench catalogue top to normalise its IFBench score against, and no provider statement recommending it for this kind of work was found, so none by R6.",
   },
   {
     modelId: "deepseek-v4-pro",
@@ -305,7 +308,7 @@ export const tiers: TierEntry[] = [
     tier: "none",
     sourceUrl: "https://artificialanalysis.ai/leaderboards/models",
     judgment: true,
-    note: "No public evidence: no AA Intelligence Index score (AA lists it without one), no LegalBench or IFBench score in the files (Missing), and the files quote no provider floor for it, so none by R6.",
+    note: "No public evidence: no AA Intelligence Index score (AA lists it without one), no LegalBench or IFBench score found, and no provider statement recommending it for this kind of work was found, so none by R6.",
   },
   {
     modelId: "meta-models/Muse-Glimmer-30B",
@@ -313,7 +316,7 @@ export const tiers: TierEntry[] = [
     tier: "none",
     sourceUrl: "https://artificialanalysis.ai/leaderboards/models",
     judgment: true,
-    note: "No public evidence: no AA Intelligence Index score for this release (AA scores only Muse Glimmer 1.5), no LegalBench or IFBench score in the files (Missing), and the files quote no provider floor for it, so none by R6.",
+    note: "No public evidence: no AA Intelligence Index score for this release (AA scores only Muse Glimmer 1.5), no LegalBench or IFBench score found, and no provider statement recommending it for this kind of work was found, so none by R6.",
   },
   {
     modelId: "Qwen/Qwen3.5-9B",
@@ -321,7 +324,7 @@ export const tiers: TierEntry[] = [
     tier: "C",
     sourceUrl: "https://www.together.ai/models/qwen3-5-9b",
     judgment: true,
-    note: 'No AA Intelligence Index score (AA lists it without one) and no LegalBench score in the files and no IFBench catalogue top to normalise its IFBench score against (both Missing), so C comes from the R5 floor: Together\'s model page says "Video content analysis and summarization for media workflows" (literal R5: the quote names summaries, not classification).',
+    note: 'No AA Intelligence Index score (AA lists it without one) and no LegalBench score found and no IFBench catalogue top to normalise its IFBench score against, so C comes from the R5 floor: Together\'s model page says "Video content analysis and summarization for media workflows" (literal R5: the quote names summaries, not classification).',
   },
   {
     modelId: "gpt-6.3-astra",
@@ -452,7 +455,7 @@ export const tiers: TierEntry[] = [
     tier: "none",
     sourceUrl: "https://artificialanalysis.ai/leaderboards/models",
     judgment: true,
-    note: "No public evidence: no AA Intelligence Index score (AA lists it without one), no secondary exists for this task, and the files quote no provider floor for it, so none by R6; Vectara 8.6% hallucination / 97.2% answer rate passes R7.",
+    note: "No public evidence: no AA Intelligence Index score (AA lists it without one), no secondary exists for this task, and no provider statement recommending it for this kind of work was found, so none by R6; Vectara 8.6% hallucination / 97.2% answer rate passes R7.",
   },
   {
     modelId: "deepseek-flash",
@@ -468,7 +471,7 @@ export const tiers: TierEntry[] = [
     tier: "none",
     sourceUrl: "https://artificialanalysis.ai/leaderboards/models",
     judgment: true,
-    note: "No public evidence: no AA Intelligence Index score (AA lists it without one), no secondary exists for this task, and the files quote no provider floor for it, so none by R6.",
+    note: "No public evidence: no AA Intelligence Index score (AA lists it without one), no secondary exists for this task, and no provider statement recommending it for this kind of work was found, so none by R6.",
   },
   {
     modelId: "meta-models/Muse-Glimmer-30B",
@@ -476,7 +479,7 @@ export const tiers: TierEntry[] = [
     tier: "none",
     sourceUrl: "https://artificialanalysis.ai/leaderboards/models",
     judgment: true,
-    note: "No public evidence: no AA Intelligence Index score for this release (AA scores only Muse Glimmer 1.5), no secondary exists for this task, and the files quote no provider floor for it, so none by R6.",
+    note: "No public evidence: no AA Intelligence Index score for this release (AA scores only Muse Glimmer 1.5), no secondary exists for this task, and no provider statement recommending it for this kind of work was found, so none by R6.",
   },
   {
     modelId: "Qwen/Qwen3.5-9B",
