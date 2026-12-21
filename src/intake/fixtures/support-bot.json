@@ -1,0 +1,32 @@
+{
+  "lines": [
+    {
+      "label": "Support bot",
+      "modelId": "gpt-4o",
+      "modelStated": false,
+      "requestsPerMonth": 40000,
+      "inputTokens": null,
+      "outputTokens": null,
+      "promptLength": "long",
+      "responseLength": null,
+      "task": "chat",
+      "quality": null,
+      "hasLongSharedPrefix": true,
+      "canWait": null
+    },
+    {
+      "label": "Nightly ticket tagging",
+      "modelId": null,
+      "modelStated": false,
+      "requestsPerMonth": 200000,
+      "inputTokens": null,
+      "outputTokens": null,
+      "promptLength": null,
+      "responseLength": null,
+      "task": "classification",
+      "quality": null,
+      "hasLongSharedPrefix": null,
+      "canWait": true
+    }
+  ]
+}

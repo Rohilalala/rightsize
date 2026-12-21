@@ -1,0 +1,18 @@
+{
+  "lines": [
+    {
+      "label": "Docs assistant",
+      "modelId": "claude-sonnet-5-5",
+      "modelStated": false,
+      "requestsPerMonth": 15000,
+      "inputTokens": 3000,
+      "outputTokens": 500,
+      "promptLength": null,
+      "responseLength": null,
+      "task": "rag",
+      "quality": "good_enough",
+      "hasLongSharedPrefix": false,
+      "canWait": false
+    }
+  ]
+}

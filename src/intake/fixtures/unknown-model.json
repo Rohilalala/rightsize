@@ -1,0 +1,32 @@
+{
+  "lines": [
+    {
+      "label": "Email drafts",
+      "modelId": "gpt-4-turbo",
+      "modelStated": true,
+      "requestsPerMonth": 8000,
+      "inputTokens": 700,
+      "outputTokens": 300,
+      "promptLength": null,
+      "responseLength": null,
+      "task": "chat",
+      "quality": "good_enough",
+      "hasLongSharedPrefix": false,
+      "canWait": false
+    },
+    {
+      "label": "Lead scoring",
+      "modelId": "claude-3-opus",
+      "modelStated": false,
+      "requestsPerMonth": 3000,
+      "inputTokens": 400,
+      "outputTokens": 20,
+      "promptLength": null,
+      "responseLength": null,
+      "task": "classification",
+      "quality": "cheapest",
+      "hasLongSharedPrefix": false,
+      "canWait": false
+    }
+  ]
+}

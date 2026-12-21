@@ -1,0 +1,32 @@
+{
+  "lines": [
+    {
+      "label": "Sales assistant",
+      "modelId": "gemini-helium",
+      "modelStated": true,
+      "requestsPerMonth": 12000,
+      "inputTokens": null,
+      "outputTokens": null,
+      "promptLength": "long",
+      "responseLength": null,
+      "task": null,
+      "quality": "good_enough",
+      "hasLongSharedPrefix": false,
+      "canWait": false
+    },
+    {
+      "label": "Call summaries",
+      "modelId": "gemini-helium",
+      "modelStated": true,
+      "requestsPerMonth": 6000,
+      "inputTokens": null,
+      "outputTokens": null,
+      "promptLength": null,
+      "responseLength": "short",
+      "task": "summarisation",
+      "quality": "good_enough",
+      "hasLongSharedPrefix": false,
+      "canWait": false
+    }
+  ]
+}
