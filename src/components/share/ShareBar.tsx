@@ -19,7 +19,7 @@ export function ShareBar(props: {
     <div className="flex flex-col gap-4">
       <section
         aria-labelledby={`${props.idPrefix}-share`}
-        className="rounded-xl border border-hairline bg-surface p-6"
+        className="rounded-xl border border-hairline bg-surface p-6 max-[480px]:p-4"
       >
         <h2
           id={`${props.idPrefix}-share`}
@@ -51,6 +51,10 @@ export function ShareBar(props: {
           or company name.
         </p>
       </section>
+      {/* For a visitor who came from someone else's shared link. */}
+      <p className="mt-2">
+        Describe your workload and get a graded report like this one.
+      </p>
       <Link
         href="/"
         className="inline-flex min-h-11 items-center justify-center rounded-lg bg-accent px-6 text-lg font-medium text-white transition-[color,background-color] duration-150 hover:bg-accent-hover motion-reduce:transition-none sm:self-start"

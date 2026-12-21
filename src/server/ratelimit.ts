@@ -130,7 +130,7 @@ function buildRealLimiters(): Record<LimitKind, Limiter[]> | null {
   const token = process.env.UPSTASH_REDIS_REST_TOKEN;
   if (!url || !token) {
     console.warn(
-      "Rate limiting is not configured: AI intake is blocked; report and lead limits are off.",
+      "Rate limiting is not configured: AI intake and report emails are blocked; report and lead limits are off.",
     );
     return null;
   }

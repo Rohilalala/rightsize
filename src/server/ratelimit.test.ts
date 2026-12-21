@@ -257,7 +257,7 @@ describe("checkLimit with the real limiters", () => {
     await expect(checkLimit("intake", IP)).resolves.toBe(false);
     expect(warn.mock.calls).toEqual([
       [
-        "Rate limiting is not configured: AI intake is blocked; report and lead limits are off.",
+        "Rate limiting is not configured: AI intake and report emails are blocked; report and lead limits are off.",
       ],
     ]);
     expect(error).not.toHaveBeenCalled();
