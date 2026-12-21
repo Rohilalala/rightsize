@@ -41,6 +41,18 @@ describe("buildPrompt", () => {
     expect(prompt).toContain("null");
   });
 
+  it("treats a user count as no volume, not as an assumed one", () => {
+    const sections = prompt.split("\n# ");
+    const neverGuess = sections.find((s) => s.startsWith("Never guess"));
+    const volumes = sections.find((s) => s.startsWith("Volumes")) ?? "";
+    const start = volumes.indexOf("volumeAssumed is true");
+    expect(start).toBeGreaterThan(-1);
+    expect(neverGuess).toContain(
+      '"40k users a month" gives requestsPerMonth null and volumeAssumed false',
+    );
+    expect(volumes.slice(start)).not.toMatch(/\busers?\b/i);
+  });
+
   it("contains no model ID except those passed in", () => {
     const text = buildPrompt(fake).toLowerCase();
     for (const m of fake) expect(text).toContain(m.id);

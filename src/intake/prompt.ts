@@ -109,7 +109,7 @@ export function buildPrompt(models: CatalogueModel[]): string {
 
 # Never guess a number
 
-If the description does not give a count, return null for it. Do not estimate, use a typical value, or work one out from other facts such as the number of users, the team size or the money spent. For prompt and response size only, you may also give a length hint ("short", "medium" or "long") when the text supports one. The application fills every missing value from its own defaults and shows each one to the person as unconfirmed, so null is always a safe answer and a guessed number never is.
+If the description does not give a count, return null for it. Do not estimate, use a typical value, or work one out from other facts such as the team size or the money spent. A count of users is not a count of requests and cannot be turned into one: "40k users a month" gives requestsPerMonth null and volumeAssumed false. For prompt and response size only, you may also give a length hint ("short", "medium" or "long") when the text supports one. The application fills every missing value from its own defaults and shows each one to the person as unconfirmed, so null is always a safe answer and a guessed number never is.
 
 # Output
 
@@ -148,7 +148,7 @@ requestsPerMonth is the number of requests in a 30-day month, as a whole number.
 
 volumeAssumed is true when the number you give depends on an assumption:
 - The period is missing or ambiguous. Give the number as written, treated as monthly; do not multiply it by a frequency you would have to guess. "A nightly job that tags 200k tickets" → 200000, because 200k could be each night or the monthly total.
-- The counted unit may be more than one request: chats, conversations, sessions or users. A multi-turn chat is several requests. Give the count as written ("40k chats a month" → 40000); do not multiply it by a guessed number of turns.
+- Each counted item takes at least one request and probably more: chats, conversations or sessions. A multi-turn chat is several requests. Give the count as written ("40k chats a month" → 40000); do not multiply it by a guessed number of turns.
 volumeAssumed is false when the text counts requests, calls, API calls or one-shot items (tickets tagged, documents summarised) with a clear period, and whenever requestsPerMonth is null.
 
 # Task and quality
