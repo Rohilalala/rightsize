@@ -1,7 +1,7 @@
 import "server-only";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-import { sslFor } from "@/server/db/tls";
+import { sslFor, UNVERIFIED_WARNING } from "@/server/db/tls";
 
 let instance: ReturnType<typeof drizzle> | undefined;
 
@@ -11,10 +11,12 @@ export function db() {
   if (instance) return instance;
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is not set");
+  const ssl = sslFor(url, process.env);
+  if (ssl === "require") console.warn(UNVERIFIED_WARNING); // once: db() caches
   // Options from node_modules/postgres/README.md:
   const client = postgres(url, {
-    // TLS unless the host is this machine, whatever the URL says ("SSL").
-    ssl: sslFor(url, process.env.DATABASE_CA_CERT),
+    // Verified TLS unless the host is this machine; see db/tls.ts ("SSL").
+    ssl,
     // "Connection poolers": Supabase's transaction pooler has no prepared
     // statements, which needs `prepare: false`.
     prepare: false,

@@ -13,11 +13,12 @@ Server-only code: the database (`db/`), report IDs and storage (`reports.ts`), a
 - A `"server"` result from `createReport`: the server log has `createReport failed` with only the error's `name` and the Postgres SQLSTATE `code` (e.g. `23505`); the client only ever sees `"server"`. A config error such as a missing `DATABASE_URL` logs as `{ name: "Error" }`; it also throws, with its message, from the first `getReport`.
 - A report that exists but shows as not found: the server log has `A stored report failed validation` with the failing key paths. `getReport` treats a row that fails its schema as missing.
 - `createReport` always answers `"rate_limited"` in a production build: the placeholder `allow` in `app/actions.ts` is closed there until the per-IP limiter is wired.
-- TLS errors (`SSL_NOT_SUPPORTED`, certificate failures): `db/tls.ts` requires TLS for every host but `localhost`, `127.0.0.1` and `[::1]`, whatever the URL's `sslmode` says. `DATABASE_CA_CERT` (PEM) switches from `require` (encrypted, not verified) to full verification against that CA.
+- TLS errors (`SSL_NOT_SUPPORTED`, `UNABLE_TO_VERIFY_LEAF_SIGNATURE`, `ERR_TLS_CERT_ALTNAME_INVALID`): every host but `localhost`, `127.0.0.1` and `[::1]` gets verified TLS (chain and host name), whatever the URL's `sslmode` says. A provider with its own CA, such as Supabase, fails until `DATABASE_CA_CERT` holds that CA's PEM.
 - Queries hang through Supabase's pooler (port 6543): see the options in `db/client.ts` (`max_pipeline: 1`, `query_timeout`), from the "Connection poolers" section of `node_modules/postgres/README.md`.
 
 ## Landmines
 - Never log a caught database error, the input, or a stored row: Drizzle's query error carries the SQL and its parameters (the user's workload). Log the name and SQLSTATE, or key names, as `create-report.ts` and `reports.ts` do.
+- Database TLS is verified by default (`DATABASE_CA_CERT`, else the system trust store). Unverified TLS needs `DATABASE_TLS_ALLOW_UNVERIFIED` exactly `"true"`, logs `UNVERIFIED_WARNING` once, and is refused when the URL asks for verification; never make it the default or pass `rejectUnauthorized: false`.
 - `db/tls.ts` has no `server-only` because `drizzle.config.ts` imports it; keep it pure. drizzle-kit takes `ssl` only with separate credential fields, so `drizzle.config.ts` splits the URL and drops its query parameters.
 - Next resolves `server-only` itself; it is not installed. A test that imports a file here must `vi.mock("server-only", () => ({}))` and mock `@/server/db/client` so the real client never loads.
 - The transaction pooler has no prepared statements: `prepare: false` in `db/client.ts` must stay.

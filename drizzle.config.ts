@@ -1,12 +1,13 @@
 import { defineConfig } from "drizzle-kit";
-import { sslFor } from "./src/server/db/tls";
+import { sslFor, UNVERIFIED_WARNING } from "./src/server/db/tls";
 
 // drizzle-kit accepts `ssl` only with separate fields, not with `url`
 // (dbCredentials in node_modules/drizzle-kit/index.d.ts), so the URL is split
 // here to apply the same TLS rule as the app.
 // ponytail: URL query parameters are dropped; pass them as fields if one is needed.
 function credentials(url: string) {
-  const ssl = sslFor(url, process.env.DATABASE_CA_CERT); // rejects a bad URL first
+  const ssl = sslFor(url, process.env); // rejects a bad URL first
+  if (ssl === "require") console.warn(UNVERIFIED_WARNING);
   const u = new URL(url);
   return {
     host: u.hostname,
