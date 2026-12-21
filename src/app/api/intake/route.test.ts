@@ -10,18 +10,24 @@ vi.mock("@/intake/call", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/intake/call")>()),
   callIntake: vi.fn(),
 }));
-// The limiter is replaced; clientIp stays real, so the key it gets is checked.
+// The limiters are replaced; clientIp stays real, so the key it gets is checked.
 vi.mock("@/server/ratelimit", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/server/ratelimit")>()),
   checkLimit: vi.fn(),
+  checkIntakeAll: vi.fn(),
 }));
 
 const { callIntake } = await import("@/intake/call");
-const { checkLimit } = await import("@/server/ratelimit");
+const { checkIntakeAll, checkLimit } = await import("@/server/ratelimit");
+const actual =
+  await vi.importActual<typeof import("@/server/ratelimit")>(
+    "@/server/ratelimit",
+  );
 const route = await import("./route");
 
 const call = vi.mocked(callIntake);
 const limit = vi.mocked(checkLimit);
+const total = vi.mocked(checkIntakeAll);
 const URL = "http://localhost/api/intake";
 
 const post = (body: BodyInit, headers: Record<string, string> = {}) =>
@@ -48,11 +54,14 @@ beforeEach(() => {
   vi.stubEnv("INTAKE_MODEL", "test/small-model");
   vi.stubEnv("AI_GATEWAY_API_KEY", "test-key-not-real");
   limit.mockResolvedValue(true);
+  total.mockResolvedValue(true);
   call.mockResolvedValue(structuredClone(supportBot));
 });
 
 afterEach(() => {
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   vi.clearAllMocks();
 });
 
@@ -104,12 +113,52 @@ describe("POST /api/intake wiring", () => {
     expect(call).not.toHaveBeenCalled();
   });
 
-  it("answers rate_limited (429) when the limiter refuses, without the model", async () => {
+  it("answers rate_limited (429) when the limiter refuses, without the total or the model", async () => {
     limit.mockResolvedValue(false);
     expect(await read(await describe_("a support bot"))).toEqual({
       status: 429,
       body: { ok: false, reason: "rate_limited" },
     });
+    expect(total).not.toHaveBeenCalled();
+    expect(call).not.toHaveBeenCalled();
+  });
+
+  // The daily total for every visitor together (intake_all), checked after
+  // the visitor's own two windows and before the model call.
+  it("checks the visitor's intake limit, then the daily total, then calls the model", async () => {
+    await describe_(text["support-bot"]);
+    expect(limit).toHaveBeenCalledExactlyOnceWith("intake", "203.0.113.7");
+    expect(total).toHaveBeenCalledExactlyOnceWith();
+    const [visitor] = limit.mock.invocationCallOrder;
+    const [all] = total.mock.invocationCallOrder;
+    const [model] = call.mock.invocationCallOrder;
+    expect(visitor).toBeLessThan(all ?? 0);
+    expect(all).toBeLessThan(model ?? 0);
+  });
+
+  it("answers budget_reached (429) when the daily total refuses, without the model", async () => {
+    total.mockResolvedValue(false);
+    expect(await read(await describe_("a support bot"))).toEqual({
+      status: 429,
+      body: { ok: false, reason: "budget_reached" },
+    });
+    expect(call).not.toHaveBeenCalled();
+  });
+
+  it("fails closed on the daily total when no limiter is configured: no model call", async () => {
+    vi.stubEnv("UPSTASH_REDIS_REST_URL", "");
+    vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", "");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.reject(new Error("network in test"))),
+    );
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    total.mockImplementation(actual.checkIntakeAll);
+    expect(await read(await describe_("a support bot"))).toEqual({
+      status: 429,
+      body: { ok: false, reason: "budget_reached" },
+    });
+    expect(total).toHaveBeenCalledOnce();
     expect(call).not.toHaveBeenCalled();
   });
 

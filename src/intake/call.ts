@@ -8,6 +8,8 @@
  *   off); ten seconds (respond.ts aborts the call).
  * - Per visitor: 5 calls a minute and 20 a day (server/ratelimit.ts, fails
  *   closed).
+ * - Every visitor together: 400 calls a day (intake_all in
+ *   server/ratelimit.ts, fails closed; its comment has the arithmetic).
  * - Overall: the gateway key carries a hard daily budget of $4, set when the
  *   key is created and enforced by the gateway before a request starts, so
  *   the $5/day ceiling holds even if every other guard failed. The key is

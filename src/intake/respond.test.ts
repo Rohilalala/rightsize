@@ -18,6 +18,7 @@ function deps(over: Partial<IntakeDeps> = {}) {
   return {
     enabled: true,
     allow: vi.fn(async () => true),
+    allowTotal: vi.fn(async () => true),
     call: vi.fn(
       async (_d: string, _s: AbortSignal): Promise<unknown> =>
         structuredClone(supportBot),
@@ -105,12 +106,37 @@ describe("respond: guards before the model", () => {
     expect(d.call).not.toHaveBeenCalled();
   });
 
-  it("answers rate_limited (429) without calling the model", async () => {
+  it("answers rate_limited (429) without the total or the model", async () => {
     const d = deps({ allow: vi.fn(async () => false) });
     expect(await respond({ description: text["support-bot"] }, d)).toEqual(
       failed("rate_limited", 429),
     );
     expect(d.allow).toHaveBeenCalledOnce();
+    expect(d.allowTotal).not.toHaveBeenCalled();
+    expect(d.call).not.toHaveBeenCalled();
+  });
+
+  // The total for every visitor together is charged only once the visitor's
+  // own windows allowed the call, and only then is the model reached.
+  it("checks the visitor's limit, then the total, then calls the model", async () => {
+    const d = deps();
+    expect(
+      (await respond({ description: text["support-bot"] }, d)).status,
+    ).toBe(200);
+    const [visitor] = vi.mocked(d.allow).mock.invocationCallOrder;
+    const [total] = vi.mocked(d.allowTotal).mock.invocationCallOrder;
+    const [model] = vi.mocked(d.call).mock.invocationCallOrder;
+    expect(visitor).toBeLessThan(total ?? 0);
+    expect(total).toBeLessThan(model ?? 0);
+  });
+
+  it("answers budget_reached (429) when the daily total refuses, without the model", async () => {
+    const d = deps({ allowTotal: vi.fn(async () => false) });
+    expect(await respond({ description: text["support-bot"] }, d)).toEqual(
+      failed("budget_reached", 429),
+    );
+    expect(d.allow).toHaveBeenCalledOnce();
+    expect(d.allowTotal).toHaveBeenCalledOnce();
     expect(d.call).not.toHaveBeenCalled();
   });
 });

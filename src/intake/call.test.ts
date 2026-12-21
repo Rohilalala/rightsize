@@ -204,6 +204,25 @@ describe("callIntake through the SDK, with fetch replaced", () => {
     expect(MAX_OUTPUT_TOKENS).toBe(1500);
   });
 
+  // The daily total (intake_all in server/ratelimit.ts) is sized on at most
+  // 20,000 input tokens a call, assuming no more tokens than UTF-8 bytes.
+  // Worst case: 2,000 characters of three bytes each.
+  it("sends under 20,000 bytes of prompt, description and output schema", async () => {
+    answer = modelReply(supportBot);
+    await callIntake("€".repeat(2000), new AbortController().signal);
+    const [{ body }] = sent;
+    const prompt = body.prompt as { content: unknown }[];
+    const bytes = (v: unknown) =>
+      Buffer.byteLength(typeof v === "string" ? v : JSON.stringify(v));
+    const total =
+      bytes(prompt[0]?.content) +
+      bytes("€".repeat(2000)) +
+      bytes((body.responseFormat as { schema: unknown }).schema);
+    expect(bytes("€".repeat(2000))).toBe(6000);
+    expect(JSON.stringify(prompt[1]?.content)).toContain("€".repeat(2000));
+    expect(total).toBeLessThan(20_000);
+  });
+
   it("surfaces the gateway's HTTP 402 as budget_reached, without a retry", async () => {
     answer = gatewayError(402, "insufficient_funds");
     const result = await run();

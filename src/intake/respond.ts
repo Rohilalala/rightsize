@@ -17,7 +17,9 @@ export const TIMEOUT_MS = 10_000;
 
 export interface IntakeDeps {
   enabled: boolean;
+  // The visitor's own limit, then the daily total for every visitor together.
   allow: () => Promise<boolean>;
+  allowTotal: () => Promise<boolean>;
   call: (description: string, signal: AbortSignal) => Promise<unknown>;
   modelIds: readonly string[];
   classify: (
@@ -29,8 +31,8 @@ const TIMED_OUT = Symbol("timed out");
 
 // The intake endpoint's decisions, cheapest check first; nothing later runs
 // once a check fails. The model is reached only by a description that is
-// present, within the limit, while intake is on and the visitor is under
-// their rate limit.
+// present, within the limit, while intake is on, the visitor is under their
+// rate limit and today's total for every visitor is not used up.
 export async function respond(
   body: unknown,
   deps: IntakeDeps,
@@ -51,6 +53,9 @@ export async function respond(
 
   if (!deps.enabled) return fail("disabled");
   if (!(await deps.allow())) return fail("rate_limited", 429);
+  // The total's refusal (or its limiter failing) is "the AI helper has
+  // reached its daily limit": true of the total, whoever is asking.
+  if (!(await deps.allowTotal())) return fail("budget_reached", 429);
 
   // The timer both aborts the request and settles the race, so a call that
   // ignores its signal still ends here after TIMEOUT_MS.

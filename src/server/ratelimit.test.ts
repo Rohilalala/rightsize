@@ -18,7 +18,7 @@ vi.mock("server-only", () => ({}));
 const IP = "1.2.3.4";
 const IP_KINDS = ["intake", "report", "lead", "email_ip"] as const;
 const EMAIL_KINDS = ["email_ip", "email_to", "email_all"] as const;
-const KINDS: LimitKind[] = [...IP_KINDS, "email_to", "email_all"];
+const KINDS: LimitKind[] = [...IP_KINDS, "email_to", "email_all", "intake_all"];
 type Result = { success: boolean };
 
 const allows = () => ({
@@ -161,6 +161,7 @@ describe("checkLimitWith", () => {
   it.each([
     ["intake", false],
     ["email_ip", false],
+    ["intake_all", false],
     ["report", true],
   ] as const)("with no limiters at all, %s answers %s", async (kind, expected) => {
     expect(await checkLimitWith(kind, IP, [])).toBe(expected);
@@ -196,12 +197,24 @@ describe("checkLimitWith", () => {
     ]);
   });
 
+  // The AI helper's total for every visitor together fails closed too: a
+  // call that cannot be counted is not made.
+  it("blocks intake_all when rate limiting is not configured or its limiter throws", async () => {
+    expect(await checkLimitWith("intake_all", "all", null)).toBe(false);
+    const error = spyOnErrors();
+    expect(await checkLimitWith("intake_all", "all", [throws()])).toBe(false);
+    expect(error.mock.calls).toEqual([
+      ["Rate limit check failed", "intake_all", "Error"],
+    ]);
+  });
+
   it.each([
     ["intake", false],
     ["report", true],
     ["email_ip", false],
     ["email_to", false],
     ["email_all", false],
+    ["intake_all", false],
   ] as const)("gives up on a limiter that never answers after 1,500 ms: %s → %s", async (kind, expected) => {
     vi.useFakeTimers();
     const error = spyOnErrors();
@@ -252,8 +265,9 @@ describe("checkLimit with the real limiters", () => {
     await expect(checkLimit("report", IP)).resolves.toBe(true);
     await expect(checkLimit("lead", IP)).resolves.toBe(true);
     await expect(checkLimit("email_ip", IP)).resolves.toBe(false);
-    const { checkEmailTo } = await import("./ratelimit");
+    const { checkEmailTo, checkIntakeAll } = await import("./ratelimit");
     await expect(checkEmailTo("ana@example.com")).resolves.toBe(false);
+    await expect(checkIntakeAll()).resolves.toBe(false);
     await expect(checkLimit("intake", IP)).resolves.toBe(false);
     expect(warn.mock.calls).toEqual([
       [
@@ -280,6 +294,36 @@ describe("checkLimit with the real limiters", () => {
     expect(error.mock.calls.flat().map(String).join("\n")).not.toContain(
       "not configured",
     );
+  });
+
+  // What the Upstash client would send, read from the first request (the
+  // stubbed network refuses it, so the check then fails closed).
+  it("counts every visitor's AI helper calls under one key, 400 a day, in intake_all's own limiter", async () => {
+    vi.useFakeTimers();
+    vi.stubEnv("UPSTASH_REDIS_REST_URL", "https://eu1-fake.upstash.io");
+    vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", "tok_secret_123");
+    const sent: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: unknown, init?: RequestInit) => {
+        sent.push(String(init?.body));
+        throw new Error("network in test");
+      }),
+    );
+    spyOnErrors();
+    vi.resetModules();
+    const { checkIntakeAll } = await import("./ratelimit");
+    const result = checkIntakeAll();
+    await vi.advanceTimersByTimeAsync(1500);
+    await expect(result).resolves.toBe(false);
+    const [command] = JSON.parse(sent[0] ?? "[]") as unknown[][];
+    // evalsha, script, key count, current window key, previous window key,
+    // limit, now, window in ms, cost
+    expect(String(command?.[3])).toMatch(
+      /^rightsize:ratelimit:intake_all:86400s:intake_all:all:\d+$/,
+    );
+    expect(command?.[5]).toBe(400);
+    expect(command?.[7]).toBe(86_400_000);
   });
 
   it.each([
@@ -313,7 +357,7 @@ describe("limiterOptions", () => {
 
   it("gives every kind and window its own prefix", () => {
     const prefixes = all.map((options) => options.prefix);
-    expect(prefixes).toHaveLength(7);
+    expect(prefixes).toHaveLength(8);
     expect(new Set(prefixes).size).toBe(prefixes.length);
   });
 
@@ -393,6 +437,10 @@ describe("LIMITS_BY_KIND", () => {
       },
       email_all: {
         windows: [{ requests: 90, seconds: 86_400 }],
+        failClosed: true,
+      },
+      intake_all: {
+        windows: [{ requests: 400, seconds: 86_400 }],
         failClosed: true,
       },
     });

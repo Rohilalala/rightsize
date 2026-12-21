@@ -4,6 +4,8 @@
  * - intake (AI endpoint, every call costs money): 5 per minute AND 20 per day.
  *   Fails CLOSED: if Upstash is unconfigured, misconfigured, errors, or takes
  *   over 1,500 ms, the request is blocked (the manual form still works).
+ * - intake in total (intake_all, every visitor together): 400 per day,
+ *   checked after the visitor's own intake windows. Fails CLOSED.
  * - report creation: 20 per hour. Fails OPEN (allowed) on the same problems.
  * - lead form: 5 per hour. Fails OPEN.
  * - report emails: 5 per day per client IP (charged for every submission
@@ -26,10 +28,11 @@ import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
 
 // The kinds checkLimit takes, keyed by the client's IP (email_ip: the
-// client's daily report emails). checkEmailTo takes the other two together.
+// client's daily report emails). checkEmailTo takes the other two together;
+// checkIntakeAll takes intake_all.
 export type IpLimitKind = "intake" | "report" | "lead" | "email_ip";
 export type EmailLimitKind = "email_to" | "email_all";
-export type LimitKind = IpLimitKind | EmailLimitKind;
+export type LimitKind = IpLimitKind | EmailLimitKind | "intake_all";
 
 // Windows are listed shortest first; checkLimitWith checks them in this order.
 export const LIMITS_BY_KIND: Record<
@@ -52,6 +55,23 @@ export const LIMITS_BY_KIND: Record<
   // transactional-email allowance, so abuse cannot run up the plan or burn
   // the sending domain's reputation.
   email_all: { windows: [{ requests: 90, seconds: 86_400 }], failClosed: true },
+  // Every AI helper call in a day, all visitors together, so a visitor with
+  // many IPs cannot spend more than this. The arithmetic, from the code's own
+  // limits: a call sends at most 20,000 input tokens (the system prompt, the
+  // output schema and a 2,000-character description come to under 20,000
+  // UTF-8 bytes, which intake/call.test.ts checks, and we assume no tokenizer
+  // makes more tokens than bytes, as byte-level ones cannot) and gets at most
+  // 1,500 output tokens (MAX_OUTPUT_TOKENS in intake/call.ts). So one call
+  // costs at most 0.02 × the model's input $ per million tokens + 0.0015 ×
+  // its output $ per million, and 400 calls stay within $4 a day only while
+  // that is $0.01 or less: $0.10 in and $0.40 out is $0.0026 a call, $1.04 a
+  // day, but $0.50 in and $3 out is $0.0145, $5.80. The intake model is not
+  // chosen yet: when INTAKE_MODEL is set, redo this sum with its prices and
+  // lower 400 if needed (src/intake/CLAUDE.md, "Cost bound", says so too).
+  intake_all: {
+    windows: [{ requests: 400, seconds: 86_400 }],
+    failClosed: true,
+  },
 };
 
 export interface Limiter {
@@ -155,6 +175,7 @@ function buildRealLimiters(): Record<LimitKind, Limiter[]> | null {
       email_ip: build("email_ip"),
       email_to: build("email_to"),
       email_all: build("email_all"),
+      intake_all: build("intake_all"),
     };
   } catch {
     // The error text quotes the URL, password included if one was pasted.
@@ -221,6 +242,13 @@ export async function checkEmailToWith(
 export async function checkEmailTo(to: string): Promise<boolean> {
   if (realLimiters === undefined) realLimiters = buildRealLimiters();
   return checkEmailToWith(to, realLimiters);
+}
+
+// May the AI helper make one more call today, counting every visitor
+// together? Checked after the visitor's own intake limit. Fails closed.
+export async function checkIntakeAll(): Promise<boolean> {
+  if (realLimiters === undefined) realLimiters = buildRealLimiters();
+  return checkLimitWith("intake_all", "all", realLimiters?.intake_all ?? null);
 }
 
 // On Vercel the platform sets x-forwarded-for and overwrites any value the

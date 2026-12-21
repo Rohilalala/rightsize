@@ -1,10 +1,10 @@
 import { snapshot } from "@/data/snapshots/2026-12-20";
 import { callIntake, classifyIntakeError } from "@/intake/call";
 import { type IntakeResponse, respond } from "@/intake/respond";
-import { checkLimit, clientIp } from "@/server/ratelimit";
+import { checkIntakeAll, checkLimit, clientIp } from "@/server/ratelimit";
 
-// respond() gives the model 10 s; the two rate-limit windows can take up to
-// 1.5 s each before that.
+// respond() gives the model 10 s; the three rate-limit windows (the
+// visitor's two and the daily total) can take up to 1.5 s each before that.
 export const maxDuration = 15;
 
 // A 2,000-character description is far smaller than this even as escaped
@@ -59,6 +59,7 @@ export async function POST(request: Request): Promise<Response> {
               Boolean(env.INTAKE_MODEL?.trim()) &&
               Boolean(env.AI_GATEWAY_API_KEY?.trim()),
             allow: () => checkLimit("intake", clientIp(request.headers)),
+            allowTotal: () => checkIntakeAll(),
             call: callIntake,
             classify: classifyIntakeError,
             modelIds,
