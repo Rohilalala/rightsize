@@ -10,7 +10,9 @@
     "format": "biome format --write",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
-    "gen:docs": "vitest run scripts/gen-docs.test.ts -u"
+    "gen:docs": "vitest run scripts/gen-docs.test.ts -u",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate"
   },
   "dependencies": {
     "@upstash/ratelimit": "^2.2.4",
