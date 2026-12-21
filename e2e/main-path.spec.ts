@@ -219,3 +219,33 @@ test("the main path logs no console error or warning and no same-origin request 
 
   expect(problems).toEqual([]);
 });
+
+// The engine's long-prompt rule as a visitor meets it: Claude Haiku 5.5
+// charges more past its prompt threshold, so a 150,000-token summarisation
+// line on Claude Sonnet 5.5 is never sent there; GPT-6 Luna is cheapest.
+test("a long-prompt line is not moved to a model past its price band", async ({
+  page,
+  marker,
+}) => {
+  const label = `Long prompts ${marker}`;
+  await openForm(page);
+  const l = line(page, 1);
+  await l.getByLabel("Label (optional)").fill(label);
+  await l.getByLabel("Provider").selectOption({ label: "Anthropic" });
+  await l
+    .getByLabel("Model", { exact: true })
+    .selectOption({ label: "Claude Sonnet 5.5" });
+  await l.getByLabel("Requests per month").fill("10000");
+  await l.getByLabel("Task type").selectOption({ label: "Summarisation" });
+  await l.getByRole("radio", { name: /^Cheapest that works/ }).check();
+  await l.getByLabel("Average input tokens per request").fill("150000");
+  await l.getByLabel("Average output tokens per request").fill("1000");
+  await page.getByRole("button", { name: "Calculate" }).click();
+  await expect(page).toHaveURL(REPORT_URL);
+
+  const card = page.getByRole("region", { name: label });
+  await expect(card).toContainText(
+    "Switch from Claude Sonnet 5.5 to GPT-6 Luna",
+  );
+  await expect(card).not.toContainText("Haiku");
+});

@@ -1,5 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { expect, fillLine, line, openForm, REPORT_URL, test } from "./fixtures";
+import {
+  expect,
+  fillLine,
+  line,
+  openForm,
+  REPORT_URL,
+  reportsWith,
+  test,
+} from "./fixtures";
 
 // The workload step's rows (WorkloadForm.tsx): which open, and what a closed
 // one hides. Open state is view state; the saved draft keeps its shape.
@@ -241,4 +249,39 @@ test("closing the helper after it fills the form keeps focus on its toggle", asy
     page.getByRole("button", { name: "Open the description box" }),
   ).toBeFocused();
   await expect(filled).toBeHidden();
+});
+
+test("a request that does not fit a real model's context window is an error at the token fields that names the model and the window, and Calculate stays on the form", async ({
+  page,
+  sql,
+  marker,
+}) => {
+  await openForm(page);
+  const l = line(page, 1);
+  await l.getByLabel("Label (optional)").fill(`Too long ${marker}`);
+  await l
+    .getByLabel("Provider")
+    .selectOption({ label: "Open-weight (Together)" });
+  await l
+    .getByLabel("Model", { exact: true })
+    .selectOption({ label: "Muse Glimmer 30B" });
+  await l.getByLabel("Requests per month").fill("1000");
+  await l.getByLabel("Average input tokens per request").fill("150000");
+  await l.getByLabel("Average output tokens per request").fill("1000");
+  await page.getByRole("button", { name: "Calculate" }).click();
+
+  const input = l.getByLabel("Average input tokens per request");
+  await expect(input).toBeFocused();
+  await expect(input).toHaveAttribute("aria-invalid", "true");
+  await expect(input).toHaveAccessibleDescription(
+    /These requests would not fit Muse Glimmer 30B's context window of 131,072 tokens\./,
+  );
+  // The meter counts the same request against the same window.
+  await expect(
+    page.getByRole("button", { name: /^Context window,/ }),
+  ).toHaveAccessibleName(
+    "Context window, 151,000 of 131,072 tokens used, over limit",
+  );
+  await expect(page).toHaveURL("/");
+  expect(await reportsWith(sql, marker)).toBe(0);
 });
