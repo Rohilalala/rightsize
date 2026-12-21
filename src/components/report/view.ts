@@ -173,9 +173,10 @@ export const chartSummary = (bars: Bar[]): string =>
 export const hasLeverSavings = (totals: Totals): boolean =>
   LEVERS.some((l) => !isZeroUsd(totals.savings[l]));
 
-// Em per character of a headline figure (Geist Sans 500, tight tracking,
-// tabular digits). Measured in Chrome: 0.50–0.53 for real figures, 0.60 for
-// "$0"; 0.62 keeps every figure inside its column.
+// Em per character of a headline figure (Geist Sans 500, −0.03em tracking,
+// tabular digits). Re-measured in Chrome for the dark restyle: 0.50–0.53 for
+// most figures, 0.59 for "$543", 0.60 for "$0"; 0.62 keeps every figure
+// inside its column.
 const EM_PER_CHAR = 0.62;
 // A headline figure's font size: as large as `max`, but never wider than its
 // own column (a CSS container), whatever its length.

@@ -52,7 +52,9 @@ export function SiteHeader(props: { name: string; links?: SectionLink[] }) {
         </Link>
         {props.links && (
           <nav aria-label="Sections" className="min-w-0">
-            <ul className="flex overflow-x-auto rounded-full bg-surface p-1 shadow-surface [scrollbar-width:none]">
+            {/* Fits one row from 375 px. Narrower, it scrolls sideways
+                inside itself, its right edge faded to show there is more. */}
+            <ul className="flex overflow-x-auto rounded-full bg-surface p-1 shadow-surface [scrollbar-width:none] max-[374px]:pr-6 max-[374px]:[mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)]">
               {props.links.map((l) => (
                 <li key={l.href} className="shrink-0">
                   <a
