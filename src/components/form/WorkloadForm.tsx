@@ -60,6 +60,14 @@ export function WorkloadForm(props: {
     ) as ReadonlySet<string>,
   }));
   const unseen = draft.lines.filter((l) => !rows.seen.has(l.id));
+  // A line left alone (the others removed) is open, and stays open in its own
+  // right, so adding a line or using the helper later never closes it.
+  const alone =
+    draft.lines.length === 1 && !rows.open.has(draft.lines[0].id)
+      ? draft.lines[0].id
+      : null;
+  if (unseen.length === 0 && alone)
+    setRows({ ...rows, open: new Set([...rows.open, alone]) });
   if (unseen.length > 0)
     setRows({
       seen: new Set([...rows.seen, ...unseen.map((l) => l.id)]),
@@ -77,7 +85,7 @@ export function WorkloadForm(props: {
       return { ...r, open: next };
     });
   const isOpen = (line: DraftLine) =>
-    draft.lines.length === 1 || rows.open.has(line.id);
+    rows.open.has(line.id) || line.id === alone;
 
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -151,7 +159,7 @@ export function WorkloadForm(props: {
             }}
             className={`${button} ${secondary} self-start`}
           >
-            Add another workload
+            Add another line
           </button>
           {full && (
             <p id="line-limit" className="text-[13px] text-muted">

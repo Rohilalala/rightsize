@@ -22,6 +22,27 @@ const buttonsAndLinks = async (scope: Locator) => [
   ...(await scope.getByRole("link").all()),
 ];
 
+// Blocks rise in as they scroll into view (components/RiseIn.tsx), at 0.97
+// scale until the rise ends, so a size is read only once the block the
+// target sits in has risen and come to rest.
+async function atRest(target: Locator): Promise<void> {
+  await target.scrollIntoViewIfNeeded();
+  await expect
+    .poll(() =>
+      target.evaluate((e) => {
+        const block = e.closest("[data-rise]");
+        if (!block) return true;
+        const style = getComputedStyle(block);
+        return (
+          block.getAttribute("data-rise") === "in" &&
+          style.transform === "none" &&
+          style.opacity === "1"
+        );
+      }),
+    )
+    .toBe(true);
+}
+
 // Each target smaller than 44 × 44 px (text buttons pass the width easily;
 // an icon-sized one would not). Controls inside the React Bits components
 // (VENDOR) are left as their authors sized them and skipped here.
@@ -30,6 +51,7 @@ async function small(targets: Locator[]): Promise<string[]> {
   for (const target of targets) {
     if (await target.evaluate((e, roots) => !!e.closest(roots), VENDOR))
       continue;
+    await atRest(target);
     const box = await target.boundingBox();
     if (!box || box.height < 44 || box.width < 44)
       found.push(
@@ -44,9 +66,9 @@ test("the home page has no horizontal scroll and every button, link and FAQ ques
 }) => {
   await openForm(page);
   // A second line shows each line's Remove button.
-  await page.getByRole("button", { name: "Add another workload" }).click();
+  await page.getByRole("button", { name: "Add another line" }).click();
   await expect(
-    page.getByRole("button", { name: "Remove workload 2" }),
+    page.getByRole("button", { name: "Remove line 2" }),
   ).toBeVisible();
   expect(await overflow(page)).toBe(0);
   // The whole page: the form, the hero's link, the FAQ's questions (a
@@ -99,6 +121,7 @@ for (const count of [2, 10]) {
     expect(targets.length).toBeGreaterThanOrEqual(6);
     const short: string[] = [];
     for (const target of targets) {
+      await atRest(target);
       const height = (await target.boundingBox())?.height ?? 0;
       if (height < 44) short.push(`${await target.textContent()}: ${height}`);
     }

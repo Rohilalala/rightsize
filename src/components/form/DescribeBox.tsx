@@ -104,6 +104,7 @@ export function DescribeBox(props: {
     filledRef.current?.focus();
   }
 
+  const locked = open && (pending || failure !== undefined || filled !== "");
   const length = text?.length ?? 0;
   const over = length > MAX_DESCRIPTION;
   return (
@@ -122,7 +123,12 @@ export function DescribeBox(props: {
           type="button"
           aria-expanded={open}
           aria-controls={`${id}-body`}
-          onClick={() => setOpen(!open)}
+          // Not while reading or while a message shows: closing would hide
+          // the live region and the focused result.
+          aria-disabled={locked || undefined}
+          onClick={() => {
+            if (!locked) setOpen(!open);
+          }}
           className={`min-h-11 min-w-16 shrink-0 rounded-full px-4 text-center text-sm font-name tracking-name transition-[color,background-color] duration-150 motion-reduce:transition-none ${secondary}`}
         >
           {open ? "Close" : "Open"}

@@ -10,14 +10,14 @@ test("a closed row keeps its values but its fields leave the tab order and the a
 }) => {
   await openForm(page);
   await fillLine(page, 1, `Closed ${marker}`);
-  await page.getByRole("button", { name: "Add another workload" }).click();
+  await page.getByRole("button", { name: "Add another line" }).click();
   // Just added: open.
   await expect(line(page, 2).getByLabel("Label (optional)")).toBeVisible();
 
-  const done = page.getByRole("button", { name: "Done with workload 1" });
+  const done = page.getByRole("button", { name: "Done with line 1" });
   await expect(done).toHaveAttribute("aria-expanded", "true");
   await done.click();
-  const edit = page.getByRole("button", { name: "Edit workload 1" });
+  const edit = page.getByRole("button", { name: "Edit line 1" });
   await expect(edit).toHaveAttribute("aria-expanded", "false");
   const label = line(page, 1).getByLabel("Label (optional)");
   await expect(label).toBeHidden();
@@ -33,6 +33,7 @@ test("a closed row keeps its values but its fields leave the tab order and the a
   await expect(line(page, 1)).toContainText("2 values to check");
 
   await edit.click();
+  await expect(label).toBeVisible();
   await expect(label).toHaveValue(`Closed ${marker}`);
 });
 
@@ -42,9 +43,9 @@ test("Calculate with an error in a closed row opens that row and focuses the fie
 }) => {
   await openForm(page);
   await fillLine(page, 1, `Error ${marker}`, { requests: "" });
-  await page.getByRole("button", { name: "Add another workload" }).click();
+  await page.getByRole("button", { name: "Add another line" }).click();
   await fillLine(page, 2, `Second ${marker}`);
-  await page.getByRole("button", { name: "Done with workload 1" }).click();
+  await page.getByRole("button", { name: "Done with line 1" }).click();
   await expect(line(page, 1).getByLabel("Requests per month")).toBeHidden();
 
   await page.getByRole("button", { name: "Calculate" }).click();
@@ -86,14 +87,16 @@ test("every line the plain-English helper fills opens for review", async ({
     .fill("A support bot and a nightly tagger.");
   await page.getByRole("button", { name: "Fill the form from this" }).click();
 
-  // They replaced the untouched first line; both are open, complete or not.
+  // They replaced the untouched first line; both are open (their fields
+  // visible, not only present), complete or not.
   for (const [n, label] of [
     [1, "Bot"],
     [2, "Tagger"],
-  ] as const)
-    await expect(line(page, n).getByLabel("Label (optional)")).toHaveValue(
-      label,
-    );
+  ] as const) {
+    const field = line(page, n).getByLabel("Label (optional)");
+    await expect(field).toBeVisible();
+    await expect(field).toHaveValue(label);
+  }
 });
 
 test("after a reload, complete rows of two or more may be closed, and every value is kept", async ({
@@ -103,15 +106,68 @@ test("after a reload, complete rows of two or more may be closed, and every valu
   const labels = [`Reload A ${marker}`, `Reload B ${marker}`];
   await openForm(page);
   await fillLine(page, 1, labels[0]);
-  await page.getByRole("button", { name: "Add another workload" }).click();
+  await page.getByRole("button", { name: "Add another line" }).click();
   await fillLine(page, 2, labels[1]);
   await page.reload();
   // Default token counts are unconfirmed, so both rows open again.
-  for (const [i, label] of labels.entries())
-    await expect(line(page, i + 1).getByLabel("Label (optional)")).toHaveValue(
-      label,
-    );
+  for (const [i, label] of labels.entries()) {
+    const field = line(page, i + 1).getByLabel("Label (optional)");
+    await expect(field).toBeVisible();
+    await expect(field).toHaveValue(label);
+  }
   // And the form still makes the report.
   await page.getByRole("button", { name: "Calculate" }).click();
   await expect(page).toHaveURL(REPORT_URL);
+});
+
+test("a line left alone opens and stays open when another line is added", async ({
+  page,
+  marker,
+}) => {
+  await openForm(page);
+  await fillLine(page, 1, `Alone ${marker}`);
+  await page.getByRole("button", { name: "Add another line" }).click();
+  await page.getByRole("button", { name: "Done with line 1" }).click();
+  await expect(line(page, 1).getByLabel("Label (optional)")).toBeHidden();
+
+  await page.getByRole("button", { name: "Remove line 2" }).click();
+  const label = line(page, 1).getByLabel("Label (optional)");
+  await expect(label).toBeVisible();
+  await page.getByRole("button", { name: "Add another line" }).click();
+  await expect(label).toBeVisible();
+  await expect(label).toHaveValue(`Alone ${marker}`);
+});
+
+test("the helper's row cannot close while it reads or while it shows its answer", async ({
+  page,
+}) => {
+  let answer: () => void = () => {};
+  const answered = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await page.route("**/api/intake", async (route) => {
+    await answered;
+    await route.fulfill({ json: { ok: false, reason: "disabled" } });
+  });
+  await openForm(page);
+  await page.getByRole("button", { name: "Open the description box" }).click();
+  const text = page.getByRole("textbox", { name: /describe your workload/i });
+  await text.fill("A support bot.");
+  await page.getByRole("button", { name: "Fill the form from this" }).click();
+
+  const close = page.getByRole("button", { name: "Close the description box" });
+  await expect(close).toHaveAttribute("aria-disabled", "true");
+  // aria-disabled, so Playwright would not click it: press it as a keyboard
+  // user can.
+  await close.press("Enter");
+  await expect(text).toBeVisible();
+
+  answer();
+  const status = page.getByRole("status").filter({ hasText: "AI helper" });
+  await expect(status).toHaveText(
+    "The AI helper is switched off right now. The form below works without it.",
+  );
+  await expect(close).toHaveAttribute("aria-disabled", "true");
+  await close.press("Enter");
+  await expect(status).toBeVisible();
 });

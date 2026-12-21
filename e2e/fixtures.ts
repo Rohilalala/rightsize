@@ -171,7 +171,7 @@ export async function openForm(page: Page): Promise<void> {
 }
 
 export const line = (page: Page, n: number): Locator =>
-  page.getByRole("region", { name: `Workload ${n}`, exact: true });
+  page.getByRole("region", { name: `Line ${n}`, exact: true });
 
 // What a line holds besides its label. The default makes a report with
 // savings over $1,000 a month: the "Email me this report" form, Meterline
@@ -219,7 +219,7 @@ export async function createReport(
   await openForm(page);
   for (const [i, label] of labels.entries()) {
     if (i > 0)
-      await page.getByRole("button", { name: "Add another workload" }).click();
+      await page.getByRole("button", { name: "Add another line" }).click();
     await fillLine(page, i + 1, label, input);
   }
   await page.getByRole("button", { name: "Calculate" }).click();

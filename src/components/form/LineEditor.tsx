@@ -114,7 +114,7 @@ export function LineEditor(props: {
   return (
     <section
       aria-labelledby={id("heading")}
-      className={`rounded-row px-[13px] max-[480px]:px-3 ${open ? "bg-surface pb-5 shadow-surface" : "hover:bg-ink/4"}`}
+      className={`rounded-row px-[13px] max-[480px]:px-3 ${open ? "bg-surface pb-4 shadow-surface" : "hover:bg-ink/4"}`}
     >
       <div className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 py-1.5">
         <div className="min-w-0 flex-1">
@@ -122,7 +122,7 @@ export function LineEditor(props: {
             id={id("heading")}
             className="text-xs font-medium uppercase tracking-wider text-muted"
           >
-            Workload {index + 1}
+            Line {index + 1}
           </h3>
           {summary.length > 0 && (
             <p className="truncate text-sm font-name tracking-name">
@@ -145,11 +145,11 @@ export function LineEditor(props: {
           >
             {open ? (
               <>
-                Done<span className="sr-only"> with workload {index + 1}</span>
+                Done<span className="sr-only"> with line {index + 1}</span>
               </>
             ) : (
               <>
-                Edit<span className="sr-only"> workload {index + 1}</span>
+                Edit<span className="sr-only"> line {index + 1}</span>
               </>
             )}
           </button>
@@ -321,42 +321,46 @@ export function LineEditor(props: {
             onChange={(v) => set("batchableShare", v)}
           />
 
-          {/* Disabled states show the provider's fact; the stored value is untouched. */}
-          <Check
-            id={id("usesCaching")}
-            label="Already using prompt caching"
-            checked={
-              caching === "explicit"
-                ? line.usesCaching
-                : caching === "automatic"
-            }
-            disabled={caching !== "explicit"}
-            help={
-              caching === "automatic"
-                ? "This provider caches automatically; already counted"
-                : caching === "none"
-                  ? "This model has no prompt caching"
-                  : undefined
-            }
-            inferred={inferred("usesCaching")}
-            onChange={(v) => set("usesCaching", v)}
-          />
-          <Check
-            id={id("usesBatch")}
-            label="Already using batch pricing"
-            checked={!noBatch && line.usesBatch}
-            disabled={noBatch}
-            help={noBatch ? "No batch pricing for this model" : undefined}
-            inferred={inferred("usesBatch")}
-            onChange={(v) => set("usesBatch", v)}
-          />
+          {/* Disabled states show the provider's fact; the stored value is
+              untouched. Pulled up to the sliders: a checkbox's 44 px row
+              already leaves air above its text. */}
+          <div className="-mt-3 grid gap-x-4 sm:col-span-2 sm:grid-cols-2">
+            <Check
+              id={id("usesCaching")}
+              label="Already using prompt caching"
+              checked={
+                caching === "explicit"
+                  ? line.usesCaching
+                  : caching === "automatic"
+              }
+              disabled={caching !== "explicit"}
+              help={
+                caching === "automatic"
+                  ? "This provider caches automatically; already counted"
+                  : caching === "none"
+                    ? "This model has no prompt caching"
+                    : undefined
+              }
+              inferred={inferred("usesCaching")}
+              onChange={(v) => set("usesCaching", v)}
+            />
+            <Check
+              id={id("usesBatch")}
+              label="Already using batch pricing"
+              checked={!noBatch && line.usesBatch}
+              disabled={noBatch}
+              help={noBatch ? "No batch pricing for this model" : undefined}
+              inferred={inferred("usesBatch")}
+              onChange={(v) => set("usesBatch", v)}
+            />
+          </div>
         </div>
         {props.canRemove && (
-          <div className="mt-4 flex justify-end">
+          <div className="-mb-2 flex justify-end">
             <button
               type="button"
               onClick={props.onRemove}
-              aria-label={`Remove workload ${index + 1}`}
+              aria-label={`Remove line ${index + 1}`}
               className="-mr-2 min-h-11 rounded-full px-3 text-center text-sm font-name tracking-name text-muted underline-offset-4 transition-[color,background-color] duration-150 hover:text-danger hover:underline motion-reduce:transition-none"
             >
               Remove
