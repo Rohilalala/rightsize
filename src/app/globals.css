@@ -11,6 +11,7 @@
   --color-ink: #16181d;
   --color-muted: #5b616e;
   --color-hairline: #e4e2dc;
+  --color-control: #8a8780; /* control borders: 3.58:1 on surface, 3.43:1 on background */
   --color-accent: #0f766e;
   --color-accent-hover: #0b5c56;
   --color-accent-tint: #e6f2f0;

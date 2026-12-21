@@ -2,11 +2,9 @@
 
 import { type FormEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import type { DraftWorkload, Workload } from "@/schema/workload";
+import { type DraftWorkload, LIMITS, type Workload } from "@/schema/workload";
 import { emptyLine, type ModelChoice, toWorkload } from "./draft";
 import { LineEditor } from "./LineEditor";
-
-const MAX_LINES = 10;
 
 const button =
   "min-h-11 rounded-lg px-5 font-medium transition-[color,background-color] duration-150 motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50";
@@ -23,6 +21,7 @@ export function WorkloadForm(props: {
   const [submitted, setSubmitted] = useState(false);
   const addButton = useRef<HTMLButtonElement>(null);
 
+  const full = draft.lines.length >= LIMITS.lines;
   const result = toWorkload(draft);
   const errors = result.ok ? {} : result.errors;
   const lineErrors = (i: number) =>
@@ -65,15 +64,23 @@ export function WorkloadForm(props: {
       ))}
 
       <div className="flex flex-col gap-3 sm:flex-row sm:justify-between">
-        <button
-          ref={addButton}
-          type="button"
-          disabled={draft.lines.length >= MAX_LINES}
-          onClick={() => onChange({ lines: [...draft.lines, emptyLine()] })}
-          className={`${button} border border-accent bg-surface text-accent hover:bg-accent-tint`}
-        >
-          Add another line
-        </button>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+          <button
+            ref={addButton}
+            type="button"
+            disabled={full}
+            aria-describedby={full ? "line-limit" : undefined}
+            onClick={() => onChange({ lines: [...draft.lines, emptyLine()] })}
+            className={`${button} border border-accent bg-surface text-accent hover:bg-accent-tint`}
+          >
+            Add another line
+          </button>
+          {full && (
+            <p id="line-limit" className="text-[13px] text-muted">
+              Up to {LIMITS.lines} lines
+            </p>
+          )}
+        </div>
         <button
           type="submit"
           disabled={pending}

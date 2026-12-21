@@ -12,16 +12,24 @@ export const QUALITIES = ["frontier", "good_enough", "cheapest"] as const;
 export type TaskType = (typeof TASKS)[number];
 export type QualityReq = (typeof QUALITIES)[number];
 
-const requestsPerMonth = z.int().min(0).max(10_000_000_000);
+export const LIMITS = {
+  requestsPerMonth: 10_000_000_000,
+  inputTokens: 2_000_000,
+  outputTokens: 200_000,
+  lines: 10,
+  label: 60,
+} as const;
+
+const requestsPerMonth = z.int().min(0).max(LIMITS.requestsPerMonth);
 const share = z.number().min(0).max(1);
 
 export const lineSchema = z.object({
   id: z.string().min(1),
-  label: z.string().max(60),
+  label: z.string().max(LIMITS.label),
   modelId: z.string().min(1),
   requestsPerMonth,
-  inputTokens: z.int().min(0).max(2_000_000),
-  outputTokens: z.int().min(0).max(200_000),
+  inputTokens: z.int().min(0).max(LIMITS.inputTokens),
+  outputTokens: z.int().min(0).max(LIMITS.outputTokens),
   task: z.enum(TASKS),
   quality: z.enum(QUALITIES),
   cachedPrefixShare: share,
@@ -32,7 +40,7 @@ export const lineSchema = z.object({
 export type WorkloadLine = z.infer<typeof lineSchema>;
 
 export const workloadSchema = z.object({
-  lines: z.array(lineSchema).min(1).max(10),
+  lines: z.array(lineSchema).min(1).max(LIMITS.lines),
 });
 export type Workload = z.infer<typeof workloadSchema>;
 
@@ -46,7 +54,7 @@ const draftLineSchema = lineSchema.extend({
 export type DraftLine = z.infer<typeof draftLineSchema>;
 
 export const draftWorkloadSchema = z.object({
-  lines: z.array(draftLineSchema).min(1).max(10),
+  lines: z.array(draftLineSchema).min(1).max(LIMITS.lines),
 });
 export type DraftWorkload = z.infer<typeof draftWorkloadSchema>;
 

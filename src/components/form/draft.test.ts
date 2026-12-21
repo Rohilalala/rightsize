@@ -2,12 +2,14 @@ import { describe, expect, it } from "vitest";
 import { snapshot } from "@/data/snapshots/2026-12-20";
 import { type DraftWorkload, workloadSchema } from "@/schema/workload";
 import {
+  clearUnknownModels,
   emptyDraft,
   emptyLine,
   modelChoices,
   setField,
   setTask,
   toWorkload,
+  wholeNumber,
 } from "./draft";
 
 const filled = (): DraftWorkload => ({
@@ -102,20 +104,81 @@ describe("toWorkload", () => {
 });
 
 describe("modelChoices", () => {
-  it("lists every model with a known provider label", () => {
-    const choices = modelChoices(snapshot);
+  const choices = modelChoices(snapshot);
+  const byId = (id: string) => choices.find((c) => c.id === id);
+
+  it("lists every model, 9 of them older", () => {
     expect(choices).toHaveLength(29);
     expect(choices.filter((c) => c.legacy)).toHaveLength(9);
-    const labels = new Set(choices.map((c) => c.providerLabel));
-    for (const label of labels) {
-      expect([
-        "OpenAI",
-        "Anthropic",
-        "Google",
-        "Mistral",
-        "DeepSeek",
-        "Open-weight (Together)",
-      ]).toContain(label);
-    }
+  });
+
+  it("labels each provider", () => {
+    const labels = Object.fromEntries(
+      choices.map((c) => [c.provider, c.providerLabel]),
+    );
+    expect(labels).toEqual({
+      openai: "OpenAI",
+      anthropic: "Anthropic",
+      google: "Google",
+      mistral: "Mistral",
+      deepseek: "DeepSeek",
+      open_weight: "Open-weight (Together)",
+    });
+  });
+
+  it("maps caching and batch from the snapshot", () => {
+    expect(byId("gpt-6.3-astra")).toMatchObject({
+      caching: "automatic",
+      batch: true,
+      legacy: false,
+    });
+    expect(byId("claude-sonnet-5-5")).toMatchObject({
+      caching: "explicit",
+      batch: true,
+    });
+    expect(byId("Qwen/Qwen3.5-9B")).toMatchObject({
+      caching: "none",
+      batch: false,
+    });
+    expect(byId("gpt-4o")?.legacy).toBe(true);
+  });
+});
+
+describe("wholeNumber", () => {
+  it.each([
+    ["2.4", 100, 2],
+    ["2.5", 100, 3],
+    ["-5", 100, 0],
+    ["250", 100, 100],
+    ["3e10", 10_000_000_000, 10_000_000_000],
+    ["0", 100, 0],
+    ["42", 100, 42],
+  ])("%s with max %d becomes %d", (raw, max, expected) => {
+    expect(wholeNumber(raw, max)).toBe(expected);
+  });
+
+  it.each([[""], ["  "], ["abc"], ["1e"]])("%j stays empty", (raw) => {
+    expect(wholeNumber(raw, 100)).toBeNull();
+  });
+});
+
+describe("clearUnknownModels", () => {
+  it("clears a model that is not among the choices, and only that", () => {
+    const known = { ...emptyLine("a"), modelId: "gpt-6.2-sol" };
+    const unknown = {
+      ...emptyLine("b"),
+      modelId: "gpt-retired",
+      inferred: ["modelId" as const, "inputTokens" as const],
+    };
+    const none = emptyLine("c");
+    const result = clearUnknownModels(
+      { lines: [known, unknown, none] },
+      modelChoices(snapshot),
+    );
+    expect(result.lines).toEqual([
+      known,
+      { ...unknown, modelId: null, inferred: ["inputTokens"] },
+      none,
+    ]);
   });
 });

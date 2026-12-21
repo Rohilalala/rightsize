@@ -2,15 +2,21 @@
 
 import { useState } from "react";
 import type { Provider } from "@/data/types";
-import type { DraftLine, TaskType, WorkloadLine } from "@/schema/workload";
+import {
+  type DraftLine,
+  LIMITS,
+  type TaskType,
+  type WorkloadLine,
+} from "@/schema/workload";
 import { type ModelChoice, setField, setTask } from "./draft";
 import {
   aria,
   Check,
   control,
   Field,
+  helpId,
   ModelOptions,
-  NumberInput,
+  NumberField,
   QualityField,
   ShareSlider,
   TaskOptions,
@@ -27,10 +33,13 @@ export function LineEditor(props: {
   onRemove: () => void;
 }) {
   const { line, index, models, errors, showErrors, onChange } = props;
-  const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
-  const [pickedProvider, setPickedProvider] = useState<Provider | "">("");
-
   const model = models.find((m) => m.id === line.modelId);
+  const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
+  // Seeded from the saved model, so clearing the model keeps the provider.
+  const [pickedProvider, setPickedProvider] = useState<Provider | "">(
+    model?.provider ?? "",
+  );
+
   const provider = model?.provider ?? pickedProvider;
   const providers = [
     ...new Map(models.map((m) => [m.provider, m.providerLabel])),
@@ -48,8 +57,6 @@ export function LineEditor(props: {
 
   const caching = model?.caching ?? "explicit";
   const noBatch = model !== undefined && !model.batch;
-  // One helper, shown under the input-token field, describes both token inputs.
-  const tokensHelp = `${id("inputTokens")}-help`;
 
   return (
     <section
@@ -68,7 +75,7 @@ export function LineEditor(props: {
             type="button"
             onClick={props.onRemove}
             aria-label={`Remove line ${index + 1}`}
-            className="min-h-11 rounded-lg px-2 text-sm font-medium text-muted underline-offset-4 transition-[color,background-color] duration-150 hover:text-danger hover:underline motion-reduce:transition-none"
+            className="-mr-2 min-h-11 rounded-lg px-2 text-sm font-medium text-muted underline-offset-4 transition-[color,background-color] duration-150 hover:text-danger hover:underline motion-reduce:transition-none"
           >
             Remove
           </button>
@@ -82,9 +89,9 @@ export function LineEditor(props: {
           inferred={inferred("label")}
         >
           <input
-            {...aria(id("label"), undefined)}
+            {...aria(id("label"))}
             type="text"
-            maxLength={60}
+            maxLength={LIMITS.label}
             placeholder="e.g. Support bot"
             value={line.label}
             onChange={(e) => set("label", e.target.value)}
@@ -94,7 +101,7 @@ export function LineEditor(props: {
 
         <Field id={id("provider")} label="Provider">
           <select
-            {...aria(id("provider"), undefined)}
+            {...aria(id("provider"))}
             value={provider}
             onChange={(e) => {
               const next = e.target.value as Provider | "";
@@ -132,46 +139,40 @@ export function LineEditor(props: {
           </select>
         </Field>
 
-        <Field
+        <NumberField
           id={id("requestsPerMonth")}
           label="Requests per month"
           inferred={inferred("requestsPerMonth")}
           error={error("requestsPerMonth")}
-        >
-          <NumberInput
-            id={id("requestsPerMonth")}
-            value={line.requestsPerMonth}
-            error={error("requestsPerMonth")}
-            onChange={(n) =>
-              set("requestsPerMonth", Number.isNaN(n) ? null : n)
-            }
-            onBlur={touch("requestsPerMonth")}
-          />
-        </Field>
-
+          value={line.requestsPerMonth}
+          max={LIMITS.requestsPerMonth}
+          unit="requests a month"
+          onChange={(n) => set("requestsPerMonth", n)}
+          onBlur={touch("requestsPerMonth")}
+        />
         {(["inputTokens", "outputTokens"] as const).map((field) => (
-          <Field
+          <NumberField
             key={field}
             id={id(field)}
             label={`Average ${field === "inputTokens" ? "input" : "output"} tokens per request`}
             inferred={inferred(field)}
             error={error(field)}
+            // One helper, under the input-token field, describes both inputs.
             help={
               field === "inputTokens"
                 ? "Roughly 750 words is 1,000 tokens."
                 : undefined
             }
-          >
-            <NumberInput
-              id={id(field)}
-              value={line[field]}
-              error={error(field)}
-              help={tokensHelp}
-              // An emptied token field is NaN in the draft: an error, never 0.
-              onChange={(n) => set(field, n)}
-              onBlur={touch(field)}
-            />
-          </Field>
+            describedBy={
+              field === "outputTokens" ? helpId(id("inputTokens")) : undefined
+            }
+            value={line[field]}
+            max={LIMITS[field]}
+            unit="tokens"
+            // An emptied token field is NaN in the draft: an error, never 0.
+            onChange={(n) => set(field, n ?? Number.NaN)}
+            onBlur={touch(field)}
+          />
         ))}
 
         <Field
@@ -181,7 +182,7 @@ export function LineEditor(props: {
           wide
         >
           <select
-            {...aria(id("task"), undefined)}
+            {...aria(id("task"))}
             value={line.task}
             onChange={(e) =>
               onChange(setTask(line, e.target.value as TaskType))
