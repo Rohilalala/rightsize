@@ -52,6 +52,8 @@ export const MAX_OUTPUT_TOKENS = 1500;
 export const MAX_INPUT_TOKENS = 20_000;
 
 const INSTRUCTIONS = buildPrompt(catalogueFor(snapshot));
+// The provider's own default (@ai-sdk/openai openai-provider.ts).
+const OPENAI_BASE_URL = "https://api.openai.com/v1";
 
 // The most the intake may cost in a day at worst: intake_all's calls, each
 // at worstCaseCallCost. A model over it is never called.
@@ -131,7 +133,9 @@ export async function runIntake(description: string, signal: AbortSignal) {
   const result = await generateText({
     model:
       provider === "openai"
-        ? createOpenAI({ apiKey })(model)
+        ? // baseURL pinned: the provider would otherwise take
+          // OPENAI_BASE_URL from the environment and send the key there.
+          createOpenAI({ apiKey, baseURL: OPENAI_BASE_URL })(model)
         : createGateway({ apiKey })(model),
     ...(provider === "openai" && {
       // OpenAI's reasoning models drop temperature unless reasoning is off

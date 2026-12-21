@@ -383,7 +383,12 @@ describe("which provider runIntake builds", () => {
     openaiFactory.mockClear();
     gatewayFactory.mockClear();
     warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    for (const name of ["OPENAI_API_KEY", "AI_GATEWAY_API_KEY", "INTAKE_MODEL"])
+    for (const name of [
+      "OPENAI_API_KEY",
+      "OPENAI_BASE_URL",
+      "AI_GATEWAY_API_KEY",
+      "INTAKE_MODEL",
+    ])
       vi.stubEnv(name, undefined);
     // Any answer will do: only the request is looked at.
     vi.stubGlobal(
@@ -518,6 +523,7 @@ describe("which provider runIntake builds", () => {
     // it; the SDK reading OPENAI_API_KEY itself would get it untrimmed.
     expect(openaiFactory).toHaveBeenCalledExactlyOnceWith({
       apiKey: "sk-test-not-real",
+      baseURL: "https://api.openai.com/v1",
     });
     expect(gatewayFactory).not.toHaveBeenCalled();
     expect(sent).toHaveLength(1);
@@ -526,6 +532,17 @@ describe("which provider runIntake builds", () => {
       "Bearer sk-test-not-real",
     );
     expect(sent[0]?.body.model).toBe("gpt-6-luna");
+  });
+
+  // @ai-sdk/openai reads OPENAI_BASE_URL itself when no baseURL is given
+  // (openai-provider.ts); set on a host or in a shell, the key would go there.
+  it("sends the key to api.openai.com whatever OPENAI_BASE_URL says", async () => {
+    vi.stubEnv("OPENAI_API_KEY", "sk-test-not-real");
+    vi.stubEnv("INTAKE_MODEL", "gpt-6-luna");
+    vi.stubEnv("OPENAI_BASE_URL", "https://attacker.example/v1");
+    await run();
+    expect(sent).toHaveLength(1);
+    expect(new URL(sent[0]?.url ?? "").host).toBe("api.openai.com");
   });
 
   it("calls the gateway with its key passed explicitly when there is no OpenAI key", async () => {
