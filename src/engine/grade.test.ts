@@ -93,7 +93,9 @@ test("zero volume: score 100, A, every number finite", () => {
 test("inefficient setup: totals, F, gauges per lever", () => {
   const r = run(inefficient);
   expect(r.snapshotId).toBe("fixture");
-  expect(r.engineVersion).toBe("1");
+  // 2: the long-prompt, cache-minimum and context-window rules and the
+  // open-value readings. Reports stored under "1" keep their own version.
+  expect(r.engineVersion).toBe("2");
   expect(r.totals.current).toBeCloseTo(1_600, 6);
   expect(r.totals.optimised).toBeCloseTo(176, 6);
   expect(r.totals.monthlySavings).toBeCloseTo(1_424, 6);

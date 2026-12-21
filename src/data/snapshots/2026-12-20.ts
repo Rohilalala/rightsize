@@ -174,7 +174,7 @@ export const snapshot: PriceSnapshot = {
       contextSourceUrl: "https://developers.openai.com/api/docs/models/gpt-4o",
       limitsCheckedOn: "2026-12-21",
       retiresOn: "2027-01-14",
-      note: "The docs give the cache lifetime only as typically 5 to 10 minutes of inactivity, so 300 s is the lower bound, and the minimum cacheable prefix only as varying by request settings, so 1,024 tokens is assumed.",
+      note: "The docs give the cache lifetime only as typically 5 to 10 minutes of inactivity and the minimum cacheable prefix only as varying by request settings: today's bill counts every request as a cache hit with no minimum; a change assumes 300 s (the lower bound) and 1,024 tokens.",
     },
     {
       id: "gpt-4o-mini",
@@ -206,7 +206,7 @@ export const snapshot: PriceSnapshot = {
         "https://developers.openai.com/api/docs/models/gpt-4o-mini",
       limitsCheckedOn: "2026-12-21",
       retiresOn: "2027-01-14",
-      note: "The docs give the cache lifetime only as typically 5 to 10 minutes of inactivity, so 300 s is the lower bound, and the minimum cacheable prefix only as varying by request settings, so 1,024 tokens is assumed.",
+      note: "The docs give the cache lifetime only as typically 5 to 10 minutes of inactivity and the minimum cacheable prefix only as varying by request settings: today's bill counts every request as a cache hit with no minimum; a change assumes 300 s (the lower bound) and 1,024 tokens.",
     },
 
     // Anthropic: platform.claude.com pricing table; writePerM is the 5-minute cache write.
@@ -449,7 +449,7 @@ export const snapshot: PriceSnapshot = {
       contextSourceUrl:
         "https://aistudio.google.com/docs/models/gemini-4-carbon",
       limitsCheckedOn: "2026-12-21",
-      note: "Cache lifetime not published; 300 s assumed (the shortest any provider documents).",
+      note: "Cache lifetime not published: today's bill counts every request as a cache hit; a change assumes 300 s (the shortest any provider documents).",
     },
     {
       id: "gemini-4-neon",
@@ -479,7 +479,7 @@ export const snapshot: PriceSnapshot = {
       contextWindow: 1_048_576,
       contextSourceUrl: "https://aistudio.google.com/docs/models/gemini-4-neon",
       limitsCheckedOn: "2026-12-21",
-      note: "Cache lifetime not published; 300 s assumed (the shortest any provider documents).",
+      note: "Cache lifetime not published: today's bill counts every request as a cache hit; a change assumes 300 s (the shortest any provider documents).",
     },
     {
       id: "gemini-helium",
@@ -509,7 +509,7 @@ export const snapshot: PriceSnapshot = {
       contextWindow: 1_048_576,
       contextSourceUrl: "https://aistudio.google.com/docs/models/gemini-helium",
       limitsCheckedOn: "2026-12-21",
-      note: "Cache lifetime not published; 300 s assumed (the shortest any provider documents).",
+      note: "Cache lifetime not published: today's bill counts every request as a cache hit; a change assumes 300 s (the shortest any provider documents).",
     },
     {
       id: "gemini-3.5-flash-lite",
@@ -541,7 +541,7 @@ export const snapshot: PriceSnapshot = {
         "https://aistudio.google.com/docs/models/gemini-3.5-flash-lite",
       contextIsInputLimit: true,
       limitsCheckedOn: "2026-12-21",
-      note: "Cache lifetime not published; 300 s assumed (the shortest any provider documents).",
+      note: "Cache lifetime not published: today's bill counts every request as a cache hit; a change assumes 300 s (the shortest any provider documents).",
     },
     {
       id: "gemini-3-flash-preview",
@@ -573,7 +573,7 @@ export const snapshot: PriceSnapshot = {
         "https://aistudio.google.com/docs/models/gemini-3-flash-preview",
       contextIsInputLimit: true,
       limitsCheckedOn: "2026-12-21",
-      note: "Cache lifetime not published; 300 s assumed (the shortest any provider documents).",
+      note: "Cache lifetime not published: today's bill counts every request as a cache hit; a change assumes 300 s (the shortest any provider documents).",
     },
     {
       id: "gemini-2.5-flash-lite",
@@ -605,7 +605,7 @@ export const snapshot: PriceSnapshot = {
         "https://aistudio.google.com/docs/models/gemini-2.5-flash-lite",
       contextIsInputLimit: true,
       limitsCheckedOn: "2026-12-21",
-      note: "Cache lifetime not published; 300 s assumed (the shortest any provider documents).",
+      note: "Cache lifetime not published: today's bill counts every request as a cache hit; a change assumes 300 s (the shortest any provider documents).",
     },
 
     // Mistral: docs.mistral.ai Standard USD table; the two deprecated models priced from announcement pages.
@@ -638,7 +638,7 @@ export const snapshot: PriceSnapshot = {
       contextWindow: 1_000_000,
       contextSourceUrl: "https://docs.mistral.ai/models/mistral-large-4-0",
       limitsCheckedOn: "2026-12-21",
-      note: "Cache lifetime not published; 300 s assumed (the shortest any provider documents).",
+      note: "Cache lifetime not published: today's bill counts every request as a cache hit; a change assumes 300 s (the shortest any provider documents).",
     },
     {
       id: "mistral-small-2603",
@@ -755,7 +755,7 @@ export const snapshot: PriceSnapshot = {
       contextSourceUrl: "https://api-docs.deepseek.com/quick_start/pricing",
       contextPublishedAs: "1M",
       limitsCheckedOn: "2026-12-21",
-      note: "Peak-hour rates (off-peak is half); cache lifetime not published, 300 s assumed (the shortest any provider documents); minimum cacheable prefix not published, 1,024 tokens assumed.",
+      note: "Peak-hour rates (off-peak is half); cache lifetime and minimum cacheable prefix not published: today's bill counts every request as a cache hit with no minimum; a change assumes 300 s (the shortest any provider documents) and 1,024 tokens.",
     },
     {
       id: "deepseek-flash",
@@ -781,7 +781,7 @@ export const snapshot: PriceSnapshot = {
       contextSourceUrl: "https://api-docs.deepseek.com/quick_start/pricing",
       contextPublishedAs: "1M",
       limitsCheckedOn: "2026-12-21",
-      note: "Peak-hour rates (off-peak is half); cache lifetime not published, 300 s assumed (the shortest any provider documents); minimum cacheable prefix not published, 1,024 tokens assumed.",
+      note: "Peak-hour rates (off-peak is half); cache lifetime and minimum cacheable prefix not published: today's bill counts every request as a cache hit with no minimum; a change assumes 300 s (the shortest any provider documents) and 1,024 tokens.",
     },
     {
       id: "deepseek-v4-flash",
@@ -807,7 +807,7 @@ export const snapshot: PriceSnapshot = {
       contextSourceUrl: "https://api-docs.deepseek.com/quick_start/pricing",
       contextPublishedAs: "1M",
       limitsCheckedOn: "2026-12-21",
-      note: "Retired model whose ID is served by DeepSeek-V4.1-Flash-1214 at Flash peak-hour rates (off-peak is half); cache lifetime not published, 300 s assumed (the shortest any provider documents); minimum cacheable prefix not published, 1,024 tokens assumed.",
+      note: "Retired model whose ID is served by DeepSeek-V4.1-Flash-1214 at Flash peak-hour rates (off-peak is half); cache lifetime and minimum cacheable prefix not published: today's bill counts every request as a cache hit with no minimum; a change assumes 300 s (the shortest any provider documents) and 1,024 tokens.",
     },
 
     // Open weight: Together AI serverless; no batch discount on chat models.
@@ -838,7 +838,7 @@ export const snapshot: PriceSnapshot = {
       contextWindow: 1_048_576,
       contextSourceUrl: "https://docs.together.ai/docs/serverless/models",
       limitsCheckedOn: "2026-12-21",
-      note: "The docs say cache entries typically last about an hour on a best-effort basis and may be evicted sooner under heavy load, so 300 s (the shortest any provider documents) is assumed, and that the minimum cacheable prefix varies by model without giving it, so 1,024 tokens is assumed.",
+      note: "The docs say cache entries typically last about an hour on a best-effort basis and may be evicted sooner under heavy load, and that the minimum cacheable prefix varies by model without giving it: today's bill counts every request as a cache hit with no minimum; a change assumes 300 s (the shortest any provider documents) and 1,024 tokens.",
     },
     {
       id: "meta-models/Muse-Glimmer-30B",
@@ -867,7 +867,7 @@ export const snapshot: PriceSnapshot = {
       contextWindow: 131_072,
       contextSourceUrl: "https://docs.together.ai/docs/serverless/models",
       limitsCheckedOn: "2026-12-21",
-      note: "The docs say cache entries typically last about an hour on a best-effort basis and may be evicted sooner under heavy load, so 300 s (the shortest any provider documents) is assumed, and that the minimum cacheable prefix varies by model without giving it, so 1,024 tokens is assumed.",
+      note: "The docs say cache entries typically last about an hour on a best-effort basis and may be evicted sooner under heavy load, and that the minimum cacheable prefix varies by model without giving it: today's bill counts every request as a cache hit with no minimum; a change assumes 300 s (the shortest any provider documents) and 1,024 tokens.",
     },
     {
       id: "Qwen/Qwen3.5-9B",

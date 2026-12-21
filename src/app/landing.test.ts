@@ -87,7 +87,7 @@ test("the FAQ states the email, long-prompt and caching rules as the code has th
     "Your token counts are used for every model, though tokenizers and reasoning output differ between models, so a figure can move either way. Other than the model you run today, no model is recommended for a prompt longer than its long-prompt threshold or for requests that would not fit its context window or published input limit: if your requests would not fit the model you run today, the form asks you to correct the line, and if your prompts are only past its long-prompt price band, it is priced at its base rate and the line says so, which understates today's cost.",
   );
   expect(readings).toBe(
-    "Where a provider does not publish a number or words a rule two ways, today's setup is priced at the reading that makes today's bill lowest and every alternative at a cautious one, so these readings never make today's bill look higher, though an alternative can still cost more than shown. Routing shares are conservative judgments, with none for agentic work. Two things can still make a saving look too high: every request in a line is assumed to share one cached prefix, and when part of a line is routed away from a model with no published cache lifetime, the saving can be high by up to about 5% of the caching discount today's bill gets on that line. DeepSeek's off-peak prices are not modelled; PRICING_SOURCES.md lists every assumption in full.",
+    "Where a provider does not publish a number or words a rule two ways, today's setup is priced at the reading that makes today's bill lowest and every alternative at a cautious one, so these readings never make today's bill look higher, though an alternative can still cost more than shown. Routing shares are conservative judgments, with none for agentic work. Two more things can still make a saving look too high: every request in a line is assumed to share one cached prefix, and when part of a line is routed away from a model with no published cache lifetime, the saving can be high by up to about 5% of the caching discount today's bill gets on that line. DeepSeek's off-peak prices are not modelled; PRICING_SOURCES.md lists every assumption in full.",
   );
   // At most six sentences between them, for a reader who distrusts
   // calculators; the full list is PRICING_SOURCES.md.
@@ -98,6 +98,19 @@ test("the FAQ states the email, long-prompt and caching rules as the code has th
   expect(accuracy).not.toContain("Also not modelled");
   // Today's model stays in the report even past either limit.
   expect(accuracy).not.toMatch(/is never recommended/);
+  // "Keep GPT-4o" is a recommendation the report can make; switching to an
+  // older model is not.
+  const coverage = answer("Which providers and models does it cover?");
+  expect(coverage).toContain(
+    "Older and retired models can be entered as what you run today, but the tool never recommends switching to one.",
+  );
+  expect(coverage).not.toMatch(/never recommended/);
+  // The call: a booking link, or a stored request a person follows up; the
+  // tool sends no such email itself (server/leads.ts stores wants_call only).
+  expect(stored).toContain(
+    "If you ask for a call, you get a link to book it, or the request is saved for a person at Meterline to follow up by email; the tool does not send that itself.",
+  );
+  expect(stored).not.toMatch(/Meterline emails you/);
 });
 
 test("LANDING_COPY.md holds every string in landing.ts, word for word", () => {

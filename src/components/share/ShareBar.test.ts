@@ -24,3 +24,19 @@ it("always offers 'Grade your own LLM bill', linking home", () => {
   expect(html).toContain('aria-labelledby="report-AbCdEfGhIjKl-share"');
   expect(html).toContain('id="report-AbCdEfGhIjKl-share"');
 });
+
+// The public link shows the whole workload, free-text labels included (a
+// label can hold a company name); only the lead form's fields stay private.
+it("says the link shows everything entered for the workload, and what it never shows", () => {
+  const html = renderToStaticMarkup(
+    createElement(ShareBar, {
+      url: "https://rightsize.example/r/AbCdEfGhIjKl",
+      text: "My LLM bill got an F.",
+      idPrefix: "report-AbCdEfGhIjKl",
+    }),
+  );
+  expect(html).toContain(
+    "This link shows everything entered for the workload, labels included, and the results. It never shows the email, company or role from the form above.",
+  );
+  expect(html).not.toMatch(/models, volumes and savings/);
+});

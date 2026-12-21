@@ -270,6 +270,26 @@ test("an email only the server refuses shows the check-the-fields alert, focused
   expect((await leadsWith(sql, marker)).n).toBe(0);
 });
 
+// Without a meeting link (MEETING_URL unset on the test servers) a call
+// request is only stored: the confirmation says so, and promises no email
+// the tool sends itself.
+test("a call request without a meeting link says it is saved for a person at Meterline to follow up", async ({
+  page,
+  marker,
+}) => {
+  await createReport(page, [`Call ${marker}`]);
+  const form = leadForm(page);
+  await field(form, "Email").fill(`${marker}@example.com`);
+  await form.getByRole("checkbox", { name: CALL }).check();
+  await form.getByRole("button", { name: "Send me the report" }).click();
+  const status = form.getByRole("status");
+  await expect(status).toContainText(SAVED);
+  await expect(status).toContainText(
+    "Your call request is saved with your email. A person at Meterline follows up by email; nothing is sent automatically.",
+  );
+  await expect(status).not.toContainText("We will email you");
+});
+
 test("a valid email is saved once with the one success message focused; a double click sends one request and the same email again stores nothing new", async ({
   page,
   sql,

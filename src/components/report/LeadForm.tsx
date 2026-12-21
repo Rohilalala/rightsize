@@ -156,7 +156,10 @@ export function LeadForm(props: {
                   <span className="sr-only"> (opens in a new tab)</span>
                 </a>
               ) : (
-                <span>We will email you to arrange the call.</span>
+                <span>
+                  Your call request is saved with your email. A person at
+                  Meterline follows up by email; nothing is sent automatically.
+                </span>
               ))}
           </span>
         )}

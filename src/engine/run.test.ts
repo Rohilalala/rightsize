@@ -1449,3 +1449,42 @@ test("a routed run that only ties the run without routing is not kept", () => {
     });
   }
 });
+
+// The math trail never shows an assumed cache lifetime as if today's bill used
+// it: today's reading counts every request as a cache hit where none is
+// published, so its lifetime row says "not published"; a change shows the
+// 300 s it assumes. Prices are untouched.
+test("an assumed cache lifetime shows as not published for today's model and 300 s for a change", () => {
+  const r = runLine(
+    {
+      ...base,
+      modelId: "gemini-4-neon",
+      task: "classification",
+      quality: "good_enough",
+      requestsPerMonth: 2_000_000,
+      inputTokens: 5_000,
+      outputTokens: 50,
+      cachedPrefixShare: 0.9,
+    },
+    engineData,
+  );
+  const [today, ...changes] = r.math;
+  expect(today.inputs["gemini-4-neon.cacheTtlSeconds"]).toBe("not published");
+  expect(today.inputs["gemini-4-neon.cacheHitRate"]).toBe(1);
+  const alternative = changes
+    .map((s) => s.inputs[`${r.recommendedModelId}.cacheTtlSeconds`])
+    .find((v) => v !== undefined);
+  expect(alternative).toBe(300);
+});
+
+test("the formulas say when the cache minimum and batched caching apply, consistently", () => {
+  const r = runLine({ ...base, cachedPrefixShare: 0.5 }, fixtureData);
+  const text = r.math.map((s) => s.formula).join("\n");
+  expect(text).toContain(
+    "no caching applies to a prefix shorter than the model's minimum cacheable prefix, except on today's bill, which uses no minimum where none is published and counts the whole request where the provider words the minimum both ways",
+  );
+  expect(text).not.toContain("batched requests give up caching");
+  expect(text).toContain(
+    "Weighed before batch because, in a change, batched requests get no cache prices.",
+  );
+});

@@ -128,6 +128,8 @@ test("the frozen v1 report still loads, with priceNotes on every line", async ()
   const got = await getReport(newReportId(), storeOf(row));
   expect(got).not.toBeNull();
   expect(got?.workload).toEqual(storedV1.workload);
+  // A report keeps the engine version it was made with; new ones say "2".
+  expect(got?.result.engineVersion).toBe("1");
   expect(got?.result.lines).toHaveLength(storedV1.result.lines.length);
   for (const l of got?.result.lines ?? [])
     expect(l).toHaveProperty("priceNotes", expect.any(Array));

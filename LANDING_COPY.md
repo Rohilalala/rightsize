@@ -76,7 +76,7 @@ Calculate sends the workload to our server, which recalculates it and stores the
 
 “Fill the form from this” sends your description once to OpenAI's API, which turns it into form fields. Our server does not save the description, and we ask OpenAI not to store it; OpenAI may still keep it in its abuse-monitoring logs for up to 30 days, or longer if the law requires it or it is needed to protect its services or others from harm.
 
-Your email, and any company, role, monthly spend or call request you add, go to a private table that Meterline reads; the public report never reads it. We try to email you your report's link, through our email provider, Resend. Price-drop requests are stored; nothing sends price-change emails yet. If you ask for a call, you get a link to book it, or Meterline emails you to arrange it. To cap emails per address, a hashed form of your address is kept as a rate-limit key in Upstash Redis for up to about two days.
+Your email, and any company, role, monthly spend or call request you add, go to a private table that Meterline reads; the public report never reads it. We try to email you your report's link, through our email provider, Resend. Price-drop requests are stored; nothing sends price-change emails yet. If you ask for a call, you get a link to book it, or the request is saved for a person at Meterline to follow up by email; the tool does not send that itself. To cap emails per address, a hashed form of your address is kept as a rate-limit key in Upstash Redis for up to about two days.
 
 There is no account. To stop abuse, your IP address is the key for rate-limit counters, which expire within about two days.
 
@@ -90,7 +90,7 @@ Which models are good enough for each task comes from public leaderboards and pr
 
 Your token counts are used for every model, though tokenizers and reasoning output differ between models, so a figure can move either way. Other than the model you run today, no model is recommended for a prompt longer than its long-prompt threshold or for requests that would not fit its context window or published input limit: if your requests would not fit the model you run today, the form asks you to correct the line, and if your prompts are only past its long-prompt price band, it is priced at its base rate and the line says so, which understates today's cost.
 
-Where a provider does not publish a number or words a rule two ways, today's setup is priced at the reading that makes today's bill lowest and every alternative at a cautious one, so these readings never make today's bill look higher, though an alternative can still cost more than shown. Routing shares are conservative judgments, with none for agentic work. Two things can still make a saving look too high: every request in a line is assumed to share one cached prefix, and when part of a line is routed away from a model with no published cache lifetime, the saving can be high by up to about 5% of the caching discount today's bill gets on that line. DeepSeek's off-peak prices are not modelled; PRICING_SOURCES.md lists every assumption in full.
+Where a provider does not publish a number or words a rule two ways, today's setup is priced at the reading that makes today's bill lowest and every alternative at a cautious one, so these readings never make today's bill look higher, though an alternative can still cost more than shown. Routing shares are conservative judgments, with none for agentic work. Two more things can still make a saving look too high: every request in a line is assumed to share one cached prefix, and when part of a line is routed away from a model with no published cache lifetime, the saving can be high by up to about 5% of the caching discount today's bill gets on that line. DeepSeek's off-peak prices are not modelled; PRICING_SOURCES.md lists every assumption in full.
 
 ### It's free. What's the catch?
 
@@ -110,7 +110,7 @@ If you use the plain-English box, describe the workload rather than pasting real
 
 OpenAI, Anthropic, Google, Mistral, DeepSeek, and open-weight models hosted on Together. For each: its current flagship, its smallest current model, and mid-tier models where they exist.
 
-Older and retired models can be entered as what you run today, but they are never recommended. Fine-tuned and self-hosted models are not covered.
+Older and retired models can be entered as what you run today, but the tool never recommends switching to one. Fine-tuned and self-hosted models are not covered.
 
 ### Where each answer comes from
 

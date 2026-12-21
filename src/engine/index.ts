@@ -17,7 +17,9 @@ export type {
   Totals,
 } from "@/engine/run";
 
-export const ENGINE_VERSION = "1";
+// 2 since the long-prompt, cache-minimum and context-window rules and the
+// open-value readings. A stored report keeps the version it was made with.
+export const ENGINE_VERSION = "2";
 // Monthly savings below this: "you're already efficient", whatever the grade.
 export const EFFICIENT_BELOW = 50;
 // Monthly do-it-yourself savings above this: show Meterline prominently.

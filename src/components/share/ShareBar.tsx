@@ -48,8 +48,9 @@ export function ShareBar(props: {
           </a>
         </div>
         <p className="mt-4 text-[13px] text-muted">
-          This link shows models, volumes and savings. It never shows an email
-          or company name.
+          This link shows everything entered for the workload, labels included,
+          and the results. It never shows the email, company or role from the
+          form above.
         </p>
       </section>
       {/* For a visitor who came from someone else's shared link. */}
