@@ -127,6 +127,23 @@ test("two lines: totals are the sums of the lines", () => {
   );
 });
 
+test("a line that is not assessed is left out of the totals; with none assessed, nothing is efficient", () => {
+  // 170,000 + 200 tokens a request: over mid's 160,000-token window.
+  const unfit = { ...base, id: "u", modelId: "mid", inputTokens: 170_000 };
+  const both = run({ ...inefficient, id: "b" }, unfit);
+  expect(both.lines.map((l) => l.unassessed)).toEqual([undefined, true]);
+  expect(both.totals.current).toBeCloseTo(1_600, 6);
+  expect(both.totals.optimised).toBeCloseTo(176, 6);
+  expect(both.flags).toEqual({ efficient: false, meterlineProminent: true });
+  const none = run(unfit);
+  expect(none.totals.current).toBe(0);
+  expect(none.flags).toEqual({
+    efficient: false,
+    meterlineProminent: false,
+    nothingAssessed: true,
+  });
+});
+
 test("small savings: inefficient but not worth your time yet", () => {
   // 3,000 requests: 1,424 × 0.03 = $42.72 saved, under the $50 line.
   const r = run({ ...inefficient, requestsPerMonth: 3_000 });
@@ -165,8 +182,10 @@ test("thresholds: exactly $50 is not efficient, exactly $1,000 is not prominent"
 
 // Line shapes for the sweep. Repeated prefixes of 1,000 tokens (under OpenAI's
 // and Google's cache minimums), 480 (under all but Mistral's 64, with explicit
-// caching on today) and 7,200 (over every minimum); then prompts past Haiku
-// 5.5's price band (100,000 input tokens) and past GPT-6.x's (272,000).
+// caching on today), 7,200 (over every minimum, caching and batch already on)
+// and 3,000 in a 5,000-token request (Google's minimum met per request, not
+// per prefix, batch on); then prompts past Haiku 5.5's price band (100,000
+// input tokens), past GPT-6.x's (272,000), and past every model's window.
 const SHAPES = [
   { inputTokens: 2_000, outputTokens: 300, cachedPrefixShare: 0.5 },
   {
@@ -175,32 +194,62 @@ const SHAPES = [
     cachedPrefixShare: 0.6,
     usesCaching: true,
   },
-  { inputTokens: 12_000, outputTokens: 500, cachedPrefixShare: 0.6 },
+  {
+    inputTokens: 12_000,
+    outputTokens: 500,
+    cachedPrefixShare: 0.6,
+    usesCaching: true,
+    usesBatch: true,
+  },
+  {
+    inputTokens: 5_000,
+    outputTokens: 500,
+    cachedPrefixShare: 0.6,
+    usesBatch: true,
+  },
   { inputTokens: 150_000, outputTokens: 1_000, cachedPrefixShare: 0.5 },
   { inputTokens: 300_000, outputTokens: 1_000, cachedPrefixShare: 0.5 },
+  { inputTokens: 1_200_000, outputTokens: 1_000, cachedPrefixShare: 0.5 },
 ];
 
 test("real data: every model × task × quality runs cleanly", () => {
   const { models } = engineData.snapshot;
+  const model = (id: string) => {
+    const m = models.find((x) => x.id === id);
+    if (!m) throw new Error(id);
+    return m;
+  };
   const legacy = new Set(
     models.filter((m) => m.role === "legacy").map((m) => m.id),
   );
   const pastBand = (modelId: string, line: WorkloadLine) =>
-    line.inputTokens >
-    (models.find((x) => x.id === modelId)?.longPromptAbove ?? Infinity);
-  const pastWindow = (modelId: string, line: WorkloadLine) =>
-    line.inputTokens + line.outputTokens >
-    (models.find((x) => x.id === modelId)?.contextWindow ?? Infinity);
-  // A line's cost with no caching on any model whose minimum the prefix
-  // misses: costOf sums its allocation entry by entry, and a prefix share of
-  // 0 caches nothing.
+    line.inputTokens > (model(modelId).longPromptAbove ?? Infinity);
+  // One request fits the model's input cap and its window (an input-only
+  // limit where the page gives one).
+  const fits = (modelId: string, line: WorkloadLine) => {
+    const m = model(modelId);
+    const used = m.contextIsInputLimit
+      ? line.inputTokens
+      : line.inputTokens + line.outputTokens;
+    return (
+      line.inputTokens <= (m.maxInputTokens ?? Infinity) &&
+      used <= (m.contextWindow ?? Infinity)
+    );
+  };
+  // An alternative's cost with no caching on any model whose minimum the
+  // line misses, read the cautious way (per prefix unless the provider says
+  // per request): costOf sums its allocation entry by entry, and a prefix
+  // share of 0 caches nothing.
   const capped = (line: WorkloadLine, alloc: Allocation[], o: CostOptions) =>
     alloc.reduce((sum, a) => {
-      const min = models.find((x) => x.id === a.modelId)?.caching
-        .minPrefixTokens;
-      const short = line.inputTokens * line.cachedPrefixShare < (min ?? 0);
+      const c = model(a.modelId).caching;
+      const measured =
+        c.minPrefixOf === "request"
+          ? line.inputTokens
+          : line.inputTokens * line.cachedPrefixShare;
+      const short = measured < (c.minPrefixTokens ?? 0);
       const l = short ? { ...line, cachedPrefixShare: 0 } : line;
-      return sum + costOf(l, [a], o, engineData);
+      return sum + costOf(l, [a], o, engineData, "alternative");
     }, 0);
   const rated = ["A", "B", "C"] as (Tier | undefined)[];
   const problems: string[] = [];
@@ -228,13 +277,24 @@ test("real data: every model × task × quality runs cleanly", () => {
             problems.push(`${id}: throws ${(e as Error).message}`);
             continue;
           }
+          const l = r.lines[0];
+          // A line whose requests do not fit today's model is left out, and
+          // a result with nothing assessed never claims to be efficient.
+          if (!fits(m.id, line)) {
+            if (!l.unassessed) problems.push(`${id}: should not be assessed`);
+            if (r.totals.current !== 0 || l.options.length > 0)
+              problems.push(`${id}: an unassessed line is priced`);
+            if (!r.flags.nothingAssessed || r.flags.efficient)
+              problems.push(`${id}: nothing assessed, but flags say otherwise`);
+            continue;
+          }
+          if (l.unassessed) problems.push(`${id}: fits, but not assessed`);
           if (numbers(r).some((n) => !Number.isFinite(n)))
             problems.push(`${id}: non-finite number`);
           if (r.totals.optimised > r.totals.current)
             problems.push(`${id}: optimised above current`);
           if (r.grade.score < 0 || r.grade.score > 100)
             problems.push(`${id}: score ${r.grade.score}`);
-          const l = r.lines[0];
           const rec = l.recommendedModelId;
           if (rec !== m.id && legacy.has(rec))
             problems.push(`${id}: recommends legacy ${rec}`);
@@ -255,47 +315,55 @@ test("real data: every model × task × quality runs cleanly", () => {
           for (const o of l.options)
             if (pastBand(o.modelId, line))
               problems.push(`${id}: offers ${o.modelId} past its price band`);
-          // Nor one whose context window the request does not fit.
-          if (rec !== m.id && pastWindow(rec, line))
-            problems.push(`${id}: recommends ${rec} past its context window`);
-          if (routed !== null && pastWindow(routed, line))
-            problems.push(`${id}: routes to ${routed} past its context window`);
+          // Nor one the requests do not fit.
+          if (!fits(rec, line))
+            problems.push(`${id}: recommends ${rec}, which it does not fit`);
+          if (routed !== null && !fits(routed, line))
+            problems.push(`${id}: routes to ${routed}, which it does not fit`);
           for (const o of l.options)
-            if (pastWindow(o.modelId, line))
+            if (!fits(o.modelId, line))
               problems.push(
-                `${id}: offers ${o.modelId} past its context window`,
+                `${id}: offers ${o.modelId}, which it does not fit`,
               );
-          // No caching credit on a prefix under a model's minimum, today or
-          // in the final plan (its switches are on the last math step).
+          // Today's bill takes the readings that make it lowest, so pricing
+          // today's setup as an alternative never costs less.
           const today = {
             batch: line.usesBatch,
             explicitCaching: line.usesCaching,
           };
-          if (
-            Math.abs(
-              l.currentCost -
-                capped(line, [{ modelId: m.id, share: 1 }], today),
-            ) > tolerance(l.currentCost)
-          )
-            problems.push(
-              `${id}: today's cost caches a prefix under the minimum`,
-            );
+          const asAlternative = costOf(
+            line,
+            [{ modelId: m.id, share: 1 }],
+            today,
+            engineData,
+            "alternative",
+          );
+          if (asAlternative < l.currentCost - tolerance(l.currentCost))
+            problems.push(`${id}: today's stance raises today's bill`);
+          // The plan: today's setup unchanged costs today's bill; any change
+          // is an alternative, with no caching under a model's minimum. Its
+          // switches are on the last math step.
           const last = l.math[l.math.length - 1].inputs;
           const plan = {
             batch: last.batch === "on",
             explicitCaching: last.explicitCaching === "on",
           };
+          const unchanged =
+            rec === m.id &&
+            routed === null &&
+            plan.batch === today.batch &&
+            plan.explicitCaching === today.explicitCaching;
           const alloc = [
             { modelId: rec, share: 1 - l.routedShare },
             ...(routed === null
               ? []
               : [{ modelId: routed, share: l.routedShare }]),
           ];
-          if (
-            Math.abs(l.optimisedCost - capped(line, alloc, plan)) >
-            tolerance(l.optimisedCost)
-          )
-            problems.push(`${id}: the plan caches a prefix under the minimum`);
+          const expected = unchanged
+            ? l.currentCost
+            : capped(line, alloc, plan);
+          if (Math.abs(l.optimisedCost - expected) > tolerance(l.optimisedCost))
+            problems.push(`${id}: the plan is not priced as expected`);
           const { downgrade, routing, caching, batch } = l.savings;
           const gap = downgrade + routing + caching + batch;
           if (

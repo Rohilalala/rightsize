@@ -1,16 +1,18 @@
-import type { EngineData } from "@/data/types";
+import type { EngineData, ModelPrice } from "@/data/types";
 import {
   type Allocation,
   caches,
   cachingOn,
+  minimumOn,
   prefixTokens,
+  type Stance,
 } from "@/engine/cost";
 import type { Config, Lever, LineResult, MathStep } from "@/engine/run";
 import {
   ALLOWED_TIERS,
   modelOf,
+  type overLimit,
   pastBand,
-  pastWindow,
   tierOf,
 } from "@/engine/select";
 import { TASK_WORDS, TIER_WORDS } from "@/schema/labels";
@@ -21,6 +23,7 @@ import type { QualityReq, WorkloadLine } from "@/schema/workload";
 type Inputs = Record<string, number | string>;
 export interface StepNumbers {
   config: Config; // the model split and switches this step priced
+  stance: Stance; // today's bill or an alternative (see costOf)
   hitRates: Record<string, number>; // per model ID
   costs: Inputs; // the step's costs, from run.ts
   alsoFrom?: Allocation[]; // models priced before the step (sources only)
@@ -52,13 +55,18 @@ function accepts(quality: QualityReq) {
 }
 
 const PRICING =
-  " Cost = Σ over models of requests × share × per-request cost. Per-request list cost = (input tokens × input $/1M + output tokens × output $/1M) ÷ 1M. With batch on, the batchable share pays list × (1 − batch discount) and gets no caching. On the other requests, where caching applies, the cached prefix (input tokens × prefix share) pays hit rate × cache read $/1M + (1 − hit rate) × cache write $/1M; explicit caching is skipped if that costs more than list, and no caching applies to a prefix shorter than the model's minimum cacheable prefix. Hit rate = 1 − e^(−real-time requests per month ÷ 2,592,000 × cache lifetime in seconds).";
+  " Cost = Σ over models of requests × share × per-request cost. Per-request list cost = (input tokens × input $/1M + output tokens × output $/1M) ÷ 1M. With batch on, the batchable share pays list × (1 − batch discount); it gets cache prices only on today's bill, where the provider allows it. On the other requests, where caching applies, the cached prefix (input tokens × prefix share) pays hit rate × cache read $/1M + (1 − hit rate) × cache write $/1M; explicit caching is skipped if that costs more than list, and no caching applies to a prefix shorter than the model's minimum cacheable prefix. Hit rate = 1 − e^(−real-time requests per month ÷ 2,592,000 × cache lifetime in seconds).";
+// Where a provider leaves a value open (see PRICING_SOURCES.md, Assumptions).
+const TODAY =
+  " Where a provider leaves a value open, today's bill takes the reading that makes it lowest: no cache minimum where none is published, a minimum worded both ways counted on the whole request, every request a cache hit where no lifetime is published, and cache prices on batched requests unless the provider says the two discounts are separate.";
+const CAUTIOUS =
+  " Where a provider leaves a value open, a change is priced cautiously: an assumed 1,024-token cache minimum, a minimum worded both ways counted on the prefix, a 300 s cache lifetime, and no cache prices on batched requests.";
 const FORMULA: Record<MathStep["step"], string> = {
-  baseline: `Today: the current model with the batch and caching used today.${PRICING}`,
-  downgrade: `Every request moves to the recommended model, batch and caching unchanged; always applied.${PRICING}`,
-  routing: `The routed share of requests moves to the routed model: the model rated ${TIER_WORDS.C} or better for the task that costs least on its own after every lever. Routing is kept only if the line ends cheaper with it, after caching and batch, than without it.${PRICING}`,
-  caching: `Explicit caching turned on; kept only if it lowers the cost. Weighed before batch because batched requests give up caching.${PRICING}`,
-  batch: `The batchable share goes through the batch API; kept only if it lowers the cost that already includes caching.${PRICING}`,
+  baseline: `Today: the current model with the batch and caching used today.${TODAY}${PRICING}`,
+  downgrade: `Every request moves to the recommended model, batch and caching unchanged; always applied. Keeping the current model changes nothing, so it costs today's bill.${CAUTIOUS}${PRICING}`,
+  routing: `The routed share of requests moves to the routed model: the model rated ${TIER_WORDS.C} or better for the task that costs least on its own after every lever. Routing is kept only if the line ends cheaper with it, after caching and batch, than without it.${CAUTIOUS}${PRICING}`,
+  caching: `Explicit caching turned on; kept only if it lowers the cost. Weighed before batch because batched requests give up caching.${CAUTIOUS}${PRICING}`,
+  batch: `The batchable share goes through the batch API; kept only if it lowers the cost that already includes caching.${CAUTIOUS}${PRICING}`,
   meterline:
     "Meterline saving = optimised cost × committed-capacity discount; cost = optimised cost − Meterline saving.",
 };
@@ -68,6 +76,7 @@ const FORMULA: Record<MathStep["step"], string> = {
 function configInputs(
   line: WorkloadLine,
   { alloc, opts }: Config,
+  stance: Stance,
   hitRates: Record<string, number>,
   data: EngineData,
 ): Inputs {
@@ -92,10 +101,15 @@ function configInputs(
     put("batchDiscount", m.batchDiscount ?? "none");
     put("caching", kind);
     // The minimum decides whether a prefix is cached: shown wherever caching
-    // was considered, with the cache prices only where it applies.
-    if (cachingOn(m, opts.explicitCaching) && line.cachedPrefixShare > 0)
+    // was considered and a minimum applies, with the cache prices only where
+    // caching does.
+    if (
+      cachingOn(m, opts.explicitCaching) &&
+      line.cachedPrefixShare > 0 &&
+      minimumOn(m, stance) !== null
+    )
       put("cacheMinPrefixTokens", m.caching.minPrefixTokens ?? 0);
-    if (caches(m, line, opts.explicitCaching)) {
+    if (caches(m, line, opts.explicitCaching, stance)) {
       put("cacheReadPerM", readPerM ?? m.inputPerM);
       put("cacheWritePerM", writePerM ?? m.inputPerM);
       put("cacheTtlSeconds", ttlSeconds ?? 0);
@@ -132,7 +146,10 @@ export function mathStep(
   return {
     step,
     formula: FORMULA[step],
-    inputs: { ...configInputs(line, n.config, n.hitRates, data), ...n.costs },
+    inputs: {
+      ...configInputs(line, n.config, n.stance, n.hitRates, data),
+      ...n.costs,
+    },
     sourceUrls: [...new Set(urls.filter((u): u is string => !!u))],
     checkedOn: models.reduce((d, m) => (m.checkedOn > d ? m.checkedOn : d), ""),
   };
@@ -161,10 +178,26 @@ export function reasonFor(
     return `Switch from ${cur} to ${rec}, rated ${TIER_WORDS[tier ?? "none"]} for ${TASK_WORDS[line.task]}, which meets the requirement; ${saved}.`;
   }
   const need = `${accepts(line.quality)} for ${TASK_WORDS[line.task]}`;
+  // An empty pool: every model the tier allows is ruled out by length, since
+  // each task has a top-tier model (src/data/data.test.ts).
+  if (pool.length === 0)
+    return `Keep ${cur}: every model rated ${need} is ruled out for requests this long, by its context window or its long-prompt price band; ${saved}.`;
   return pool.includes(line.modelId)
     ? `Keep ${cur}: it is the cheapest model rated ${need}; ${saved}.`
     : `Keep ${cur}: no model rated ${need} would cost less; ${saved}.`;
 }
+
+// Why a line whose requests do not fit today's model gets no recommendation.
+export function unfitReason(
+  m: ModelPrice,
+  over: NonNullable<ReturnType<typeof overLimit>>,
+): string {
+  const unit = over.inputOnly ? "input tokens" : "tokens of input plus output";
+  return `No recommendation: these requests (${count(over.tokens)} ${unit}) would not fit ${m.name}'s ${over.of} of ${count(over.limit)} tokens, so this line cannot be priced.`;
+}
+
+export const shutdownNote = (m: ModelPrice) =>
+  `${m.name} has a provider-published shutdown date: ${m.retiresOn}.`;
 
 // `paid.costlier`: the steps that raised the cost (the model switch, routing);
 // `paid.by`: the later levers that absorbed it. `hasOptions`: at least one
@@ -211,21 +244,24 @@ export function notesFor(
     notes.push(
       `${cur.name} charges more for prompts over ${count(cur.longPromptAbove ?? 0)} input tokens, and this line's are ${count(line.inputTokens)}. The estimate prices them at its base rate, so today's cost for this line is understated, and so are its savings.`,
     );
-  if (pastWindow(cur, line))
+  // A prefix the recommended model will not cache, read as its bill is: the
+  // current model at today's reading, any other as an alternative.
+  const stance: Stance = kept ? "today" : "alternative";
+  const on = minimumOn(rec, stance);
+  const min = count(rec.caching.minPrefixTokens ?? 0);
+  if (
+    line.cachedPrefixShare > 0 &&
+    rec.caching.kind !== "none" &&
+    on !== null &&
+    !caches(rec, line, true, stance)
+  )
     notes.push(
-      `${cur.name} has a ${count(cur.contextWindow ?? 0)}-token context window, and this line's requests use ${count(line.inputTokens + line.outputTokens)} tokens (input plus output), so they would not fit. The estimate still prices them as entered.`,
-    );
-  const prefix = prefixTokens(line);
-  const min = rec.caching.minPrefixTokens ?? 0;
-  if (prefix > 0 && rec.caching.kind !== "none" && prefix < min)
-    notes.push(
-      `${rec.name} caches only prefixes of at least ${count(min)} tokens${rec.caching.minPrefixAssumed ? " (assumed: none is published)" : ""}, and this line's repeated prefix is ${count(Math.floor(prefix))}, so no caching is counted for it.`,
+      on === "request"
+        ? `${rec.name} caches only requests of at least ${min} input tokens, and this line's are ${count(line.inputTokens)}, so no caching is counted on ${rec.name}.`
+        : `${rec.name} caches only prefixes of at least ${min} tokens${rec.caching.minPrefixAssumed ? " (assumed: none is published)" : ""}, and this line's repeated prefix is ${count(Math.floor(prefixTokens(line)))}, so no caching is counted on ${rec.name}.`,
     );
   for (const m of new Set([cur, rec]))
-    if (m.retiresOn)
-      notes.push(
-        `${m.name} has a provider-published shutdown date: ${m.retiresOn}.`,
-      );
+    if (m.retiresOn) notes.push(shutdownNote(m));
   return notes;
 }
 

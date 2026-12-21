@@ -31,7 +31,13 @@ export interface EngineResult {
   lines: LineResult[];
   totals: Totals;
   grade: Grade;
-  flags: { efficient: boolean; meterlineProminent: boolean };
+  // nothingAssessed: set only when no line could be priced (every line is
+  // `unassessed`); efficient is then false, whatever the empty totals say.
+  flags: {
+    efficient: boolean;
+    meterlineProminent: boolean;
+    nothingAssessed?: true;
+  };
 }
 
 // The two honest-result flags, from the totals and the grade letter.
@@ -66,12 +72,15 @@ export function runEngine(workload: Workload, data: EngineData): EngineResult {
     savings,
   };
   const grade = gradeFor(lines, totals);
+  const flags: EngineResult["flags"] = flagsFor(totals, grade.letter);
+  if (lines.every((l) => l.unassessed))
+    Object.assign(flags, { efficient: false, nothingAssessed: true });
   return {
     snapshotId: data.snapshot.id,
     engineVersion: ENGINE_VERSION,
     lines,
     totals,
     grade,
-    flags: flagsFor(totals, grade.letter),
+    flags,
   };
 }

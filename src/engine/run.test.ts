@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { engineData } from "@/data";
 import type { EngineData, ModelPrice, Tier, TierEntry } from "@/data/types";
+import { costOf } from "@/engine/cost";
 import { TRADE_OFF } from "@/engine/explain";
 import { fixtureData } from "@/engine/fixture";
 import { runLine } from "@/engine/run";
@@ -400,7 +401,7 @@ test("a prefix under the recommended model's cache minimum gets no caching and a
   expect(r.optimisedCost).toBeCloseTo(176, 6);
   expect(r.savings.caching).toBe(0);
   expect(r.notes).toContain(
-    "Mid caches only prefixes of at least 400 tokens, and this line's repeated prefix is 300, so no caching is counted for it.",
+    "Mid caches only prefixes of at least 400 tokens, and this line's repeated prefix is 300, so no caching is counted on Mid.",
   );
   // The math trail shows mid's minimum, and no cache prices or hit rate.
   const last = r.math[r.math.length - 1].inputs;
@@ -451,7 +452,7 @@ test("an assumed cache minimum is named as assumed", () => {
     data,
   );
   expect(r.notes).toContain(
-    "Mid caches only prefixes of at least 1,024 tokens (assumed: none is published), and this line's repeated prefix is 600, so no caching is counted for it.",
+    "Mid caches only prefixes of at least 1,024 tokens (assumed: none is published), and this line's repeated prefix is 600, so no caching is counted on Mid.",
   );
 });
 
@@ -472,7 +473,7 @@ test("real data: Gemini Neon gets no caching on a 480-token prefix, under its 4,
   expect(r.recommendedModelId).toBe("gemini-4-neon");
   expect(r.optimisedCost).toBeCloseTo(6_300, 6);
   expect(r.notes).toContain(
-    "Gemini Neon caches only prefixes of at least 4,096 tokens, and this line's repeated prefix is 480, so no caching is counted for it.",
+    "Gemini Neon caches only requests of at least 4,096 input tokens, and this line's are 800, so no caching is counted on Gemini Neon.",
   );
 });
 
@@ -524,21 +525,76 @@ test("a model is never a routing target for requests longer than its context win
   expect(under.routedModelId).toBe("small");
 });
 
-test("a current model whose window a request outgrows is still priced, and the line says so", () => {
-  // 170,000 + 200 = 170,200 > 160,000. Mid stays at 100,000 × (170,000 × 2 +
-  // 200 × 6) / 1M = 34,120; big, the only candidate, costs 170,600.
+test("a line whose requests do not fit today's model is not assessed", () => {
+  // 170,000 + 200 = 170,200 tokens against mid's 160,000-token window.
   const r = runLine(
     { ...base, modelId: "mid", quality: "good_enough", inputTokens: 170_000 },
     fixtureData,
   );
-  expect(r.currentCost).toBeCloseTo(34_120, 6);
-  expect(r.recommendedModelId).toBe("mid");
-  expect(r.options.map((o) => [o.modelId, o.monthlyCost])).toEqual([
-    ["big", expect.closeTo(170_600, 6)],
-  ]);
-  expect(r.notes).toContain(
-    "Mid has a 160,000-token context window, and this line's requests use 170,200 tokens (input plus output), so they would not fit. The estimate still prices them as entered.",
+  expect(r.unassessed).toBe(true);
+  expect(r.reason).toBe(
+    "No recommendation: these requests (170,200 tokens of input plus output) would not fit Mid's context window of 160,000 tokens, so this line cannot be priced.",
   );
+  expect(r.recommendedModelId).toBe("mid");
+  expect(r.routedModelId).toBeNull();
+  expect([r.currentCost, r.optimisedCost, r.meterlineSaving]).toEqual([
+    0, 0, 0,
+  ]);
+  expect(Object.values(r.savings)).toEqual([0, 0, 0, 0]);
+  expect(r.options).toEqual([]);
+  expect(r.math).toEqual([]);
+  expect(r.notes).toEqual([]);
+  // A line that fits carries no flag at all.
+  expect(runLine(base, fixtureData)).not.toHaveProperty("unassessed");
+});
+
+// Mid with a cache minimum it does not publish: today's bill takes none, an
+// alternative the assumed 1,024. A 600-token prefix at 2,592,000 requests:
+// today (400 × 2 + 600 × 0.5 + 200 × 6) / 1M = $0.0023 a request, 5,961.60;
+// as an alternative it is list, $0.0032 a request, 8,294.40.
+const assumedMid: EngineData = {
+  ...fixtureData,
+  snapshot: {
+    ...fixtureData.snapshot,
+    models: fixtureData.snapshot.models.map((m) =>
+      m.id === "mid"
+        ? {
+            ...m,
+            caching: {
+              ...m.caching,
+              minPrefixTokens: 1_024,
+              minPrefixAssumed: true,
+            },
+          }
+        : m,
+    ),
+  },
+};
+
+test("keeping today's model is priced at today's bill: zero saving, never a negative one", () => {
+  const r = runLine(
+    {
+      ...base,
+      modelId: "mid",
+      requestsPerMonth: 2_592_000,
+      cachedPrefixShare: 0.6,
+    },
+    assumedMid,
+  );
+  // Frontier: big is the only candidate, 2,592,000 × (400 × 10 + 600 × 1 +
+  // 200 × 30) / 1M = 27,475.20 with caching; mid is kept as it is.
+  expect(r.currentCost).toBeCloseTo(5_961.6, 6);
+  expect(r.recommendedModelId).toBe("mid");
+  expect(r.optimisedCost).toBe(r.currentCost);
+  expect(r.savings).toEqual({ downgrade: 0, routing: 0, caching: 0, batch: 0 });
+  expect(r.options.map((o) => [o.modelId, o.monthlyCost])).toEqual([
+    ["big", expect.closeTo(27_475.2, 6)],
+  ]);
+  // The downgrade step reprices nothing: same model, same switches.
+  expect(r.math[1].inputs).toMatchObject({
+    costBefore: r.currentCost,
+    costIfApplied: r.currentCost,
+  });
 });
 
 test("real data: Muse Glimmer 30B, with a 131,072-token window, is not offered for 151,000-token requests", () => {
@@ -598,6 +654,194 @@ test("real data: Qwen3.5 9B, with a 262,144-token window, is not chosen for 301,
   expect(good.recommendedModelId).toBe("gemini-helium");
   expect(good.routedModelId).toBe("gemini-3.5-flash-lite");
   expect(good.optimisedCost).toBeCloseTo(3_845, 6);
+});
+
+// The reviewer's case: DeepSeek publishes no cache minimum and no lifetime.
+const deepseek = {
+  ...base,
+  modelId: "deepseek-v4-pro",
+  task: "chat",
+  quality: "good_enough",
+  requestsPerMonth: 1_000_000,
+  inputTokens: 1_000,
+  outputTokens: 200,
+  cachedPrefixShare: 0.9,
+} as const;
+
+test("real data: DeepSeek-V4-Pro today caches its 900-token prefix, every request a hit", () => {
+  // (100 × 1.32 + 900 × 0.044 + 200 × 3.96) / 1M = $0.0009636 a request.
+  const r = runLine(deepseek, engineData);
+  expect(r.currentCost).toBeCloseTo(963.6, 6);
+  // As an alternative, under the assumed 1,024: (1,000 × 1.32 + 200 × 3.96)
+  // / 1M = $0.002112 a request.
+  expect(
+    costOf(
+      deepseek,
+      [{ modelId: "deepseek-v4-pro", share: 1 }],
+      { batch: false, explicitCaching: false },
+      engineData,
+      "alternative",
+    ),
+  ).toBeCloseTo(2_112, 6);
+  expect(r.optimisedCost).toBeLessThanOrEqual(r.currentCost);
+  for (const v of Object.values(r.savings)) expect(v).toBeGreaterThanOrEqual(0);
+});
+
+test("real data: Gemini Helium's unpublished lifetime, every request a hit today, 300 s as an alternative", () => {
+  const l = {
+    ...base,
+    modelId: "gemini-helium",
+    task: "chat",
+    requestsPerMonth: 10_000,
+    inputTokens: 10_000,
+    outputTokens: 500,
+    cachedPrefixShare: 0.6,
+  } as const;
+  const alone = [{ modelId: "gemini-helium", share: 1 }];
+  const off = { batch: false, explicitCaching: false };
+  // Today: (4,000 × 1.5 + 6,000 × 0.075 + 500 × 7.5) / 1M = $0.0102.
+  expect(costOf(l, alone, off, engineData, "today")).toBeCloseTo(102, 6);
+  // An alternative: hit rate 1 − e^−(10,000 ÷ 2,592,000 × 300); a miss pays
+  // the input price, as Helium has no write premium.
+  const h = 1 - Math.exp(-(10_000 / 2_592_000) * 300);
+  expect(costOf(l, alone, off, engineData, "alternative")).toBeCloseTo(
+    (10_000 * (6_000 + 6_000 * (h * 0.075 + (1 - h) * 1.5) + 3_750)) / 1e6,
+    6,
+  );
+});
+
+test("real data: Gemini Helium's minimum, worded per request and per prefix", () => {
+  // 5,000 input tokens clear 4,096; the 3,000-token prefix does not.
+  const l = {
+    ...base,
+    modelId: "gemini-helium",
+    task: "chat",
+    requestsPerMonth: 1_000_000,
+    inputTokens: 5_000,
+    outputTokens: 500,
+    cachedPrefixShare: 0.6,
+  } as const;
+  const alone = [{ modelId: "gemini-helium", share: 1 }];
+  const off = { batch: false, explicitCaching: false };
+  // Today: (2,000 × 1.5 + 3,000 × 0.075 + 500 × 7.5) / 1M = $0.006975.
+  expect(costOf(l, alone, off, engineData, "today")).toBeCloseTo(6_975, 6);
+  // An alternative: list, (5,000 × 1.5 + 500 × 7.5) / 1M = $0.01125.
+  expect(costOf(l, alone, off, engineData, "alternative")).toBeCloseTo(
+    11_250,
+    6,
+  );
+});
+
+test("real data: Claude Sonnet 5.5 already batching gets cache prices on the batched half today", () => {
+  const l = {
+    ...base,
+    modelId: "claude-sonnet-5-5",
+    task: "chat",
+    requestsPerMonth: 1_000_000,
+    inputTokens: 2_000,
+    outputTokens: 300,
+    cachedPrefixShare: 0.6,
+    batchableShare: 0.5,
+    usesBatch: true,
+    usesCaching: true,
+  } as const;
+  const alone = [{ modelId: "claude-sonnet-5-5", share: 1 }];
+  const on = { batch: true, explicitCaching: true };
+  // Cached: (800 × 2 + 1,200 × 0.1 + 300 × 10) / 1M = $0.00472; list $0.007.
+  // Real-time half 500,000 × 0.00472 = 2,360. Batched half today 500,000 ×
+  // 0.00472 × 0.5 = 1,180; as an alternative 500,000 × 0.007 × 0.5 = 1,750.
+  expect(costOf(l, alone, on, engineData, "today")).toBeCloseTo(3_540, 6);
+  expect(costOf(l, alone, on, engineData, "alternative")).toBeCloseTo(4_110, 6);
+  expect(runLine(l, engineData).currentCost).toBeCloseTo(3_540, 6);
+});
+
+test("real data: GPT-4o mini at 151,000 tokens a request is not assessed", () => {
+  const r = runLine(
+    {
+      ...base,
+      modelId: "gpt-4o-mini",
+      task: "chat",
+      inputTokens: 150_000,
+      outputTokens: 1_000,
+    },
+    engineData,
+  );
+  expect(r.unassessed).toBe(true);
+  expect(r.reason).toBe(
+    "No recommendation: these requests (151,000 tokens of input plus output) would not fit GPT-4o mini's context window of 128,000 tokens, so this line cannot be priced.",
+  );
+  expect(r.notes.join(" ")).not.toMatch(/kept/);
+});
+
+test("real data: over every model's window, the line is not assessed", () => {
+  const r = runLine(
+    {
+      ...base,
+      modelId: "gpt-6.1-terra",
+      task: "chat",
+      inputTokens: 1_200_000,
+      outputTokens: 1_000,
+    },
+    engineData,
+  );
+  expect(r.unassessed).toBe(true);
+  expect(r.reason).toBe(
+    "No recommendation: these requests (1,201,000 tokens of input plus output) would not fit GPT-6.1 Terra's context window of 1,050,000 tokens, so this line cannot be priced.",
+  );
+});
+
+test("real data: GPT-6.3 Astra's 922,000-token input cap makes 950,000 not fit", () => {
+  const r = runLine(
+    {
+      ...base,
+      modelId: "gpt-6.3-astra",
+      task: "chat",
+      inputTokens: 950_000,
+      outputTokens: 1_000,
+    },
+    engineData,
+  );
+  expect(r.unassessed).toBe(true);
+  expect(r.reason).toBe(
+    "No recommendation: these requests (950,000 input tokens) would not fit GPT-6.3 Astra's maximum input of 922,000 tokens, so this line cannot be priced.",
+  );
+});
+
+test("real data: an input limit counts input alone, so 1,048,000 in and 1,000 out fit Gemini 3.5 Flash-Lite", () => {
+  const line = {
+    ...base,
+    modelId: "gemini-3.5-flash-lite",
+    task: "chat",
+    inputTokens: 1_048_000,
+    outputTokens: 1_000,
+  } as const;
+  expect(runLine(line, engineData).unassessed).toBeUndefined();
+  // 1,048,577 input tokens do not.
+  const over = runLine({ ...line, inputTokens: 1_048_577 }, engineData);
+  expect(over.reason).toBe(
+    "No recommendation: these requests (1,048,577 input tokens) would not fit Gemini 3.5 Flash-Lite's input limit of 1,048,576 tokens, so this line cannot be priced.",
+  );
+});
+
+test("real data: when no other model can take the requests, the reason says so", () => {
+  // 1,049,000 + 1,000 fits Terra's 1,050,000 exactly; every other model's
+  // window is smaller, and the GPT-6.x models are past their price band.
+  const r = runLine(
+    {
+      ...base,
+      modelId: "gpt-6.1-terra",
+      task: "chat",
+      inputTokens: 1_049_000,
+      outputTokens: 1_000,
+    },
+    engineData,
+  );
+  expect(r.unassessed).toBeUndefined();
+  expect(r.recommendedModelId).toBe("gpt-6.1-terra");
+  expect(r.options).toEqual([]);
+  expect(r.reason).toBe(
+    "Keep GPT-6.1 Terra: every model rated top tier for chat is ruled out for requests this long, by its context window or its long-prompt price band; no other lever lowers this line's cost.",
+  );
 });
 
 test("a long prompt on a model with no price band gets no long-prompt note", () => {

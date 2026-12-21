@@ -29,22 +29,38 @@ export function tierOf(
 export const pastBand = (m: ModelPrice, line: WorkloadLine) =>
   line.inputTokens > (m.longPromptAbove ?? Number.POSITIVE_INFINITY);
 
-// True when one request, input plus output, does not fit `m`'s context window.
-export const pastWindow = (m: ModelPrice, line: WorkloadLine) =>
-  line.inputTokens + line.outputTokens >
-  (m.contextWindow ?? Number.POSITIVE_INFINITY);
+// The limit one request of the line exceeds on `m`, or null when it fits:
+// the model page's input cap, then its window (input plus output, or input
+// alone where the page gives the window as an input limit).
+export function overLimit(
+  m: ModelPrice,
+  line: WorkloadLine,
+): { tokens: number; limit: number; of: string; inputOnly: boolean } | null {
+  if (line.inputTokens > (m.maxInputTokens ?? Number.POSITIVE_INFINITY))
+    return {
+      tokens: line.inputTokens,
+      limit: m.maxInputTokens ?? 0,
+      of: "maximum input",
+      inputOnly: true,
+    };
+  const inputOnly = m.contextIsInputLimit === true;
+  const tokens = line.inputTokens + (inputOnly ? 0 : line.outputTokens);
+  if (tokens <= (m.contextWindow ?? Number.POSITIVE_INFINITY)) return null;
+  const of = inputOnly ? "input limit" : "context window";
+  return { tokens, limit: m.contextWindow ?? 0, of, inputOnly };
+}
 
 // Model IDs meeting the requirement. Legacy and unknown-tier models never do,
 // nor a model whose higher price band the line's prompts reach (the engine
-// prices only base rates, so it would look cheaper than it is), nor one whose
-// context window the line's requests do not fit.
+// prices only base rates, so it would look cheaper than it is), nor one the
+// line's requests do not fit.
 export function candidates(line: WorkloadLine, data: EngineData): string[] {
   return data.snapshot.models
     .filter(
       (m) =>
         m.role !== "legacy" &&
         !pastBand(m, line) &&
-        !pastWindow(m, line) &&
+        overLimit(m, line) === null &&
         ALLOWED_TIERS[line.quality].includes(
           tierOf(m.id, line.task, data) ?? "none",
         ),
