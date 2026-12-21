@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { snapshot } from "@/data/snapshots/2026-12-20";
+import type { ModelPrice } from "@/data/types";
 import supportBot from "@/intake/fixtures/support-bot.json";
 import { type NormalizeResult, normalize } from "@/intake/normalize";
 import { MAX_DESCRIPTION, TIMEOUT_MS } from "@/intake/respond";
@@ -10,6 +11,14 @@ import { type DraftLine, LIMITS, TASKS } from "@/schema/workload";
 // `server-only` is resolved by Next.js itself and is not installed as a
 // package, so Vitest gets an empty stand-in.
 vi.mock("server-only", () => ({}));
+
+const {
+  classifyIntakeError,
+  intakeConfig,
+  modelPrice,
+  runIntake,
+  worstCaseCallCost,
+} = await import("@/intake/call");
 
 // Loose expectations: each check must match a different returned line, in
 // any order; a property left out is not checked.
@@ -115,73 +124,155 @@ describe("intake samples", () => {
   });
 });
 
+// What a run can cost at most, in US dollars: every sample on every model at
+// the worst-case cost of one call. Undefined if a model has no snapshot
+// price, since then nothing bounds it.
+function worstCaseRunCost(models: string[], samples: number) {
+  let total = 0;
+  for (const model of models) {
+    const perCall = worstCaseCallCost(model);
+    if (perCall === undefined) return undefined;
+    total += samples * perCall;
+  }
+  return total;
+}
+
+type Usage = {
+  inputTokens?: number;
+  outputTokens?: number;
+  inputTokenDetails?: { cacheReadTokens?: number; cacheWriteTokens?: number };
+};
+
+// One call's cost from the snapshot price the product shows: cache reads and
+// writes at their own prices where the provider reports them.
+function costOf(usage: Usage, m: ModelPrice): number {
+  const read = usage.inputTokenDetails?.cacheReadTokens ?? 0;
+  const write = usage.inputTokenDetails?.cacheWriteTokens ?? 0;
+  const plain = (usage.inputTokens ?? 0) - read - write;
+  return (
+    (plain * m.inputPerM +
+      read * (m.caching.readPerM ?? m.inputPerM) +
+      write * (m.caching.writePerM ?? m.inputPerM) +
+      (usage.outputTokens ?? 0) * m.outputPerM) /
+    1e6
+  );
+}
+
+// The eval refuses to start above this worst-case cost.
+const MAX_RUN_COST = 0.25;
+
+describe("intake eval costs", () => {
+  it("a run of every sample on the suggested model fits under the eval's limit", () => {
+    const cost = worstCaseRunCost(["gpt-6-luna"], loadSamples().length);
+    expect(cost).toBeDefined();
+    expect(cost).toBeLessThanOrEqual(MAX_RUN_COST);
+    expect(worstCaseRunCost(["gpt-6-luna", "no-such-model"], 1)).toBe(
+      undefined,
+    );
+  });
+
+  it("prices usage from the snapshot, cache reads and writes apart", () => {
+    const luna = modelPrice("gpt-6-luna");
+    if (!luna) throw new Error("gpt-6-luna is not priced");
+    const usage = {
+      inputTokens: 1_000_000,
+      outputTokens: 1_000_000,
+      inputTokenDetails: { cacheReadTokens: 400_000, cacheWriteTokens: 0 },
+    };
+    // 600k × $0.10 + 400k × $0.01 + 1M × $0.50, per million
+    expect(costOf(usage, luna)).toBeCloseTo(0.06 + 0.004 + 0.5, 10);
+  });
+});
+
 // Real model calls: run by a person with a key, never by `npm test` or CI.
+//   OPENAI_API_KEY=… INTAKE_EVAL_MODELS=gpt-6-luna npm run eval:intake
 //   AI_GATEWAY_API_KEY=… INTAKE_EVAL_MODELS=provider/a,provider/b npm run eval:intake
+// With both keys set the OpenAI key is used, as in the app. Before any call it
+// prints the run's worst-case cost and refuses to start above MAX_RUN_COST.
 describe.skipIf(process.env.RUN_INTAKE_EVAL !== "1")("intake eval", () => {
   it(
     "runs every sample through every model",
     { timeout: 60 * 60_000 },
     async () => {
-      const { classifyIntakeError, runIntake } = await import("@/intake/call");
       const models = (process.env.INTAKE_EVAL_MODELS ?? "")
         .split(",")
         .map((m) => m.trim())
         .filter(Boolean);
       expect(models, "set INTAKE_EVAL_MODELS").not.toHaveLength(0);
-      expect(
-        process.env.AI_GATEWAY_API_KEY,
-        "set AI_GATEWAY_API_KEY",
-      ).toBeTruthy();
       const samples = loadSamples();
-      let budgetReached = false;
+      const estimate = worstCaseRunCost(models, samples.length);
+      console.log(
+        `Worst-case cost of this run: ${estimate === undefined ? "unknown (a model has no snapshot price)" : `$${estimate.toFixed(4)}`} for ${samples.length} samples × ${models.length} model(s); the limit is $${MAX_RUN_COST}.`,
+      );
+      expect(estimate, "a model has no snapshot price").toBeDefined();
+      expect(estimate, "over the run's cost limit").toBeLessThanOrEqual(
+        MAX_RUN_COST,
+      );
 
+      let budgetReached = false;
+      let total = 0;
+      let unpriced = 0;
       for (const model of models) {
         vi.stubEnv("INTAKE_MODEL", model);
+        const config = intakeConfig();
+        expect(config, "set OPENAI_API_KEY or AI_GATEWAY_API_KEY").not.toBe(
+          null,
+        );
+        const price = modelPrice(model);
+        if (!price) throw new Error(`${model} has no snapshot price`);
         const rows = [];
+        let passed = 0;
+        let spent = 0;
         for (const sample of samples) {
           const started = performance.now();
           let result: string;
-          let tokens = "";
+          let usage: Usage | undefined;
           try {
-            const { output, usage } = await runIntake(
+            const run = await runIntake(
               sample.description,
               AbortSignal.timeout(TIMEOUT_MS),
             );
-            tokens = `${usage.inputTokens} in, ${usage.outputTokens} out`;
+            usage = run.usage;
             const why = failure(
-              normalize(output, modelIds, sample.description),
+              normalize(run.output, modelIds, sample.description),
               sample.expect,
             );
             result = why ? `fail: ${why}` : "pass";
+            if (!why) passed += 1;
           } catch (error) {
             const reason = classifyIntakeError(error);
             // A failed parse still used tokens; the SDK reports them on the error.
-            const used = (
-              error as {
-                usage?: { inputTokens?: number; outputTokens?: number };
-              } | null
-            )?.usage;
-            if (used)
-              tokens = `${used.inputTokens} in, ${used.outputTokens} out`;
+            usage = (error as { usage?: Usage } | null)?.usage;
             result = `fail: ${reason}`;
             budgetReached = reason === "budget_reached";
           }
+          const cost = usage ? costOf(usage, price) : undefined;
+          if (cost === undefined) unpriced += 1;
+          spent += cost ?? 0;
           rows.push({
             sample: sample.name,
             result,
             ms: Math.round(performance.now() - started),
-            tokens,
+            in: usage?.inputTokens,
+            out: usage?.outputTokens,
+            usd: cost?.toFixed(6) ?? "unknown",
           });
           if (budgetReached) break;
         }
-        console.log(`\n${model}`);
+        total += spent;
+        console.log(`\n${model} (${config?.provider})`);
         console.table(rows);
+        console.log(
+          `${model}: ${passed}/${samples.length} passed, $${spent.toFixed(6)}`,
+        );
         if (budgetReached) break;
       }
-      expect(
-        budgetReached,
-        "stopped early: the gateway budget was reached",
-      ).toBe(false);
+      console.log(
+        `\nTotal cost at snapshot prices: $${total.toFixed(6)}${unpriced ? ` (plus ${unpriced} call(s) with no usage reported, such as a timeout; each may still be billed)` : ""}.`,
+      );
+      expect(budgetReached, "stopped early: the key's budget was reached").toBe(
+        false,
+      );
     },
   );
 });
