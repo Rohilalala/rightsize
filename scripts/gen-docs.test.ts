@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import { engineData } from "@/data";
 import { TASKS } from "@/schema/workload";
@@ -111,10 +111,16 @@ test("both files end with one newline and have no trailing whitespace", () => {
   }
 });
 
+// Outside CI, toMatchFileSnapshot writes a missing file and passes; checking
+// first makes a deleted file fail instead.
+const exists = (file: string) => existsSync(new URL(file, import.meta.url));
+
 test("PRICING_SOURCES.md matches the data", async () => {
+  expect(exists("../PRICING_SOURCES.md")).toBe(true);
   await expect(pricing).toMatchFileSnapshot("../PRICING_SOURCES.md");
 });
 
 test("MODEL_TIERS.md matches the data and the template", async () => {
+  expect(exists("../MODEL_TIERS.md")).toBe(true);
   await expect(tiers).toMatchFileSnapshot("../MODEL_TIERS.md");
 });
