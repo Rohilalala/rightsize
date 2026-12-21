@@ -18,11 +18,16 @@ const h = vi.hoisted(() => ({
   checkEmail: vi.fn(async (_to: string, _ip: string) => true),
   getReport: vi.fn(),
   saveReport: vi.fn(async () => {}),
-  saveLead: vi.fn(async () => ({ id: "lead-1", emailed: false })),
+  saveLead: vi.fn(async () => {}),
+  unsentId: vi.fn(async () => "lead-1" as string | null),
   markEmailed: vi.fn(async () => {}),
+  // Work handed to `after`, started at once and awaited by `settle`.
+  after: vi.fn((_work: () => Promise<void>) => {}),
+  deferred: [] as Promise<void>[],
   sendReportEmail: vi.fn(async (_to: string, _p: object) => true),
 }));
 vi.mock("next/headers", () => ({ headers: async () => h.headers }));
+vi.mock("next/server", () => ({ after: h.after }));
 vi.mock("@/server/ratelimit", async (original) => ({
   ...(await original<typeof import("@/server/ratelimit")>()),
   checkLimit: h.checkLimit,
@@ -35,7 +40,11 @@ vi.mock("@/server/reports", async (original) => ({
 }));
 vi.mock("@/server/leads", async (original) => ({
   ...(await original<typeof import("@/server/leads")>()),
-  leadStore: { save: h.saveLead, markEmailed: h.markEmailed },
+  leadStore: {
+    save: h.saveLead,
+    unsentId: h.unsentId,
+    markEmailed: h.markEmailed,
+  },
 }));
 vi.mock("@/server/email", async (original) => ({
   ...(await original<typeof import("@/server/email")>()),
@@ -47,6 +56,7 @@ async function load() {
   vi.resetModules();
   return import("@/app/actions");
 }
+const settle = () => Promise.all(h.deferred.splice(0));
 
 const ID = "abcdefghijkl";
 const workload: Workload = {
@@ -88,10 +98,15 @@ beforeEach(() => {
     h.getReport,
     h.saveReport,
     h.saveLead,
+    h.unsentId,
     h.markEmailed,
     h.sendReportEmail,
+    h.after,
   ])
     fn.mockClear();
+  h.after.mockImplementation((work) => {
+    h.deferred.push(work());
+  });
   h.headers = new Headers({
     "x-forwarded-for": "2001:db8:abcd:12::7, 10.0.0.1",
     "x-real-ip": "198.51.100.99",
@@ -115,9 +130,19 @@ test("createReport checks the report limit, keyed by the client's IP", async () 
   expect(h.checkLimit.mock.calls).toEqual([["report", IP_KEY]]);
 });
 
+test("saveLead answers { ok: true } and runs the email work through after()", async () => {
+  const { saveLead } = await load();
+  await expect(saveLead(lead)).resolves.toStrictEqual({ ok: true });
+  expect(h.after).toHaveBeenCalledOnce();
+  await settle();
+  expect(h.sendReportEmail).toHaveBeenCalledOnce();
+  expect(h.markEmailed).toHaveBeenCalledExactlyOnceWith("lead-1");
+});
+
 test("saveLead checks the lead limit and the email limits, keyed by the client's IP", async () => {
   const { saveLead } = await load();
-  await expect(saveLead(lead)).resolves.toEqual({ ok: true, emailed: true });
+  await saveLead(lead);
+  await settle();
   expect(h.checkLimit.mock.calls).toEqual([["lead", IP_KEY]]);
   expect(h.checkEmail.mock.calls).toEqual([["ana@example.com", IP_KEY]]);
 });
@@ -129,6 +154,7 @@ test.each([
   h.getReport.mockResolvedValue(storedWith(efficient));
   const { saveLead } = await load();
   await saveLead(lead);
+  await settle();
   expect(h.sendReportEmail.mock.calls).toEqual([
     [
       "ana@example.com",
@@ -150,6 +176,7 @@ test("without a site URL the Vercel production host is used, never the Host head
   h.headers.set("host", "evil.example");
   const { saveLead } = await load();
   await saveLead(lead);
+  await settle();
   expect(h.sendReportEmail.mock.calls[0]?.[1]).toMatchObject({
     reportUrl: `https://rightsize.vercel.app/r/${ID}`,
   });
@@ -160,9 +187,11 @@ test("with neither variable, a Host other than localhost sends nothing and logs 
   h.headers.set("host", "evil.example");
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
   const { saveLead } = await load();
-  await expect(saveLead(lead)).resolves.toEqual({ ok: true, emailed: false });
-  await expect(saveLead(lead)).resolves.toEqual({ ok: true, emailed: false });
+  await expect(saveLead(lead)).resolves.toStrictEqual({ ok: true });
+  await expect(saveLead(lead)).resolves.toStrictEqual({ ok: true });
+  await settle();
   expect(h.sendReportEmail).not.toHaveBeenCalled();
+  expect(h.markEmailed).not.toHaveBeenCalled();
   expect(log.mock.calls).toEqual([
     [
       "Neither NEXT_PUBLIC_SITE_URL nor VERCEL_PROJECT_PRODUCTION_URL is set: no report email.",
@@ -175,6 +204,7 @@ test("with neither variable, a localhost Host is used", async () => {
   h.headers.set("host", "localhost:3000");
   const { saveLead } = await load();
   await saveLead(lead);
+  await settle();
   expect(h.sendReportEmail.mock.calls[0]?.[1]).toMatchObject({
     reportUrl: `http://localhost:3000/r/${ID}`,
   });

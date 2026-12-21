@@ -69,7 +69,7 @@ export function LeadForm(props: {
   const inFlight = useRef(false); // state lags a fast double submit; this does not
   const [emailError, setEmailError] = useState<string>();
   const [formError, setFormError] = useState<string>();
-  const [done, setDone] = useState<{ emailed: boolean; call: boolean }>();
+  const [done, setDone] = useState<{ call: boolean }>();
   const emailInput = useRef<HTMLInputElement>(null);
   const confirmation = useRef<HTMLOutputElement>(null);
   const alert = useRef<HTMLParagraphElement>(null);
@@ -115,7 +115,7 @@ export function LeadForm(props: {
     }
     inFlight.current = false;
     setSending(false);
-    if (result.ok) return setDone({ emailed: result.emailed, call });
+    if (result.ok) return setDone({ call });
     // Render the message first, so focusing it announces it.
     const message = FAILURE[result.error];
     flushSync(() => setFormError(message));
@@ -143,10 +143,11 @@ export function LeadForm(props: {
       >
         {done && (
           <span className="flex flex-col gap-1 rounded-lg bg-accent-tint p-4">
+            {/* One message, true whatever the email does: the answer never
+                says whether the address was already stored or was emailed. */}
             <span className="font-medium">
-              {done.emailed
-                ? "Sent. Check your inbox for the link."
-                : "Saved. We could not send the email just now, so keep this page's link."}
+              Saved. We are emailing you the link now. If it does not arrive,
+              this page's address is your report, so keep it.
             </span>
             {done.call &&
               (meetingUrl ? (

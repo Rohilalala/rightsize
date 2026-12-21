@@ -30,6 +30,7 @@ afterEach(() => {
 const REPORT = "abcdefghijkl"; // a well-formed report ID that exists
 const OTHER = "zzzzzzzzzzzz"; // well-formed, but no such report
 const SECOND = "mnopqrstuvwx"; // another report that exists
+const OK = { ok: true };
 
 const input = {
   email: "ana@example.com",
@@ -41,22 +42,19 @@ const input = {
 
 // In memory, with the same unique key as the `leads` table.
 type Row = StoredLead & { id: string; emailedAt: Date | null };
+const sameLead = (a: StoredLead, b: StoredLead) =>
+  a.reportId === b.reportId && a.email === b.email && a.kind === b.kind;
 function memoryStore() {
   const rows: Row[] = [];
   const store = {
     save: vi.fn(async (lead: StoredLead) => {
-      let row = rows.find(
-        (r) =>
-          r.reportId === lead.reportId &&
-          r.email === lead.email &&
-          r.kind === lead.kind,
-      );
-      if (!row) {
-        row = { ...lead, id: `lead-${rows.length + 1}`, emailedAt: null };
-        rows.push(row);
-      }
-      return { id: row.id, emailed: row.emailedAt !== null };
+      if (!rows.some((r) => sameLead(r, lead)))
+        rows.push({ ...lead, id: `lead-${rows.length + 1}`, emailedAt: null });
     }),
+    unsentId: vi.fn(
+      async (lead: StoredLead) =>
+        rows.find((r) => sameLead(r, lead) && r.emailedAt === null)?.id ?? null,
+    ),
     markEmailed: vi.fn(async (id: string) => {
       const row = rows.find((r) => r.id === id);
       if (row) row.emailedAt = new Date();
@@ -66,20 +64,41 @@ function memoryStore() {
 }
 const failingStore = (error: unknown): LeadStore => ({
   save: () => Promise.reject(error),
+  unsentId: async () => null,
   markEmailed: async () => {},
 });
+// A stored row for `input`, emailed or not.
+const storedRow = (emailed: boolean): Row => ({
+  email: "ana@example.com",
+  kind: "save_report",
+  wantsCall: false,
+  reportId: REPORT,
+  id: "lead-1",
+  emailedAt: emailed ? new Date() : null,
+});
 
+// `defer` starts the work at once; `save` returns the answer only after the
+// deferred work has finished too, so tests can check what it did.
 function setup(over: Partial<SaveLeadDeps> = {}) {
   const { rows, store } = memoryStore();
+  const deferred: Promise<void>[] = [];
   const deps = {
     store,
     allow: vi.fn(async () => true),
     reportExists: vi.fn(async (id: string) => id === REPORT || id === SECOND),
     allowEmail: vi.fn(async (_to: string) => true),
     sendEmail: vi.fn(async () => true),
+    defer: vi.fn((work: () => Promise<void>) => {
+      deferred.push(work());
+    }),
     ...over,
   };
-  return { rows, deps, save: (x: unknown) => saveLeadWith(x, deps) };
+  const save = async (x: unknown) => {
+    const answer = await saveLeadWith(x, deps);
+    await Promise.all(deferred.splice(0));
+    return answer;
+  };
+  return { rows, deps, save };
 }
 
 test("a refused rate limit answers rate_limited and nothing else runs", async () => {
@@ -90,8 +109,7 @@ test("a refused rate limit answers rate_limited and nothing else runs", async ()
   });
   expect(deps.reportExists).not.toHaveBeenCalled();
   expect(deps.store.save).not.toHaveBeenCalled();
-  expect(deps.allowEmail).not.toHaveBeenCalled();
-  expect(deps.sendEmail).not.toHaveBeenCalled();
+  expect(deps.defer).not.toHaveBeenCalled();
   expect(rows).toEqual([]);
 });
 
@@ -100,13 +118,10 @@ test.each([
   ["an otherwise invalid lead", { ...input, email: "nope", reportId: "x" }],
 ])("a filled honeypot on %s looks like success and does nothing", async (_, lead) => {
   const { rows, deps, save } = setup();
-  await expect(save({ ...lead, website: "spam.example" })).resolves.toEqual({
-    ok: true,
-    emailed: false,
-  });
+  await expect(save({ ...lead, website: "spam.example" })).resolves.toEqual(OK);
   expect(deps.reportExists).not.toHaveBeenCalled();
   expect(deps.store.save).not.toHaveBeenCalled();
-  expect(deps.sendEmail).not.toHaveBeenCalled();
+  expect(deps.defer).not.toHaveBeenCalled();
   expect(rows).toEqual([]);
 });
 
@@ -121,7 +136,7 @@ test.each([
   const { rows, deps, save } = setup();
   await expect(save(lead)).resolves.toEqual({ ok: false, error: "invalid" });
   expect(deps.store.save).not.toHaveBeenCalled();
-  expect(deps.sendEmail).not.toHaveBeenCalled();
+  expect(deps.defer).not.toHaveBeenCalled();
   expect(rows).toEqual([]);
 });
 
@@ -150,12 +165,87 @@ test.each([
   expect(rows).toEqual([]);
 });
 
-test("a first submission is stored once and emailed once", async () => {
-  const { rows, deps, save } = setup();
-  await expect(save({ ...input, wantsCall: true })).resolves.toEqual({
-    ok: true,
-    emailed: true,
+// The answer must not depend on stored state or on the email: whether the
+// lead is new, already emailed or not, and whatever the limits and the
+// provider do, a saved (or ignored) submission gets exactly the same answer.
+test("every saved or ignored submission gets exactly the same answer", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const seeded = (emailed: boolean) => {
+    const s = setup();
+    s.rows.push(storedRow(emailed));
+    return s.save(input);
+  };
+  const { store } = memoryStore();
+  const cases: Record<string, () => Promise<unknown>> = {
+    new: () => setup().save(input),
+    "already emailed": () => seeded(true),
+    "not yet emailed": () => seeded(false),
+    "limits refuse": () => setup({ allowEmail: async () => false }).save(input),
+    "limits fail": () =>
+      setup({ allowEmail: () => Promise.reject(new Error("x")) }).save(input),
+    "send fails": () => setup({ sendEmail: async () => false }).save(input),
+    "send throws": () =>
+      setup({ sendEmail: () => Promise.reject(new Error("x")) }).save(input),
+    "recording fails": () =>
+      setup({
+        store: { ...store, markEmailed: () => Promise.reject(new Error("x")) },
+      }).save(input),
+    honeypot: () => setup().save({ ...input, website: "spam.example" }),
+  };
+  for (const [name, run] of Object.entries(cases))
+    expect([name, await run()]).toStrictEqual([name, OK]);
+});
+
+test("the answer never waits for the email", async () => {
+  const { deps } = setup({
+    sendEmail: vi.fn(() => new Promise<boolean>(() => {})),
   });
+  await expect(saveLeadWith(input, deps)).resolves.toStrictEqual(OK);
+  // The deferred work really did reach the send, which never finishes.
+  await vi.waitFor(() => expect(deps.sendEmail).toHaveBeenCalledOnce());
+});
+
+test("a first submission is stored, then emailed and recorded after the answer", async () => {
+  const steps: string[] = [];
+  const { store, rows } = memoryStore();
+  const { save } = setup({
+    store: {
+      save: async (lead) => {
+        steps.push("save");
+        return store.save(lead);
+      },
+      unsentId: async (lead) => {
+        steps.push("unsent?");
+        return store.unsentId(lead);
+      },
+      markEmailed: async (id) => {
+        steps.push(`mark ${id}`);
+        return store.markEmailed(id);
+      },
+    },
+    allowEmail: async (to) => {
+      steps.push(`limits ${to}`);
+      return true;
+    },
+    sendEmail: async (to, reportId, kind) => {
+      steps.push(`send ${to} ${reportId} ${kind}`);
+      return true;
+    },
+    defer: (work) => {
+      steps.push("answer");
+      void work();
+    },
+  });
+  await expect(save({ ...input, wantsCall: true })).resolves.toEqual(OK);
+  await vi.waitFor(() => expect(steps).toContain("mark lead-1"));
+  expect(steps).toEqual([
+    "save",
+    "answer",
+    "unsent?",
+    "limits ana@example.com",
+    `send ana@example.com ${REPORT} save_report`,
+    "mark lead-1",
+  ]);
   expect(rows).toEqual([
     {
       id: "lead-1",
@@ -166,87 +256,17 @@ test("a first submission is stored once and emailed once", async () => {
       emailedAt: expect.any(Date),
     },
   ]);
-  expect(deps.store.markEmailed).toHaveBeenCalledExactlyOnceWith("lead-1");
-  expect(deps.sendEmail).toHaveBeenCalledOnce();
-  expect(deps.sendEmail).toHaveBeenCalledWith(
-    "ana@example.com",
-    REPORT,
-    "save_report",
-  );
 });
 
-test("the same lead again is stored once and emailed once, answering like a first send", async () => {
+test("a lead whose email already went out: the deferred work does nothing at all", async () => {
   const { rows, deps, save } = setup();
-  await save(input);
-  await expect(save(input)).resolves.toEqual({ ok: true, emailed: true });
+  rows.push(storedRow(true));
+  await expect(save(input)).resolves.toEqual(OK);
+  expect(deps.defer).toHaveBeenCalledOnce();
+  expect(deps.allowEmail).not.toHaveBeenCalled();
+  expect(deps.sendEmail).not.toHaveBeenCalled();
+  expect(deps.store.markEmailed).not.toHaveBeenCalled();
   expect(rows).toHaveLength(1);
-  expect(deps.store.save).toHaveBeenCalledTimes(2);
-  expect(deps.allowEmail).toHaveBeenCalledTimes(2);
-  expect(deps.sendEmail).toHaveBeenCalledOnce();
-  expect(deps.store.markEmailed).toHaveBeenCalledOnce();
-});
-
-// The answer must not tell a stranger whether an address is already stored
-// for a report: a new lead, one already emailed and one never emailed answer
-// alike, and every one goes through the send limits.
-test.each([
-  [true, { ok: true, emailed: true }],
-  [false, { ok: true, emailed: false }],
-])("new, already-emailed and unemailed leads answer alike when the limits say %s", async (allowed, answer) => {
-  const sends: Record<string, number> = {};
-  for (const state of ["new", "emailed", "unemailed"] as const) {
-    const { rows, deps, save } = setup({
-      allowEmail: vi.fn(async () => allowed),
-    });
-    if (state !== "new")
-      rows.push({
-        email: "ana@example.com",
-        kind: "save_report",
-        wantsCall: false,
-        reportId: REPORT,
-        id: "lead-1",
-        emailedAt: state === "emailed" ? new Date() : null,
-      });
-    await expect(save(input)).resolves.toEqual(answer);
-    expect(deps.allowEmail).toHaveBeenCalledOnce();
-    sends[state] = vi.mocked(deps.sendEmail).mock.calls.length;
-  }
-  expect(sends).toEqual({
-    new: allowed ? 1 : 0,
-    emailed: 0, // never a second email
-    unemailed: allowed ? 1 : 0,
-  });
-});
-
-test("the email is sent only after the lead is saved and the send limits allow it", async () => {
-  const steps: string[] = [];
-  const { store } = memoryStore();
-  const { save } = setup({
-    store: {
-      save: async (lead) => {
-        steps.push("save");
-        return store.save(lead);
-      },
-      markEmailed: async (id) => {
-        steps.push(`mark ${id}`);
-      },
-    },
-    allowEmail: async (to) => {
-      steps.push(`allow ${to}`);
-      return true;
-    },
-    sendEmail: async () => {
-      steps.push("send");
-      return true;
-    },
-  });
-  await expect(save(input)).resolves.toEqual({ ok: true, emailed: true });
-  expect(steps).toEqual([
-    "save",
-    "allow ana@example.com",
-    "send",
-    "mark lead-1",
-  ]);
 });
 
 test.each([
@@ -260,12 +280,19 @@ test.each([
     "throwing in the provider",
     { sendEmail: vi.fn(() => Promise.reject(new Error("x"))) },
   ],
-])("an email %s leaves the lead unsent", async (_, over) => {
+])("an email %s leaves the lead stored and unsent", async (_, over) => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   const { rows, deps, save } = setup(over);
-  await expect(save(input)).resolves.toEqual({ ok: true, emailed: false });
+  await expect(save(input)).resolves.toEqual(OK);
+  expect(rows).toHaveLength(1);
   expect(rows[0]?.emailedAt).toBeNull();
   expect(deps.store.markEmailed).not.toHaveBeenCalled();
+});
+
+test("a refused send limit sends nothing", async () => {
+  const { deps, save } = setup({ allowEmail: vi.fn(async () => false) });
+  await save(input);
+  expect(deps.sendEmail).not.toHaveBeenCalled();
 });
 
 test("a repeat of a lead whose email never went out tries again and records it", async () => {
@@ -274,7 +301,7 @@ test("a repeat of a lead whose email never went out tries again and records it",
   await save(input);
   expect(rows[0]?.emailedAt).toBeNull();
   sendEmail.mockResolvedValue(true);
-  await expect(save(input)).resolves.toEqual({ ok: true, emailed: true });
+  await expect(save(input)).resolves.toEqual(OK);
   expect(rows).toHaveLength(1);
   expect(deps.allowEmail).toHaveBeenCalledTimes(2);
   expect(sendEmail).toHaveBeenCalledTimes(2);
@@ -282,42 +309,35 @@ test("a repeat of a lead whose email never went out tries again and records it",
   expect(rows[0]?.emailedAt).toEqual(expect.any(Date));
 });
 
-test("a sent email still answers emailed when recording it fails, with its own log line", async () => {
+test("the same lead again is stored once and emailed once", async () => {
+  const { rows, deps, save } = setup();
+  await save(input);
+  await expect(save(input)).resolves.toEqual(OK);
+  expect(rows).toHaveLength(1);
+  expect(deps.store.save).toHaveBeenCalledTimes(2);
+  expect(deps.allowEmail).toHaveBeenCalledOnce();
+  expect(deps.sendEmail).toHaveBeenCalledOnce();
+  expect(deps.store.markEmailed).toHaveBeenCalledOnce();
+});
+
+test("a sent email that cannot be recorded has its own log line", async () => {
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
   const { store } = memoryStore();
   const { save } = setup({
     store: { ...store, markEmailed: () => Promise.reject(new Error("db")) },
   });
-  await expect(save(input)).resolves.toEqual({ ok: true, emailed: true });
+  await expect(save(input)).resolves.toEqual(OK);
   expect(log.mock.calls).toEqual([
     ["Report email sent but not recorded", { name: "Error" }],
   ]);
 });
 
-test("a refused send limit keeps the lead and sends nothing", async () => {
-  const { rows, deps, save } = setup({ allowEmail: vi.fn(async () => false) });
-  await expect(save(input)).resolves.toEqual({ ok: true, emailed: false });
-  expect(rows).toHaveLength(1);
-  expect(deps.sendEmail).not.toHaveBeenCalled();
-});
-
-test("a failing send limit keeps the lead and sends nothing", async () => {
-  vi.spyOn(console, "error").mockImplementation(() => {});
-  const { rows, deps, save } = setup({
-    allowEmail: vi.fn(() => Promise.reject(new Error("redis down"))),
-  });
-  await expect(save(input)).resolves.toEqual({ ok: true, emailed: false });
-  expect(rows).toHaveLength(1);
-  expect(deps.sendEmail).not.toHaveBeenCalled();
-});
-
 test("one address in any letter case is one lead per report", async () => {
   const { rows, deps, save } = setup();
   await save({ ...input, email: "User@Example.com" });
-  await expect(save({ ...input, email: "user@example.COM" })).resolves.toEqual({
-    ok: true,
-    emailed: true,
-  });
+  await expect(save({ ...input, email: "user@example.COM" })).resolves.toEqual(
+    OK,
+  );
   expect(rows.map((r) => r.email)).toEqual(["user@example.com"]);
   expect(deps.sendEmail).toHaveBeenCalledOnce();
 });
@@ -363,10 +383,7 @@ test("one address in any letter case, on two reports, is one recipient key", asy
 test("the same email with the other kind is a different lead", async () => {
   const { rows, deps, save } = setup();
   await save(input);
-  await expect(save({ ...input, kind: "price_alert" })).resolves.toEqual({
-    ok: true,
-    emailed: true,
-  });
+  await expect(save({ ...input, kind: "price_alert" })).resolves.toEqual(OK);
   expect(rows.map((r) => r.kind)).toEqual(["save_report", "price_alert"]);
   expect(deps.sendEmail).toHaveBeenCalledTimes(2);
   expect(deps.sendEmail).toHaveBeenLastCalledWith(
@@ -376,11 +393,11 @@ test("the same email with the other kind is a different lead", async () => {
   );
 });
 
-test("a store failure is a server error and no email is sent", async () => {
+test("a store failure is a server error and no email work is scheduled", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   const { deps, save } = setup({ store: failingStore(new Error("boom")) });
   await expect(save(input)).resolves.toEqual({ ok: false, error: "server" });
-  expect(deps.sendEmail).not.toHaveBeenCalled();
+  expect(deps.defer).not.toHaveBeenCalled();
 });
 
 test("a failing report lookup is a server error and nothing is stored", async () => {
@@ -392,19 +409,15 @@ test("a failing report lookup is a server error and nothing is stored", async ()
   expect(rows).toEqual([]);
 });
 
-test("an email that is not sent keeps the lead and still answers ok", async () => {
-  const { rows, save } = setup({ sendEmail: vi.fn(async () => false) });
-  await expect(save(input)).resolves.toEqual({ ok: true, emailed: false });
-  expect(rows).toHaveLength(1);
-});
-
-test("an email that throws keeps the lead and still answers ok", async () => {
-  vi.spyOn(console, "error").mockImplementation(() => {});
-  const { rows, save } = setup({
-    sendEmail: vi.fn(() => Promise.reject(new Error("boom"))),
+test("a failing unsent-lead lookup sends nothing and logs a fixed line", async () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  const { store } = memoryStore();
+  const { deps, save } = setup({
+    store: { ...store, unsentId: () => Promise.reject(new Error("db")) },
   });
-  await expect(save(input)).resolves.toEqual({ ok: true, emailed: false });
-  expect(rows).toHaveLength(1);
+  await expect(save(input)).resolves.toEqual(OK);
+  expect(deps.allowEmail).not.toHaveBeenCalled();
+  expect(log.mock.calls).toEqual([["Report email failed", { name: "Error" }]]);
 });
 
 test("surrounding spaces are trimmed and the whole email is lower-cased", async () => {
@@ -464,10 +477,7 @@ test.each([
   "Acme 🚀",
 ])("the company %j is accepted as typed", async (company) => {
   const { rows, save } = setup();
-  await expect(save({ ...input, company })).resolves.toEqual({
-    ok: true,
-    emailed: true,
-  });
+  await expect(save({ ...input, company })).resolves.toEqual(OK);
   expect(rows[0]).toHaveProperty("company", company);
 });
 
@@ -485,9 +495,13 @@ function carrying() {
   return Object.assign(e, { detail: COMPANY, cause: new Error(EMAIL) });
 }
 
-test("no log line holds the email or company when the store fails", async () => {
+test.each([
+  ["the store", () => ({ store: failingStore(carrying()) })],
+  ["the send limit", () => ({ allowEmail: () => Promise.reject(carrying()) })],
+  ["the email", () => ({ sendEmail: () => Promise.reject(carrying()) })],
+] as const)("no log line holds the email or company when %s fails", async (_, over) => {
   const spies = spyAllConsole();
-  const { save } = setup({ store: failingStore(carrying()) });
+  const { save } = setup(over());
   await save({ ...input, email: EMAIL, company: COMPANY });
   const logged = inspect(
     spies.map((s) => s.mock.calls),
@@ -496,30 +510,6 @@ test("no log line holds the email or company when the store fails", async () => 
   expect(logged).not.toContain(EMAIL);
   expect(logged).not.toContain(COMPANY);
   expect(spies[0]).toHaveBeenCalled(); // the failure itself is logged
-});
-
-test("no log line holds the email or company when the send limit fails", async () => {
-  const spies = spyAllConsole();
-  const { save } = setup({ allowEmail: () => Promise.reject(carrying()) });
-  await save({ ...input, email: EMAIL, company: COMPANY });
-  const logged = inspect(
-    spies.map((s) => s.mock.calls),
-    { showHidden: true, depth: null },
-  );
-  expect(logged).not.toContain(EMAIL);
-  expect(logged).not.toContain(COMPANY);
-});
-
-test("no log line holds the email or company when the email fails", async () => {
-  const spies = spyAllConsole();
-  const { save } = setup({ sendEmail: () => Promise.reject(carrying()) });
-  await save({ ...input, email: EMAIL, company: COMPANY });
-  const logged = inspect(
-    spies.map((s) => s.mock.calls),
-    { showHidden: true, depth: null },
-  );
-  expect(logged).not.toContain(EMAIL);
-  expect(logged).not.toContain(COMPANY);
 });
 
 // The real store, with the query builder faked one call at a time.
@@ -558,37 +548,30 @@ function sqlDb(...results: Promise<unknown>[]) {
 }
 
 test("the real store inserts once, doing nothing on the unique index", async () => {
-  const fake = sqlDb(Promise.resolve([{ id: "uuid-1" }]));
+  const fake = sqlDb(Promise.resolve([]));
   vi.mocked(db).mockReturnValueOnce(fake.db);
-  await expect(leadStore.save(lead)).resolves.toEqual({
-    id: "uuid-1",
-    emailed: false,
-  });
+  await expect(leadStore.save(lead)).resolves.toBeUndefined();
   expect(fake.queries).toEqual([
     {
-      sql: 'insert into "leads" ("id", "report_id", "email", "company", "role", "spend_band", "kind", "wants_call", "created_at", "emailed_at") values (default, $1, $2, $3, default, default, $4, $5, default, default) on conflict ("report_id","email","kind") do nothing returning "id"',
+      sql: 'insert into "leads" ("id", "report_id", "email", "company", "role", "spend_band", "kind", "wants_call", "created_at", "emailed_at") values (default, $1, $2, $3, default, default, $4, $5, default, default) on conflict ("report_id","email","kind") do nothing',
       params: [REPORT, EMAIL, COMPANY, "price_alert", false],
     },
   ]);
 });
 
 test.each([
-  [null, false],
-  [new Date("2026-12-21T00:00:00Z"), true],
-])("on a conflict the real store reads that one row (emailed_at %s)", async (emailedAt, emailed) => {
-  const fake = sqlDb(
-    Promise.resolve([]),
-    Promise.resolve([{ id: "uuid-9", emailedAt }]),
-  );
+  [[{ id: "uuid-9" }], "uuid-9"],
+  [[], null],
+])("the real store finds this lead's row only while unemailed (%j → %j)", async (found, id) => {
+  const fake = sqlDb(Promise.resolve(found));
   vi.mocked(db).mockReturnValueOnce(fake.db);
-  await expect(leadStore.save(lead)).resolves.toEqual({
-    id: "uuid-9",
-    emailed,
-  });
-  expect(fake.queries[1]).toEqual({
-    sql: 'select "id", "emailed_at" from "leads" where ("leads"."report_id" = $1 and "leads"."email" = $2 and "leads"."kind" = $3) limit $4',
-    params: [REPORT, EMAIL, "price_alert", 1],
-  });
+  await expect(leadStore.unsentId(lead)).resolves.toBe(id);
+  expect(fake.queries).toEqual([
+    {
+      sql: 'select "id" from "leads" where ("leads"."report_id" = $1 and "leads"."email" = $2 and "leads"."kind" = $3 and "leads"."emailed_at" is null) limit $4',
+      params: [REPORT, EMAIL, "price_alert", 1],
+    },
+  ]);
 });
 
 test("the real store records a sent email on that one row only", async () => {
@@ -605,6 +588,7 @@ test("the real store records a sent email on that one row only", async () => {
 
 test.each([
   ["save", () => leadStore.save(lead)],
+  ["read", () => leadStore.unsentId(lead)],
   ["update", () => leadStore.markEmailed("uuid-1")],
 ])("a failing real %s throws a fixed error and logs only name and SQLSTATE", async (op, run) => {
   const log = vi.spyOn(console, "error").mockImplementation(() => {});

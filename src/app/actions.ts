@@ -1,6 +1,7 @@
 "use server";
 
 import { headers } from "next/headers";
+import { after } from "next/server";
 import { engineData } from "@/data";
 import {
   type CreateReportResult,
@@ -34,6 +35,11 @@ export async function saveLead(input: unknown): Promise<SaveLeadResult> {
     // through if lead volume ever makes that matter.
     reportExists: async (id) => (await getReport(id)) !== null,
     allowEmail: (to) => checkEmail(to, clientIp(requestHeaders)),
+    // The email work runs after the answer is sent (after(): supported in
+    // Server Functions; best-effort, within the route's maxDuration, using
+    // the platform's waitUntil on serverless:
+    // node_modules/next/dist/docs/app/api-reference/functions/after.md).
+    defer: after,
     sendEmail: async (to, id, kind) => {
       const report = await getReport(id);
       // NEXT_PUBLIC_SITE_URL is inlined at build time, on the server too.
