@@ -5,6 +5,7 @@
       "modelId": "claude-sonnet-5-5",
       "modelStated": true,
       "requestsPerMonth": 25000,
+      "volumeAssumed": false,
       "inputTokens": 12000,
       "outputTokens": 900,
       "promptLength": null,

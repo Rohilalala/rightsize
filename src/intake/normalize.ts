@@ -1,6 +1,6 @@
 import { newId } from "@/components/form/draft";
 import { TOKEN_DEFAULTS } from "@/data/defaults";
-import type { DraftLine, WorkloadLine } from "@/schema/workload";
+import { type DraftLine, LIMITS, type WorkloadLine } from "@/schema/workload";
 import { intakeOutputSchema } from "./schema";
 
 // Share of input assumed to repeat when a long system prompt or shared context is mentioned.
@@ -13,8 +13,9 @@ export type NormalizeResult =
   | { ok: false; reason: "invalid_output" | "no_workload" };
 
 // Model output → draft form lines. Every value the user did not state is
-// filled from a fixed default and listed in `inferred`, except volume and an
-// unknown model, which stay null for the user to fill.
+// filled from a fixed default and listed in `inferred`. Two never are: a
+// missing volume and an unknown model stay null for the user to fill. A volume
+// that rests on an assumption is kept and listed in `inferred`.
 export function normalize(
   raw: unknown,
   modelIds: readonly string[],
@@ -39,6 +40,9 @@ export function normalize(
     const modelId =
       l.modelId !== null && modelIds.includes(l.modelId) ? l.modelId : null;
     if (modelId !== null && !l.modelStated) inferred.push("modelId");
+    if (l.requestsPerMonth !== null && l.volumeAssumed) {
+      inferred.push("requestsPerMonth");
+    }
     const task = fill("task", l.task, "chat");
     const quality = fill("quality", l.quality, "good_enough");
     const tokens = TOKEN_DEFAULTS[task];
@@ -58,7 +62,7 @@ export function normalize(
 
     return {
       id: newId(),
-      label: l.label ?? "",
+      label: (l.label ?? "").trim().slice(0, LIMITS.label).trimEnd(),
       modelId,
       requestsPerMonth: l.requestsPerMonth,
       inputTokens,

@@ -51,6 +51,7 @@ describe("normalize: valid output", () => {
       usesBatch: false,
       inferred: [
         "modelId",
+        "requestsPerMonth", // chats can be several requests each
         "quality",
         "inputTokens",
         "outputTokens",
@@ -72,6 +73,7 @@ describe("normalize: valid output", () => {
       usesCaching: false,
       usesBatch: false,
       inferred: [
+        "requestsPerMonth", // per night or in total: the period is ambiguous
         "quality",
         "inputTokens",
         "outputTokens",
@@ -158,6 +160,7 @@ describe("normalize: valid output", () => {
       cachedPrefixShare: 0,
       inferred: [
         "modelId",
+        "requestsPerMonth",
         "task",
         "quality",
         "inputTokens",
@@ -168,16 +171,49 @@ describe("normalize: valid output", () => {
     });
   });
 
+  it.each([
+    [40_000, true, ["requestsPerMonth"]],
+    [40_000, false, []],
+    [null, true, []],
+  ])("volume %s with volumeAssumed %s → inferred %j", (requests, assumed, inferred) => {
+    const raw = {
+      lines: [
+        { ...stated, requestsPerMonth: requests, volumeAssumed: assumed },
+      ],
+    };
+    const [line] = draftLines(raw);
+    expect(line.requestsPerMonth).toBe(requests);
+    expect(line.inferred).toEqual(inferred);
+  });
+});
+
+describe("normalize: labels", () => {
+  const labelled = (label: string | null) =>
+    draftLines({ lines: [{ ...stated, label }] })[0];
+
   it("uses an empty label when the model gave none", () => {
-    const [line] = draftLines({ lines: [{ ...stated, label: null }] });
-    expect(line.label).toBe("");
-    expect(line.inferred).toEqual([]);
+    expect(labelled(null).label).toBe("");
+    expect(labelled(null).inferred).toEqual([]);
+  });
+
+  it("trims whitespace", () => {
+    expect(labelled("  Support bot \n").label).toBe("Support bot");
+  });
+
+  it.each([61, 250])("cuts a %i-character label to 60", (n) => {
+    const long = "abcdefghij".repeat(30).slice(0, n);
+    expect(labelled(long).label).toBe(long.slice(0, 60));
   });
 });
 
 describe("normalize: rejected output", () => {
   it.each([1e30, -5, 1.5])("rejects requestsPerMonth %s", (n) => {
     const raw = { lines: [{ ...stated, requestsPerMonth: n }] };
+    expect(normalize(raw, modelIds)).toEqual(invalid);
+  });
+
+  it("rejects a label over 300 characters", () => {
+    const raw = { lines: [{ ...stated, label: "a".repeat(301) }] };
     expect(normalize(raw, modelIds)).toEqual(invalid);
   });
 
