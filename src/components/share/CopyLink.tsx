@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { control } from "@/components/form/Field";
+import { useEffect, useId, useRef, useState } from "react";
+import { control } from "@/components/control";
 
 // The report URL in a read-only field and a button that copies it. Without
 // the Clipboard API, or when it refuses, the field's text is selected and the
 // user is told how to copy it.
 export function CopyLink({ url }: { url: string }) {
+  const id = useId();
   const field = useRef<HTMLInputElement>(null);
   const [state, setState] = useState<"idle" | "copied" | "manual">("idle");
 
@@ -29,12 +30,12 @@ export function CopyLink({ url }: { url: string }) {
 
   return (
     <div className="mt-4">
-      <label htmlFor="share-url" className="text-sm font-medium">
+      <label htmlFor={id} className="text-sm font-medium">
         Report link
       </label>
       <div className="mt-1.5 flex flex-col gap-2 sm:flex-row">
         <input
-          id="share-url"
+          id={id}
           ref={field}
           readOnly
           value={url}
@@ -51,7 +52,7 @@ export function CopyLink({ url }: { url: string }) {
       </div>
       <p aria-live="polite" className="mt-1.5 min-h-5 text-[13px] text-muted">
         {state === "copied" && "Link copied."}
-        {state === "manual" && "Press Ctrl or Cmd + C to copy"}
+        {state === "manual" && "Select the link and copy it."}
       </p>
     </div>
   );

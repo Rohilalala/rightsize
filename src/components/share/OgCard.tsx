@@ -8,7 +8,6 @@ const C = {
   background: "#fafaf7",
   ink: "#16181d",
   muted: "#5b616e",
-  hairline: "#e4e2dc",
   accent: "#0f766e",
   danger: "#b42318",
   warningTint: "#fff4e5",
@@ -33,27 +32,35 @@ const heavy = (color: string, px: number) => ({
   WebkitTextStroke: `${px}px ${color}`,
 });
 
-const HEADLINE_WIDTH = 740;
+// Width of the text column beside the badge, and a conservative average glyph
+// width for Geist Regular (measured about 0.47 em in rendered cards).
+const COLUMN = 740;
+const SUB_SIZE = 30;
 
-// The largest headline size (px) that keeps it to two lines in the right
-// column, from an average glyph width of 0.56 em (0.62 em for the longest
-// word, usually the figure, which must fit on one line).
-function headlineSize(headline: string): number {
-  const longest = Math.max(...headline.split(" ").map((w) => w.length));
-  return Math.floor(
-    Math.min(
-      84,
-      (1.7 * HEADLINE_WIDTH) / (headline.length * 0.56),
-      HEADLINE_WIDTH / (longest * 0.62),
-    ),
-  );
+// A dollar headline breaks after "a year": "$26,789 a year" / "could be saved".
+export function headlineLines(headline: string): string[] {
+  const m = /^(\S+ a year) (.+)$/.exec(headline);
+  return m ? [m[1], m[2]] : [headline];
+}
+
+// The sub on one line when it fits; otherwise each " · " part on its own
+// line without the separator, so no line ends in "·".
+export function subLines(sub: string): string[] {
+  return sub.length * SUB_SIZE * 0.52 <= COLUMN ? [sub] : sub.split(" · ");
+}
+
+// The largest headline size (px), up to 84, at which every line fits.
+function headlineSize(lines: string[]): number {
+  const longest = Math.max(...lines.map((l) => l.length));
+  return Math.floor(Math.min(84, COLUMN / (longest * 0.56)));
 }
 
 export function OgCard(props: { summary: ShareSummary; host: string }) {
   const { letter, score, headline, sub, standing } = props.summary;
   const [badgeBg, badgeInk, badgeBorder] = BADGE[letter];
   const accentFigure = standing === "savings" || standing === "nearly";
-  const size = headlineSize(headline);
+  const lines = headlineLines(headline);
+  const size = headlineSize(lines);
   return (
     <div
       style={{
@@ -115,66 +122,79 @@ export function OgCard(props: { summary: ShareSummary; host: string }) {
           style={{
             display: "flex",
             flexDirection: "column",
-            width: HEADLINE_WIDTH,
+            width: COLUMN,
             gap: 24,
           }}
         >
           <div
             style={{
               display: "flex",
-              flexWrap: "wrap",
-              columnGap: size * 0.26,
+              flexDirection: "column",
               fontSize: size,
               lineHeight: 1.1,
               letterSpacing: -1,
             }}
           >
-            {headline.split(" ").map((word, i) => (
-              <span
-                // biome-ignore lint/suspicious/noArrayIndexKey: words repeat and never reorder
+            {lines.map((line, i) => (
+              <div
+                // biome-ignore lint/suspicious/noArrayIndexKey: lines never reorder
                 key={i}
-                style={heavy(
-                  accentFigure && word.includes("$") ? C.accent : C.ink,
-                  2,
-                )}
+                style={{ display: "flex", columnGap: size * 0.26 }}
               >
-                {word}
-              </span>
+                {line.split(" ").map((word, j) => (
+                  <span
+                    // biome-ignore lint/suspicious/noArrayIndexKey: words repeat and never reorder
+                    key={j}
+                    style={heavy(
+                      accentFigure && word.includes("$") ? C.accent : C.ink,
+                      2,
+                    )}
+                  >
+                    {word}
+                  </span>
+                ))}
+              </div>
             ))}
           </div>
-          {/* Each " · " part stays whole, so a wrap never splits a figure. */}
           <div
             style={{
               display: "flex",
-              flexWrap: "wrap",
-              columnGap: 8,
-              fontSize: 30,
+              flexDirection: "column",
+              fontSize: SUB_SIZE,
               lineHeight: 1.3,
               color: C.muted,
             }}
           >
-            {sub.split(" · ").map((part, i, all) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: parts never reorder
-              <span key={i} style={{ whiteSpace: "nowrap" }}>
-                {i < all.length - 1 ? `${part} ·` : part}
-              </span>
+            {subLines(sub).map((line, i) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: lines never reorder
+              <div key={i}>{line}</div>
             ))}
           </div>
         </div>
       </div>
 
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          borderTop: `2px solid ${C.hairline}`,
-          paddingTop: 24,
-          fontSize: 28,
-        }}
-      >
-        <div style={heavy(C.accent, 0.5)}>Grade your own LLM bill</div>
-        <div style={{ color: C.muted }}>{props.host}</div>
+      <div style={{ display: "flex" }}>
+        {/* Two unbreakable parts: a long host moves to its own line whole. */}
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            justifyContent: "center",
+            columnGap: 12,
+            maxWidth: "100%",
+            padding: "14px 40px",
+            borderRadius: 999,
+            background: C.accent,
+            fontSize: 36,
+            lineHeight: 1.2,
+            ...heavy(C.white, 1),
+          }}
+        >
+          <span style={{ whiteSpace: "nowrap" }}>
+            Grade your own LLM bill →
+          </span>
+          <span style={{ whiteSpace: "nowrap" }}>{props.host}</span>
+        </div>
       </div>
     </div>
   );

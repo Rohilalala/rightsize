@@ -6,13 +6,8 @@ const outlined =
   "inline-flex min-h-11 items-center justify-center rounded-lg border border-accent bg-surface px-5 font-medium text-accent transition-[color,background-color] duration-150 hover:bg-accent-tint motion-reduce:transition-none";
 
 // Share controls for a report page. Everything but the copy button is plain
-// HTML, so posting works without JavaScript. `isOwner` hides the
-// "Grade your own" call to action from the person who made the report.
-export function ShareBar(props: {
-  url: string;
-  text: string;
-  isOwner?: boolean;
-}) {
+// HTML, so posting works without JavaScript.
+export function ShareBar(props: { url: string; text: string }) {
   const { x, linkedin } = shareLinks(props.url, props.text);
   const newTab = <span className="sr-only"> (opens in a new tab)</span>;
   return (
@@ -51,14 +46,12 @@ export function ShareBar(props: {
           or company name.
         </p>
       </section>
-      {!props.isOwner && (
-        <Link
-          href="/"
-          className="inline-flex min-h-11 items-center justify-center rounded-lg bg-accent px-6 text-lg font-medium text-white transition-[color,background-color] duration-150 hover:bg-accent-hover motion-reduce:transition-none sm:self-start"
-        >
-          Grade your own LLM bill
-        </Link>
-      )}
+      <Link
+        href="/"
+        className="inline-flex min-h-11 items-center justify-center rounded-lg bg-accent px-6 text-lg font-medium text-white transition-[color,background-color] duration-150 hover:bg-accent-hover motion-reduce:transition-none sm:self-start"
+      >
+        Grade your own LLM bill
+      </Link>
     </div>
   );
 }

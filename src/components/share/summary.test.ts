@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { engineData } from "@/data";
 import {
   EFFICIENT_BELOW,
@@ -9,6 +9,7 @@ import {
 import { workloadSchema } from "@/schema/workload";
 import stored from "@/server/fixtures/stored-result-v1.json";
 import { resultSchema } from "@/server/result-schema";
+import { headlineLines, subLines } from "./OgCard";
 import {
   imageAlt,
   money,
@@ -255,7 +256,7 @@ describe("shareLinks", () => {
     const text = "Grade A & more #1: café 100%";
     const { x, linkedin } = shareLinks(url, text);
 
-    expect(x.startsWith("https://x.com/intent/post?")).toBe(true);
+    expect(x.startsWith("https://twitter.com/intent/tweet?")).toBe(true);
     const xq = new URL(x).searchParams;
     expect(xq.get("text")).toBe(text);
     expect(xq.get("url")).toBe(url);
@@ -279,6 +280,34 @@ describe("shareLinks", () => {
 });
 
 describe("siteUrl", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("NEXT_PUBLIC_SITE_URL wins when it is set and valid", () => {
+    vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", "rightsize.vercel.app");
+    expect(siteUrl("https://rightsize.example").href).toBe(
+      "https://rightsize.example/",
+    );
+  });
+
+  it("falls back to Vercel's production host when it is unset", () => {
+    vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", "rightsize.vercel.app");
+    expect(siteUrl(undefined).href).toBe("https://rightsize.vercel.app/");
+  });
+
+  it("falls back to Vercel's production host when it is malformed", () => {
+    vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", "rightsize.vercel.app");
+    expect(siteUrl("rightsize.example").href).toBe(
+      "https://rightsize.vercel.app/",
+    );
+  });
+
+  it("falls back to localhost when both are unset", () => {
+    vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", undefined);
+    expect(siteUrl(undefined).href).toBe("http://localhost:3000/");
+  });
+
   it("uses an absolute http(s) URL as given", () => {
     expect(siteUrl("https://rightsize.example").href).toBe(
       "https://rightsize.example/",
@@ -293,8 +322,45 @@ describe("siteUrl", () => {
     "localhost:3000",
     "ftp://x.y",
     "/r",
-  ])("falls back to the local dev origin for %j", (raw) =>
-    expect(siteUrl(raw).href).toBe("http://localhost:3000/"));
+  ])("falls back to the local dev origin for %j", (raw) => {
+    vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", undefined);
+    expect(siteUrl(raw).href).toBe("http://localhost:3000/");
+  });
+});
+
+describe("card lines", () => {
+  it("breaks every dollar headline after 'a year'", () => {
+    expect(headlineLines("$26,789 a year could be saved")).toEqual([
+      "$26,789 a year",
+      "could be saved",
+    ]);
+    expect(headlineLines("$7,200 a year still to save")).toEqual([
+      "$7,200 a year",
+      "still to save",
+    ]);
+    expect(headlineLines("$480 a year at stake")).toEqual([
+      "$480 a year",
+      "at stake",
+    ]);
+    expect(headlineLines("Already efficient")).toEqual(["Already efficient"]);
+  });
+
+  it("keeps a short sub on one line with its separator", () => {
+    expect(subLines("Now $2,963/month · could be $730/month")).toEqual([
+      "Now $2,963/month · could be $730/month",
+    ]);
+  });
+
+  it("puts a long sub's parts on their own lines, never ending in '·'", () => {
+    for (const sub of [
+      "Now $150,000,000/month · could be $47,119,176/month",
+      "Inefficient, but not worth fixing yet · $80.00/month today",
+    ]) {
+      const lines = subLines(sub);
+      expect(lines).toEqual(sub.split(" · "));
+      for (const line of lines) expect(line).not.toMatch(/·\s*$/);
+    }
+  });
 });
 
 describe("no user text in anything shared", () => {

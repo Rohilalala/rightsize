@@ -124,18 +124,23 @@ export function shareLinks(
   text: string,
 ): { x: string; linkedin: string } {
   return {
-    x: `https://x.com/intent/post?text=${q(text)}&url=${q(url)}`,
+    // X's documented Web Intent; x.com serves the same intent.
+    x: `https://twitter.com/intent/tweet?text=${q(text)}&url=${q(url)}`,
     linkedin: `https://www.linkedin.com/sharing/share-offsite/?url=${q(url)}`,
   };
 }
 
-// NEXT_PUBLIC_SITE_URL when it is an absolute http(s) URL; otherwise the
-// local dev origin (.env.example's value, and Next's own fallback for social
-// image URLs in development).
+// NEXT_PUBLIC_SITE_URL when it is an absolute http(s) URL; else Vercel's
+// production host (VERCEL_PROJECT_PRODUCTION_URL, the fallback Next itself
+// would use for social images); else the local dev origin. Server code only:
+// the Vercel variable is not sent to the browser.
 export function siteUrl(raw: string | undefined): URL {
-  try {
-    const u = new URL(raw ?? "");
-    if (u.protocol === "https:" || u.protocol === "http:") return u;
-  } catch {}
+  const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  for (const candidate of [raw, vercel && `https://${vercel}`]) {
+    try {
+      const u = new URL(candidate ?? "");
+      if (u.protocol === "https:" || u.protocol === "http:") return u;
+    } catch {}
+  }
   return new URL("http://localhost:3000");
 }

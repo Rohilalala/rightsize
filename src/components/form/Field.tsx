@@ -1,12 +1,12 @@
 import type { ReactNode } from "react";
+import { control } from "@/components/control";
 import { QUALITY_TEXT, TASK_LABELS } from "@/schema/labels";
 import { QUALITIES, type QualityReq, TASKS } from "@/schema/workload";
 import { type ModelChoice, wholeNumber } from "./draft";
 
 // Presentational pieces shared by every field of a line.
 
-export const control =
-  "min-h-11 w-full rounded-lg border border-control bg-surface px-3 text-base placeholder:text-muted aria-invalid:border-2 aria-invalid:border-danger";
+export { control };
 
 // The IDs of a field's describing texts, built only here.
 export const helpId = (id: string) => `${id}-help`;
