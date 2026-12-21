@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { engineData } from "@/data";
 import type { EngineData, ModelPrice, Tier, TierEntry } from "@/data/types";
 import { TRADE_OFF } from "@/engine/explain";
 import { fixtureData } from "@/engine/fixture";
@@ -299,9 +300,96 @@ test("price notes include the routed model's, after current and recommended", ()
   ]);
 });
 
-test("long prompts get the base-rate note", () => {
-  const r = runLine({ ...base, inputTokens: 150_000 }, fixtureData);
-  expect(r.notes.join(" ")).toContain("100,000");
+// Small's price band ends at 100,000 input tokens. Per request, 150,000 in and
+// 200 out: big (150,000 × 10 + 200 × 30) / 1M = $1.506, mid (150,000 × 2 +
+// 200 × 6) / 1M = $0.3012, small at base (150,000 × 0.2 + 200 × 0.6) / 1M =
+// $0.03012. At 100,000 requests: $150,600, $30,120 and $3,012 a month.
+const long = { ...base, inputTokens: 150_000 } as const;
+
+test("a model is never recommended for prompts longer than its price band", () => {
+  const r = runLine({ ...long, quality: "cheapest" }, fixtureData);
+  expect(r.currentCost).toBeCloseTo(150_600, 6);
+  expect(r.recommendedModelId).toBe("mid");
+  expect(r.optimisedCost).toBeCloseTo(30_120, 6);
+  // Big's own option routes half to mid: 75,300 + 15,060.
+  expect(r.options.map((o) => [o.modelId, o.monthlyCost])).toEqual([
+    ["mid", expect.closeTo(30_120, 6)],
+    ["big", expect.closeTo(90_360, 6)],
+  ]);
+  // At the threshold itself the base band still applies: (100,000 × 0.2 +
+  // 200 × 0.6) / 1M = $0.02012 a request, $2,012 a month.
+  const at = runLine(
+    { ...long, inputTokens: 100_000, quality: "cheapest" },
+    fixtureData,
+  );
+  expect(at.recommendedModelId).toBe("small");
+  expect(at.optimisedCost).toBeCloseTo(2_012, 6);
+});
+
+test("a model is never a routing target for prompts longer than its price band", () => {
+  // Under the band, half goes to small: 15,060 + 1,506 = $16,566. Above it,
+  // the only rated model cheaper than big is mid itself, so nothing routes.
+  const under = runLine(
+    { ...long, inputTokens: 100_000, quality: "good_enough" },
+    fixtureData,
+  );
+  expect(under.routedModelId).toBe("small");
+  const r = runLine({ ...long, quality: "good_enough" }, fixtureData);
+  expect(r.recommendedModelId).toBe("mid");
+  expect(r.routedModelId).toBeNull();
+  expect(r.savings.routing).toBe(0);
+  expect(r.optimisedCost).toBeCloseTo(30_120, 6);
+});
+
+test("a current model above its price band is priced at base, kept, and the line says so", () => {
+  const r = runLine(
+    { ...long, modelId: "small", quality: "cheapest" },
+    fixtureData,
+  );
+  expect(r.currentCost).toBeCloseTo(3_012, 6);
+  expect(r.recommendedModelId).toBe("small");
+  expect(r.optimisedCost).toBeCloseTo(3_012, 6);
+  // Kept, but never offered as an option at its base rate.
+  expect(r.options.map((o) => o.modelId)).toEqual(["mid", "big"]);
+  expect(r.notes).toContain(
+    "Small charges more for prompts over 100,000 input tokens, and this line's are 150,000. The estimate prices them at its base rate, so today's cost for this line is understated, and so are its savings.",
+  );
+});
+
+test("real data: a 150,000-token summary is not moved to Haiku 5.5, whose band ends at 100,000", () => {
+  const r = runLine(
+    {
+      ...base,
+      modelId: "claude-sonnet-5-5",
+      task: "summarisation",
+      quality: "cheapest",
+      requestsPerMonth: 10_000,
+      inputTokens: 150_000,
+      outputTokens: 1_000,
+    },
+    engineData,
+  );
+  // Sonnet 5.5: (150,000 × 2 + 1,000 × 10) / 1M = $0.31 a request, $3,100.
+  expect(r.currentCost).toBeCloseTo(3_100, 6);
+  // Haiku 5.5 at base would tie GPT-6 Luna at $155; its real band is 5×.
+  // Luna's band starts above 272,000: (150,000 × 0.1 + 1,000 × 0.5) / 1M =
+  // $0.0155 a request, $155 a month.
+  expect(r.recommendedModelId).toBe("gpt-6-luna");
+  expect(r.optimisedCost).toBeCloseTo(155, 6);
+  // Qwen3.5 9B ($257.50 alone) and Gemini 3.5 Flash-Lite ($475 alone) each
+  // route 20% of summaries to Luna: 0.8 × 257.5 + 0.2 × 155 = 237 and
+  // 0.8 × 475 + 0.2 × 155 = 411.
+  expect(r.options.map((o) => [o.modelId, o.monthlyCost])).toEqual([
+    ["gpt-6-luna", expect.closeTo(155, 6)],
+    ["Qwen/Qwen3.5-9B", expect.closeTo(237, 6)],
+    ["gemini-3.5-flash-lite", expect.closeTo(411, 6)],
+  ]);
+  expect(r.notes).toEqual([]);
+});
+
+test("a long prompt on a model with no price band gets no long-prompt note", () => {
+  const r = runLine(long, fixtureData);
+  expect(r.notes.join(" ")).not.toMatch(/100,000|base rate/);
 });
 
 test("savings are never negative and sum to the total on varied lines", () => {

@@ -162,67 +162,86 @@ test("thresholds: exactly $50 is not efficient, exactly $1,000 is not prominent"
   expect(flags(0, 1_000, "B").meterlineProminent).toBe(false);
 });
 
+// Line shapes for the sweep: a short prompt, then prompts past Haiku 5.5's
+// price band (100,000 input tokens) and past GPT-6.x's (272,000).
+const SHAPES = [
+  { inputTokens: 2_000, outputTokens: 300 },
+  { inputTokens: 150_000, outputTokens: 1_000 },
+  { inputTokens: 300_000, outputTokens: 1_000 },
+];
+
 test("real data: every model × task × quality runs cleanly", () => {
+  const { models } = engineData.snapshot;
   const legacy = new Set(
-    engineData.snapshot.models
-      .filter((m) => m.role === "legacy")
-      .map((m) => m.id),
+    models.filter((m) => m.role === "legacy").map((m) => m.id),
   );
+  const pastBand = (modelId: string, line: WorkloadLine) =>
+    line.inputTokens >
+    (models.find((x) => x.id === modelId)?.longPromptAbove ?? Infinity);
   const rated = ["A", "B", "C"] as (Tier | undefined)[];
   const problems: string[] = [];
   let count = 0;
-  for (const m of engineData.snapshot.models)
-    for (const task of TASKS)
-      for (const quality of QUALITIES) {
-        const id = `${m.id}/${task}/${quality}`;
-        const line = {
-          ...base,
-          id,
-          modelId: m.id,
-          task,
-          quality,
-          requestsPerMonth: 1_000_000,
-          inputTokens: 2_000,
-          outputTokens: 300,
-          cachedPrefixShare: 0.5,
-          batchableShare: 0.3,
-        };
-        count++;
-        let r: EngineResult;
-        try {
-          r = runEngine({ lines: [line] }, engineData);
-        } catch (e) {
-          problems.push(`${id}: throws ${(e as Error).message}`);
-          continue;
+  for (const shape of SHAPES)
+    for (const m of models)
+      for (const task of TASKS)
+        for (const quality of QUALITIES) {
+          const id = `${m.id}/${task}/${quality}/${shape.inputTokens}`;
+          const line = {
+            ...base,
+            ...shape,
+            id,
+            modelId: m.id,
+            task,
+            quality,
+            requestsPerMonth: 1_000_000,
+            cachedPrefixShare: 0.5,
+            batchableShare: 0.3,
+          };
+          count++;
+          let r: EngineResult;
+          try {
+            r = runEngine({ lines: [line] }, engineData);
+          } catch (e) {
+            problems.push(`${id}: throws ${(e as Error).message}`);
+            continue;
+          }
+          if (numbers(r).some((n) => !Number.isFinite(n)))
+            problems.push(`${id}: non-finite number`);
+          if (r.totals.optimised > r.totals.current)
+            problems.push(`${id}: optimised above current`);
+          if (r.grade.score < 0 || r.grade.score > 100)
+            problems.push(`${id}: score ${r.grade.score}`);
+          const l = r.lines[0];
+          const rec = l.recommendedModelId;
+          if (rec !== m.id && legacy.has(rec))
+            problems.push(`${id}: recommends legacy ${rec}`);
+          const routed = l.routedModelId;
+          if (quality === "cheapest" && routed !== null)
+            problems.push(`${id}: cheapest routes to ${routed}`);
+          const tier = engineData.tiers.find(
+            (t) => t.modelId === routed && t.task === task,
+          )?.tier;
+          if (routed !== null && (routed === rec || !rated.includes(tier)))
+            problems.push(`${id}: routes to ${routed} (tier ${tier})`);
+          // A model past its price band is priced too low: only the current
+          // model may stay there, and never as a routing target or an option.
+          if (rec !== m.id && pastBand(rec, line))
+            problems.push(`${id}: recommends ${rec} past its price band`);
+          if (routed !== null && pastBand(routed, line))
+            problems.push(`${id}: routes to ${routed} past its price band`);
+          for (const o of l.options)
+            if (pastBand(o.modelId, line))
+              problems.push(`${id}: offers ${o.modelId} past its price band`);
+          const { downgrade, routing, caching, batch } = l.savings;
+          const gap = downgrade + routing + caching + batch;
+          if (
+            Math.abs(gap - (l.currentCost - l.optimisedCost)) >
+            tolerance(l.currentCost)
+          )
+            problems.push(`${id}: savings do not sum to the total`);
         }
-        if (numbers(r).some((n) => !Number.isFinite(n)))
-          problems.push(`${id}: non-finite number`);
-        if (r.totals.optimised > r.totals.current)
-          problems.push(`${id}: optimised above current`);
-        if (r.grade.score < 0 || r.grade.score > 100)
-          problems.push(`${id}: score ${r.grade.score}`);
-        const l = r.lines[0];
-        const rec = l.recommendedModelId;
-        if (rec !== m.id && legacy.has(rec))
-          problems.push(`${id}: recommends legacy ${rec}`);
-        const routed = l.routedModelId;
-        if (quality === "cheapest" && routed !== null)
-          problems.push(`${id}: cheapest routes to ${routed}`);
-        const tier = engineData.tiers.find(
-          (t) => t.modelId === routed && t.task === task,
-        )?.tier;
-        if (routed !== null && (routed === rec || !rated.includes(tier)))
-          problems.push(`${id}: routes to ${routed} (tier ${tier})`);
-        const { downgrade, routing, caching, batch } = l.savings;
-        const gap = downgrade + routing + caching + batch;
-        if (
-          Math.abs(gap - (l.currentCost - l.optimisedCost)) >
-          tolerance(l.currentCost)
-        )
-          problems.push(`${id}: savings do not sum to the total`);
-      }
   expect(count).toBe(
-    engineData.snapshot.models.length * TASKS.length * QUALITIES.length,
+    SHAPES.length * models.length * TASKS.length * QUALITIES.length,
   );
   expect(problems).toEqual([]);
 });

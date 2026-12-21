@@ -1,7 +1,7 @@
 import type { EngineData } from "@/data/types";
 import type { Allocation } from "@/engine/cost";
 import type { Config, Lever, LineResult, MathStep } from "@/engine/run";
-import { ALLOWED_TIERS, modelOf, tierOf } from "@/engine/select";
+import { ALLOWED_TIERS, modelOf, pastBand, tierOf } from "@/engine/select";
 import { TASK_WORDS, TIER_WORDS } from "@/schema/labels";
 import type { QualityReq, WorkloadLine } from "@/schema/workload";
 
@@ -15,7 +15,6 @@ export interface StepNumbers {
   alsoFrom?: Allocation[]; // models priced before the step (sources only)
 }
 
-const LONG_PROMPT = 100_000; // input tokens
 export const TRADE_OFF = {
   current: "Keep this model and apply the other changes.",
   unchanged: "No change needed.",
@@ -33,6 +32,7 @@ const LEVER_WORDS: Record<Lever, string> = {
   batch: "batch",
 };
 const and = (xs: string[]) => new Intl.ListFormat("en").format(xs);
+const count = (n: number) => n.toLocaleString("en");
 // What a requirement accepts, in words: "top tier", "strong or better".
 function accepts(quality: QualityReq) {
   const tiers = ALLOWED_TIERS[quality];
@@ -191,9 +191,10 @@ export function notesFor(
     notes.push(
       `Routing the easy share to ${modelOf(r.routedModelId, data).name} costs more before the other levers, and pays off through ${by}.`,
     );
-  if (line.inputTokens > LONG_PROMPT)
+  // No other model is ever moved into its higher band (candidates()).
+  if (pastBand(cur, line))
     notes.push(
-      "Prompts are over 100,000 tokens: some providers charge more for long prompts, and this estimate uses base rates, so it may be low.",
+      `${cur.name} charges more for prompts over ${count(cur.longPromptAbove ?? 0)} input tokens, and this line's are ${count(line.inputTokens)}. The estimate prices them at its base rate, so today's cost for this line is understated, and so are its savings.`,
     );
   for (const m of new Set([cur, rec]))
     if (m.retiresOn)

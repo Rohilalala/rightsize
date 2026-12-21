@@ -25,12 +25,19 @@ export function tierOf(
   return data.tiers.find((t) => t.modelId === modelId && t.task === task)?.tier;
 }
 
-// Model IDs meeting the requirement. Legacy and unknown-tier models never do.
+// True when the line's prompts are in a higher price band than `m`'s base rate.
+export const pastBand = (m: ModelPrice, line: WorkloadLine) =>
+  line.inputTokens > (m.longPromptAbove ?? Number.POSITIVE_INFINITY);
+
+// Model IDs meeting the requirement. Legacy and unknown-tier models never do,
+// nor a model whose higher price band the line's prompts reach: the engine
+// prices only base rates, so it would look cheaper than it is.
 export function candidates(line: WorkloadLine, data: EngineData): string[] {
   return data.snapshot.models
     .filter(
       (m) =>
         m.role !== "legacy" &&
+        !pastBand(m, line) &&
         ALLOWED_TIERS[line.quality].includes(
           tierOf(m.id, line.task, data) ?? "none",
         ),
