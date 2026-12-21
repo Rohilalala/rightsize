@@ -126,6 +126,8 @@ test("Assumptions names every model whose cache minimum or lifetime is assumed, 
     "So an open value never makes today's bill look higher than its lowest reading, but an alternative can still turn out dearer than shown",
   );
   expect(assumptions).not.toMatch(/never raise/);
+  expect(assumptions).not.toMatch(/keep today's price/);
+  expect(assumptions).toContain("up to about 5% of what caching could save");
   expect(assumptions).not.toMatch(/understates caching savings/);
 });
 
