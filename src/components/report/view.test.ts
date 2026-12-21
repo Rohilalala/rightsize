@@ -13,6 +13,7 @@ import {
   hasLeverSavings,
   headline,
   inputFor,
+  leadFormFor,
   lineTitle,
   meterlineCase,
   modelName,
@@ -131,6 +132,40 @@ test("meterlineCase: why Meterline is prominent, from the engine's flags", () =>
   expect(meterlineCase(withTotals("B", 600, 1236))).toBe("savings");
   expect(meterlineCase(withTotals("C", 1000, 1000))).toBe("quiet");
   expect(meterlineCase(withTotals("A", 12, 2.47))).toBe("quiet");
+});
+
+// The lead form under the report matches the links in it: the efficient
+// block's "Tell me when prices drop" (price alert) and the Meterline block's
+// "Book a call" (the call checkbox).
+test("leadFormFor: the form's variant and call offer follow the blocks shown", () => {
+  const prominent = (r: EngineResult): EngineResult => ({
+    ...r,
+    flags: { ...r.flags, meterlineProminent: true },
+    totals: { ...r.totals, meterlineSaving: 1236 },
+  });
+  // Savings to make, Meterline quiet: email the report, no call.
+  expect(leadFormFor(graded("B", 80, false, 400))).toEqual({
+    variant: "save_report",
+    offerCall: false,
+  });
+  // Efficient block shown: the price-drop signup.
+  expect(leadFormFor(graded("A", 99, true, 12))).toEqual({
+    variant: "price_alert",
+    offerCall: false,
+  });
+  expect(leadFormFor(graded("B", 80, true, 30))).toEqual({
+    variant: "price_alert",
+    offerCall: false,
+  });
+  // Meterline block with its button: the call checkbox too.
+  expect(leadFormFor(prominent(graded("B", 80, false, 4000)))).toEqual({
+    variant: "save_report",
+    offerCall: true,
+  });
+  expect(leadFormFor(prominent(graded("A", 99, true, 12)))).toEqual({
+    variant: "price_alert",
+    offerCall: true,
+  });
 });
 
 test("headline: the saving leads from $50/month; below that, today's spend", () => {

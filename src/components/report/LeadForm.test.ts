@@ -11,8 +11,20 @@ const html = renderToStaticMarkup(
     variant: "save_report",
     offerCall: true,
     meetingUrl: null,
+    idPrefix: "report-abcdefghijkl",
   }),
 );
+
+// Every ID but the fixed `save` (the target of the report's #save links)
+// carries the report's prefix, as the rest of the report page does.
+test("its element IDs carry the report's prefix, except `save`", () => {
+  const all = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
+  expect(all[0]).toBe("save");
+  expect(all.length).toBeGreaterThan(5);
+  for (const id of all.slice(1))
+    expect(id).toMatch(/^report-abcdefghijkl-lead-/);
+  expect(new Set(all).size).toBe(all.length);
+});
 
 // Without JavaScript (or before hydration) the browser submits the form
 // itself; as GET it would put the email, company and role in the URL,

@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { LeadForm } from "@/components/report/LeadForm";
 import { Report } from "@/components/report/Report";
-import { modelNamesFrom } from "@/components/report/view";
+import { leadFormFor, modelNamesFrom } from "@/components/report/view";
 import { ShareBar } from "@/components/share/ShareBar";
 import { reportMetadata, shareText, siteUrl } from "@/components/share/summary";
 import { engineData } from "@/data";
@@ -16,15 +17,31 @@ const modelNames = modelNamesFrom(engineData.snapshot);
 // possible before streaming starts (streaming.md, "Status codes").
 export const ensureStatic = "navigation";
 // A navigation here blocks by design (above), reading `params` outside any
-// <Suspense>. This turns off only the dev check that reports that ("URL data
-// outside of Suspense"); "navigation" keeps its own static-output check
-// (instant.md, ensureStatic.md).
+// <Suspense>. `false` opts this route out of instant validation entirely:
+// the navigation check that would report that ("URL data outside of
+// Suspense") and Cache Components' static-shell check (instant.md, "Disabling
+// instant" and "Disabling static shell validation"). ensureStatic's
+// "navigation" is a separate check and still flags request-time work in dev
+// (ensureStatic.md).
 export const instant = false;
 
 // Required with "navigation": one sample ID to build. It is not a valid report
 // ID, so the build renders the 404 without a database.
 export async function generateStaticParams() {
   return [{ id: "_" }];
+}
+
+// MEETING_URL becomes the "Pick a time for the call" link, so only an
+// http(s) URL is used; anything else means "we will email you".
+function meetingUrl(): string | null {
+  try {
+    const url = new URL(process.env.MEETING_URL ?? "");
+    return url.protocol === "https:" || url.protocol === "http:"
+      ? url.href
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 // The report's public address: canonical URL, og:url, and the share links.
@@ -61,6 +78,17 @@ export default async function ReportPage({ params }: PageProps<"/r/[id]">) {
         modelNames={modelNames}
         idPrefix={idPrefix}
       />
+      {/* After the results, so they always show first and the form never
+          gates them; its id="save" is the target of the report's #save
+          links. Server-rendered into the page's HTML like the rest. */}
+      <div className="mt-12">
+        <LeadForm
+          reportId={id}
+          {...leadFormFor(report.result)}
+          meetingUrl={meetingUrl()}
+          idPrefix={idPrefix}
+        />
+      </div>
       <div className="mt-12">
         <ShareBar
           url={reportUrl(id)}

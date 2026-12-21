@@ -64,6 +64,20 @@ export function meterlineCase(
     : "savings";
 }
 
+// The lead form under the report, matching the links in it: the price-drop
+// signup when the efficient block (and its "Tell me when prices drop" link)
+// shows, else the report email; the call checkbox when the Meterline block
+// shows its "Book a call" button.
+export function leadFormFor(result: EngineResult): {
+  variant: "save_report" | "price_alert";
+  offerCall: boolean;
+} {
+  return {
+    variant: standing(result) === "savings" ? "save_report" : "price_alert",
+    offerCall: meterlineCase(result) !== "quiet",
+  };
+}
+
 export interface Figure {
   label: string;
   value: string;

@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, useEffect, useId, useRef, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { saveLead } from "@/app/actions";
 import { aria, Check, control, Field } from "@/components/form/Field";
@@ -46,12 +46,15 @@ export function LeadForm(props: {
   variant: Variant;
   offerCall: boolean;
   meetingUrl: string | null;
+  // Starts every element ID but `save`, as on the rest of the report page:
+  // Next can keep two report pages alive at once.
+  idPrefix: string;
   // The Server Action. Replaced only to check the form without a database.
   action?: typeof saveLead;
 }) {
   const { reportId, variant, offerCall, meetingUrl, action = saveLead } = props;
   const copy = COPY[variant];
-  const id = useId();
+  const id = `${props.idPrefix}-lead`;
   const ids = {
     heading: `${id}-heading`,
     email: `${id}-email`,
@@ -113,7 +116,7 @@ export function LeadForm(props: {
     <section
       id="save"
       aria-labelledby={ids.heading}
-      className="relative scroll-mt-6 rounded-xl border border-hairline bg-surface p-6"
+      className="relative scroll-mt-6 rounded-xl border border-hairline bg-surface p-6 max-[480px]:p-4"
     >
       <h2 id={ids.heading} className="text-lg font-semibold">
         {copy.heading}
