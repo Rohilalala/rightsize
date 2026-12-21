@@ -45,6 +45,26 @@ describe("lineSchema", () => {
     expect(result.error?.issues[0]?.path).toEqual(["requestsPerMonth"]);
   });
 
+  // Postgres text and jsonb cannot store U+0000; no control character is kept.
+  it.each([
+    ["label", "a\u0000b"],
+    ["label", "a\nb"],
+    ["id", "a\u0000b"],
+    ["id", "a\nb"],
+  ])("rejects a control character in %s (%j)", (field, value) => {
+    const result = lineSchema.safeParse({ ...line, [field]: value });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual([field]);
+  });
+
+  it("accepts an id of 64 characters and rejects 65", () => {
+    const id = (n: number) => "x".repeat(n);
+    expect(lineSchema.safeParse({ ...line, id: id(64) }).success).toBe(true);
+    const result = lineSchema.safeParse({ ...line, id: id(65) });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual(["id"]);
+  });
+
   it("rejects cachedPrefixShare above 1", () => {
     const result = lineSchema.safeParse({ ...line, cachedPrefixShare: 1.2 });
     expect(result.success).toBe(false);

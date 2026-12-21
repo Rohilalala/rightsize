@@ -15,10 +15,13 @@ export interface CreateReportDeps {
   data: EngineData;
 }
 
-// Postgres SQLSTATE 23505. Drizzle wraps the driver's error as `cause`.
-function isUniqueViolation(e: unknown): boolean {
-  if (!(e instanceof Error)) return false;
-  return ("code" in e && e.code === "23505") || isUniqueViolation(e.cause);
+// The Postgres SQLSTATE, five characters. postgres.js puts it on its
+// PostgresError as `code`; Drizzle wraps that error as `cause`.
+function sqlState(e: unknown): string | undefined {
+  if (!(e instanceof Error)) return undefined;
+  const code = "code" in e ? e.code : undefined;
+  if (typeof code === "string" && /^[0-9A-Z]{5}$/.test(code)) return code;
+  return sqlState(e.cause);
 }
 
 export async function createReportWith(
@@ -42,13 +45,18 @@ export async function createReportWith(
     try {
       await deps.store.save(id, workload, result);
     } catch (e) {
-      if (!isUniqueViolation(e)) throw e;
+      if (sqlState(e) !== "23505") throw e; // unique violation
       id = deps.newId(); // one retry; a second collision is a server error
       await deps.store.save(id, workload, result);
     }
     return { ok: true, id };
   } catch (e) {
-    console.error("createReport failed", e);
+    // Name and SQLSTATE only: a query error's message, query and params
+    // carry the user's workload.
+    console.error("createReport failed", {
+      name: e instanceof Error ? e.name : typeof e,
+      code: sqlState(e),
+    });
     return { ok: false, error: "server" };
   }
 }

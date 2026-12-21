@@ -73,7 +73,12 @@ export async function getReport(
   if (!report) return null;
   const checked = storedSchema.safeParse(report);
   if (!checked.success) {
-    console.error(`Report ${id} failed validation`, checked.error.issues);
+    // Key names only: never stored content, nor the ID, which opens the
+    // report. A malformed ID returned null above.
+    console.error("A stored report failed validation", {
+      validId: true,
+      keys: checked.error.issues.map((i) => i.path.map(String).join(".")),
+    });
     return null;
   }
   return report;

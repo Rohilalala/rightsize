@@ -1,3 +1,4 @@
+import { inspect } from "node:util";
 import { DrizzleQueryError } from "drizzle-orm";
 import { PostgresError } from "postgres";
 import { afterEach, expect, test, vi } from "vitest";
@@ -162,4 +163,50 @@ test("two collisions in a row are a server error, with no third try", async () =
   expect(r).toEqual({ ok: false, error: "server" });
   expect(newId).toHaveBeenCalledTimes(2);
   expect(rows.size).toBe(0);
+});
+
+const SECRET = "s3cret-7f3a";
+test.each([
+  [
+    "a wrapped driver error",
+    new DrizzleQueryError(
+      `insert into "reports" values ('${SECRET}')`,
+      [SECRET],
+      new PostgresError({
+        code: "22P05",
+        message: `unsupported character ${SECRET}`,
+        detail: SECRET,
+        where: SECRET,
+      }),
+    ),
+    "22P05",
+  ],
+  [
+    "an error with secret extra properties",
+    Object.assign(new Error(`boom ${SECRET}`), {
+      query: SECRET,
+      params: [SECRET],
+      code: SECRET,
+      detail: SECRET,
+    }),
+    undefined,
+  ],
+])("%s is logged without its message, query, parameters or the input", async (_, error, code) => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  const store: ReportStore = {
+    save: async () => {
+      throw error;
+    },
+    get: async () => null,
+  };
+  const input = { lines: [{ ...line, label: SECRET }] };
+  const r = await createReportWith(input, deps({ store }));
+  expect(r).toEqual({ ok: false, error: "server" });
+  expect(log).toHaveBeenCalledOnce();
+  const logged = inspect(log.mock.calls, { showHidden: true, depth: null });
+  expect(logged).not.toContain(SECRET);
+  expect(log).toHaveBeenCalledWith("createReport failed", {
+    name: error.name,
+    code,
+  });
 });

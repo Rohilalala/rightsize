@@ -1,3 +1,4 @@
+import { inspect } from "node:util";
 import { afterEach, expect, test, vi } from "vitest";
 import { engineData } from "@/data";
 import { runEngine } from "@/engine";
@@ -107,4 +108,24 @@ test.each([
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
   await expect(getReport(newReportId(), storeOf(row))).resolves.toBeNull();
   expect(log).toHaveBeenCalledOnce();
+});
+
+test("a failed row is logged by key names only, never its content or ID", async () => {
+  const secret = "s3cret-7f3a";
+  const [first] = workload.lines;
+  const row = {
+    ...stored,
+    workload: { lines: [{ ...first, label: `${secret}\u0000` }] },
+    result: { ...stored.result, totals: secret },
+  };
+  const id = newReportId();
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  await expect(getReport(id, storeOf(row))).resolves.toBeNull();
+  const logged = inspect(log.mock.calls, { showHidden: true, depth: null });
+  expect(logged).not.toContain(secret);
+  expect(logged).not.toContain(id);
+  expect(log).toHaveBeenCalledWith("A stored report failed validation", {
+    validId: true,
+    keys: ["workload.lines.0.label", "result.totals"],
+  });
 });

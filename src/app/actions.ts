@@ -14,6 +14,8 @@ export async function createReport(
     store: reportStore,
     newId: newReportId,
     data: engineData,
-    allow: async () => true, // per-IP rate limiting is wired in a later task
+    // Placeholder, closed in production: the per-IP limiter replaces it in the
+    // next task. No client component may import this action before then.
+    allow: async () => process.env.NODE_ENV !== "production",
   });
 }

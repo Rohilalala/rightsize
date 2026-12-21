@@ -22,10 +22,13 @@ export const LIMITS = {
 
 const requestsPerMonth = z.int().min(0).max(LIMITS.requestsPerMonth);
 const share = z.number().min(0).max(1);
+// No U+0000–U+001F or U+007F: Postgres text and jsonb cannot store U+0000.
+// biome-ignore lint/suspicious/noControlCharactersInRegex: matching them is the point
+const noControl = /^[^\u0000-\u001F\u007F]*$/;
 
 export const lineSchema = z.object({
-  id: z.string().min(1),
-  label: z.string().max(LIMITS.label),
+  id: z.string().min(1).max(64).regex(noControl), // line IDs are 32–36 characters
+  label: z.string().max(LIMITS.label).regex(noControl),
   modelId: z.string().min(1),
   requestsPerMonth,
   inputTokens: z.int().min(0).max(LIMITS.inputTokens),
