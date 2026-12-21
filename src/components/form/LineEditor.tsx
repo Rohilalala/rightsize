@@ -38,17 +38,20 @@ const ContextMeter = dynamic(
 );
 
 // One request against the model's context window: the repeated prefix, the
-// rest of the prompt, and the response. An emptied token field (NaN) counts
-// as nothing.
-function contextItems(line: DraftLine) {
+// rest of the prompt, and the response, which counts only where the window
+// holds input and output (schema/fit.ts counts it the same way). An emptied
+// token field (NaN) counts as nothing.
+function contextItems(line: DraftLine, model: ModelChoice) {
   const input = Number.isFinite(line.inputTokens) ? line.inputTokens : 0;
   const output = Number.isFinite(line.outputTokens) ? line.outputTokens : 0;
   const prefix = Math.round(input * line.cachedPrefixShare);
-  return [
+  const items = [
     { label: "Repeated prefix", tokens: prefix },
     { label: "Rest of prompt", tokens: input - prefix },
-    { label: "Response", tokens: output },
   ];
+  return model.contextIsInputLimit
+    ? items
+    : [...items, { label: "Response", tokens: output }];
 }
 
 // The status pill's colour; the words carry the status.
@@ -266,7 +269,7 @@ export function LineEditor(props: {
               <ContextMeter
                 title="Context window"
                 limit={model.contextWindow}
-                items={contextItems(line)}
+                items={contextItems(line, model)}
                 segments={48}
                 defaultOpen={false}
                 showRemaining={true}

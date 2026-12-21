@@ -1,5 +1,6 @@
 import { TOKEN_DEFAULTS } from "@/data/defaults";
 import type { PriceSnapshot, Provider } from "@/data/types";
+import { overLimit } from "@/schema/fit";
 import {
   type DraftLine,
   type DraftWorkload,
@@ -17,7 +18,11 @@ export interface ModelChoice {
   legacy: boolean;
   caching: "automatic" | "explicit" | "none";
   batch: boolean;
-  contextWindow?: number; // tokens, when the snapshot has it
+  // A request's limits on this model (schema/fit.ts); the window is also the
+  // context meter's limit.
+  contextWindow?: number;
+  maxInputTokens?: number;
+  contextIsInputLimit?: boolean;
 }
 
 const PROVIDER_LABELS: Record<Provider, string> = {
@@ -39,6 +44,8 @@ export function modelChoices(snapshot: PriceSnapshot): ModelChoice[] {
     caching: m.caching.kind,
     batch: m.batchDiscount !== null,
     contextWindow: m.contextWindow,
+    maxInputTokens: m.maxInputTokens,
+    contextIsInputLimit: m.contextIsInputLimit,
   }));
 }
 
@@ -151,9 +158,10 @@ export function toWorkload(
   return { ok: false, errors };
 }
 
-// A line whose requests are longer than its model's context window, as the
-// meter counts them (input plus output tokens): an error on both token
-// fields. Only for models whose window is known.
+// A line whose requests do not fit its model, by the engine's own rule
+// (`overLimit` in schema/fit.ts): an error on the token fields that count,
+// both of them, or input alone where the limit is on input. An emptied
+// field is the schema's error, not this one.
 export function contextErrors(
   draft: DraftWorkload,
   models: ModelChoice[],
@@ -161,13 +169,13 @@ export function contextErrors(
   const errors: Record<string, string> = {};
   draft.lines.forEach((line, i) => {
     const model = models.find((m) => m.id === line.modelId);
-    const limit = model?.contextWindow;
-    if (!model || limit === undefined || !(limit > 0)) return;
-    const total = line.inputTokens + line.outputTokens;
-    if (!Number.isFinite(total) || total <= limit) return;
-    const message = `These requests would not fit ${model.name}'s context window of ${limit.toLocaleString("en-US")} tokens.`;
+    if (!model) return;
+    if (!Number.isFinite(line.inputTokens + line.outputTokens)) return;
+    const over = overLimit(model, line);
+    if (!over) return;
+    const message = `These requests would not fit ${model.name}'s ${over.of} of ${over.limit.toLocaleString("en-US")} tokens.`;
     errors[`lines.${i}.inputTokens`] = message;
-    errors[`lines.${i}.outputTokens`] = message;
+    if (!over.inputOnly) errors[`lines.${i}.outputTokens`] = message;
   });
   return errors;
 }

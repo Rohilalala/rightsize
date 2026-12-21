@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { snapshot } from "@/data/snapshots/2026-12-20";
+import { overLimit as engineOverLimit } from "@/engine/select";
+import { overLimit } from "@/schema/fit";
 import { type DraftWorkload, workloadSchema } from "@/schema/workload";
 import {
   clearUnknownModels,
@@ -321,5 +323,44 @@ describe("nextRows", () => {
   it("returns null when nothing changes, so the form does not re-render for it", () => {
     expect(nextRows(state(["a", "b"], ["b"]), [a, b], none)).toBeNull();
     expect(nextRows(state(["a"], ["a"]), [a], none)).toBeNull();
+  });
+});
+
+describe("the form's fit check and the engine's", () => {
+  it("are one function", () => {
+    expect(engineOverLimit).toBe(overLimit);
+  });
+
+  it("flag exactly the same lines for every model in the snapshot", () => {
+    const models = modelChoices(snapshot);
+    for (const m of snapshot.models) {
+      const window = m.contextWindow ?? 1_000_000;
+      const cap = m.maxInputTokens ?? window;
+      for (const [inputTokens, outputTokens] of [
+        [1_000, 100],
+        [cap, 0],
+        [cap + 1, 0],
+        [window - 10, 10],
+        [window - 10, 11],
+      ]) {
+        const draft: DraftWorkload = {
+          lines: [
+            {
+              ...emptyLine(),
+              modelId: m.id,
+              requestsPerMonth: 1,
+              inputTokens,
+              outputTokens,
+            },
+          ],
+        };
+        const formSays = Object.keys(contextErrors(draft, models)).length > 0;
+        const engineSays =
+          engineOverLimit(m, { inputTokens, outputTokens }) !== null;
+        expect(formSays, `${m.id} ${inputTokens}+${outputTokens}`).toBe(
+          engineSays,
+        );
+      }
+    }
   });
 });

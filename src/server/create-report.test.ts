@@ -114,6 +114,29 @@ test.each([
   expect(rows.size).toBe(0);
 });
 
+// A request that does not fit its model leaves the line unassessed: no price,
+// no recommendation. The form refuses it first (the same fit rule); the
+// server refuses it too, so a stored report never holds an unassessed line.
+const tooLong = {
+  ...line,
+  id: "l2",
+  modelId: "meta-models/Muse-Glimmer-30B", // a 131,072-token window
+  inputTokens: 150_000,
+  outputTokens: 1_000,
+};
+test.each([
+  ["its only line does not fit its model", { lines: [tooLong] }],
+  ["one of its lines does not fit its model", { lines: [line, tooLong] }],
+])("a workload where %s is invalid and nothing is stored", async (_, input) => {
+  expect(
+    runEngine(input as Workload, engineData).lines.some((l) => l.unassessed),
+  ).toBe(true);
+  const { rows, store } = memoryStore();
+  const r = await createReportWith(input, deps({ store }));
+  expect(r).toEqual({ ok: false, error: "invalid" });
+  expect(rows.size).toBe(0);
+});
+
 test("when rate limited, nothing is stored and the engine never runs", async () => {
   const { rows, store } = memoryStore();
   // Any read of the engine data throws, which would turn the answer into "server".

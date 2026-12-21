@@ -1,4 +1,5 @@
 import type { EngineData, ModelPrice, Tier } from "@/data/types";
+import { overLimit } from "@/schema/fit";
 import type { QualityReq, TaskType, WorkloadLine } from "@/schema/workload";
 
 export const ALLOWED_TIERS: Record<QualityReq, Tier[]> = {
@@ -29,26 +30,9 @@ export function tierOf(
 export const pastBand = (m: ModelPrice, line: WorkloadLine) =>
   line.inputTokens > (m.longPromptAbove ?? Number.POSITIVE_INFINITY);
 
-// The limit one request of the line exceeds on `m`, or null when it fits:
-// the model page's input cap, then its window (input plus output, or input
-// alone where the page gives the window as an input limit).
-export function overLimit(
-  m: ModelPrice,
-  line: WorkloadLine,
-): { tokens: number; limit: number; of: string; inputOnly: boolean } | null {
-  if (line.inputTokens > (m.maxInputTokens ?? Number.POSITIVE_INFINITY))
-    return {
-      tokens: line.inputTokens,
-      limit: m.maxInputTokens ?? 0,
-      of: "maximum input",
-      inputOnly: true,
-    };
-  const inputOnly = m.contextIsInputLimit === true;
-  const tokens = line.inputTokens + (inputOnly ? 0 : line.outputTokens);
-  if (tokens <= (m.contextWindow ?? Number.POSITIVE_INFINITY)) return null;
-  const of = inputOnly ? "input limit" : "context window";
-  return { tokens, limit: m.contextWindow ?? 0, of, inputOnly };
-}
+// The limit one request of the line exceeds on a model, or null when it
+// fits. The rule lives in schema/fit.ts, shared with the form's field error.
+export { overLimit };
 
 // A current model rated for the requirement. Legacy and unknown-tier models
 // never are.
