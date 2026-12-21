@@ -1,0 +1,333 @@
+import { describe, expect, it } from "vitest";
+import { engineData } from "@/data";
+import {
+  EFFICIENT_BELOW,
+  type EngineResult,
+  type Letter,
+  runEngine,
+} from "@/engine";
+import { workloadSchema } from "@/schema/workload";
+import stored from "@/server/fixtures/stored-result-v1.json";
+import { resultSchema } from "@/server/result-schema";
+import {
+  imageAlt,
+  money,
+  reportMetadata,
+  shareLinks,
+  shareSummary,
+  shareText,
+  siteUrl,
+} from "./summary";
+
+// A result with only what the share builders read set to meaningful values.
+function result(
+  letter: Letter,
+  current: number,
+  optimised: number,
+  score = 50,
+): EngineResult {
+  const monthlySavings = current - optimised;
+  return {
+    snapshotId: "test",
+    engineVersion: "1",
+    lines: [],
+    totals: {
+      current,
+      optimised,
+      monthlySavings,
+      annualSavings: 12 * monthlySavings,
+      meterlineSaving: 0,
+      savings: { downgrade: monthlySavings, routing: 0, caching: 0, batch: 0 },
+    },
+    grade: {
+      score,
+      letter,
+      gauges: { downgrade: 0, routing: 1, caching: 1, batch: 1 },
+    },
+    flags: { efficient: false, meterlineProminent: false },
+  };
+}
+
+// A real stored report: F, 25, $2,962.50 → $730.09 a month.
+const fixture: EngineResult = resultSchema.parse(stored.result);
+const workload = workloadSchema.parse(stored.workload);
+const nearly = result("A", 10_000, 9_400, 94); // $600/month
+const efficient = result("A", 1_000, 980, 98); // $20/month
+const small = result("D", 80, 40, 50); // $40/month
+const URL_ = "https://rightsize.example/r/AbCdEfGhIjKl";
+
+describe("money", () => {
+  it.each([
+    [0, "$0"],
+    [-0, "$0"],
+    [1e-9, "$0"], // floating-point dust, not an amount
+    [0.001, "<$0.01"],
+    [0.0049, "<$0.01"],
+    [0.005, "$0.01"],
+    [0.5, "$0.50"],
+    [99.99, "$99.99"],
+    [99.995, "$100"],
+    [100, "$100"],
+    [2962.5, "$2,963"],
+    [19_074.4, "$19,074"],
+    [1_234_567_890, "$1,234,567,890"],
+  ])("%s → %s", (n, s) => expect(money(n)).toBe(s));
+});
+
+describe("shareSummary", () => {
+  it("savings: a grade below A with savings worth acting on", () => {
+    expect(shareSummary(fixture)).toEqual({
+      letter: "F",
+      score: 25,
+      standing: "savings",
+      headline: "$26,789 a year could be saved",
+      sub: "Now $2,963/month · could be $730/month",
+    });
+  });
+
+  it("nearly: an A that still has savings worth acting on", () => {
+    expect(shareSummary(nearly)).toEqual({
+      letter: "A",
+      score: 94,
+      standing: "nearly",
+      headline: "$7,200 a year still to save",
+      sub: "Nearly efficient · $10,000/month today",
+    });
+  });
+
+  it("efficient: an A with little left, still showing the figure", () => {
+    expect(shareSummary(efficient)).toEqual({
+      letter: "A",
+      score: 98,
+      standing: "efficient",
+      headline: "Already efficient",
+      sub: "$240 a year left to save · $1,000/month today",
+    });
+  });
+
+  it("small: a grade below A with too little at stake to act on", () => {
+    expect(shareSummary(small)).toEqual({
+      letter: "D",
+      score: 50,
+      standing: "small",
+      headline: "$480 a year at stake",
+      sub: "Inefficient, but not worth fixing yet · $80.00/month today",
+    });
+  });
+
+  it("puts the efficient threshold itself on the savings side", () => {
+    const at = EFFICIENT_BELOW;
+    const below = EFFICIENT_BELOW - 0.01;
+    expect(shareSummary(result("C", 1_000, 1_000 - at)).standing).toBe(
+      "savings",
+    );
+    expect(shareSummary(result("C", 1_000, 1_000 - below)).standing).toBe(
+      "small",
+    );
+    expect(shareSummary(result("A", 1_000, 1_000 - at)).standing).toBe(
+      "nearly",
+    );
+    expect(shareSummary(result("A", 1_000, 1_000 - below)).standing).toBe(
+      "efficient",
+    );
+  });
+
+  it("zero spend reads as efficient with a $0 figure", () => {
+    expect(shareSummary(result("A", 0, 0, 100))).toMatchObject({
+      standing: "efficient",
+      headline: "Already efficient",
+      sub: "$0 a year left to save · $0/month today",
+    });
+  });
+
+  it("a ten-figure saving keeps every digit", () => {
+    const big = result("F", 150_000_000, 47_119_175.75, 31);
+    expect(shareSummary(big)).toMatchObject({
+      standing: "savings",
+      headline: "$1,234,569,891 a year could be saved",
+      sub: "Now $150,000,000/month · could be $47,119,176/month",
+    });
+  });
+});
+
+describe("reportMetadata", () => {
+  it.each([
+    [
+      fixture,
+      "Grade F: $26,789 a year could be saved | Rightsize",
+      "Now $2,963/month · could be $730/month. See the math and grade your own LLM bill.",
+    ],
+    [
+      nearly,
+      "Grade A: $7,200 a year still to save | Rightsize",
+      "Nearly efficient · $10,000/month today. See the math and grade your own LLM bill.",
+    ],
+    [
+      efficient,
+      "Grade A: Already efficient | Rightsize",
+      "$240 a year left to save · $1,000/month today. See the math and grade your own LLM bill.",
+    ],
+    [
+      small,
+      "Grade D: $480 a year at stake | Rightsize",
+      "Inefficient, but not worth fixing yet · $80.00/month today. See the math and grade your own LLM bill.",
+    ],
+  ])("title and description: %#", (r, title, description) => {
+    const m = reportMetadata(r, URL_);
+    expect(m.title).toBe(title);
+    expect(m.description).toBe(description);
+    expect(m.openGraph).toMatchObject({ title, description });
+    expect(m.twitter).toMatchObject({ title, description });
+  });
+
+  it("is a large-image card, canonical to the report, and not indexed", () => {
+    const m = reportMetadata(fixture, URL_);
+    expect(m.openGraph).toEqual({
+      type: "website",
+      url: URL_,
+      siteName: "Rightsize",
+      title: m.title,
+      description: m.description,
+    });
+    expect(m.twitter).toEqual({
+      card: "summary_large_image",
+      title: m.title,
+      description: m.description,
+    });
+    expect(m.alternates).toEqual({ canonical: URL_ });
+    expect(m.robots).toEqual({ index: false, follow: true });
+  });
+
+  it("sets no image URLs: the opengraph-image file adds them", () => {
+    const m = reportMetadata(fixture, URL_);
+    expect(m.openGraph).not.toHaveProperty("images");
+    expect(m.twitter).not.toHaveProperty("images");
+  });
+});
+
+describe("shareText", () => {
+  it.each([
+    [
+      fixture,
+      "My LLM bill got an F: $26,789 a year could be saved. Graded with Rightsize.",
+    ],
+    [
+      result("B", 1_000, 800, 80),
+      "My LLM bill got a B: $2,400 a year could be saved. Graded with Rightsize.",
+    ],
+    [
+      nearly,
+      "My LLM bill got an A: nearly efficient, $7,200 a year still to save. Graded with Rightsize.",
+    ],
+    [
+      efficient,
+      "My LLM bill got an A: already efficient. Graded with Rightsize.",
+    ],
+    [
+      small,
+      "My LLM bill got a D, but only $480 a year is at stake. Graded with Rightsize.",
+    ],
+    [
+      result("C", 100, 70, 70),
+      "My LLM bill got a C, but only $360 a year is at stake. Graded with Rightsize.",
+    ],
+    [
+      result("F", 100, 70, 30),
+      "My LLM bill got an F, but only $360 a year is at stake. Graded with Rightsize.",
+    ],
+  ])("%#", (r, text) => expect(shareText(r)).toBe(text));
+});
+
+describe("imageAlt", () => {
+  it("says the grade, score, headline and sub in words", () => {
+    expect(imageAlt(shareSummary(fixture))).toBe(
+      "Rightsize LLM spend report: grade F, 25 out of 100. $26,789 a year could be saved. Now $2,963/month, could be $730/month.",
+    );
+    expect(imageAlt(shareSummary(efficient))).toBe(
+      "Rightsize LLM spend report: grade A, 98 out of 100. Already efficient. $240 a year left to save, $1,000/month today.",
+    );
+  });
+});
+
+describe("shareLinks", () => {
+  it("encodes the URL and text so neither can break the link", () => {
+    const url = "https://rightsize.example/r/a b&c=d#e?é";
+    const text = "Grade A & more #1: café 100%";
+    const { x, linkedin } = shareLinks(url, text);
+
+    expect(x.startsWith("https://x.com/intent/post?")).toBe(true);
+    const xq = new URL(x).searchParams;
+    expect(xq.get("text")).toBe(text);
+    expect(xq.get("url")).toBe(url);
+    expect([...xq.keys()]).toEqual(["text", "url"]);
+    expect(new URL(x).hash).toBe("");
+
+    expect(
+      linkedin.startsWith("https://www.linkedin.com/sharing/share-offsite/?"),
+    ).toBe(true);
+    const lq = new URL(linkedin).searchParams;
+    expect(lq.get("url")).toBe(url);
+    expect([...lq.keys()]).toEqual(["url"]);
+    expect(new URL(linkedin).hash).toBe("");
+
+    // Spaces as %20, not "+", and nothing outside ASCII left raw.
+    expect(x).not.toMatch(/[ +#é]/);
+    expect(x).toContain(
+      "text=Grade%20A%20%26%20more%20%231%3A%20caf%C3%A9%20100%25",
+    );
+  });
+});
+
+describe("siteUrl", () => {
+  it("uses an absolute http(s) URL as given", () => {
+    expect(siteUrl("https://rightsize.example").href).toBe(
+      "https://rightsize.example/",
+    );
+    expect(siteUrl("http://localhost:3451").host).toBe("localhost:3451");
+  });
+
+  it.each([
+    undefined,
+    "",
+    "rightsize.example",
+    "localhost:3000",
+    "ftp://x.y",
+    "/r",
+  ])("falls back to the local dev origin for %j", (raw) =>
+    expect(siteUrl(raw).href).toBe("http://localhost:3000/"));
+});
+
+describe("no user text in anything shared", () => {
+  const MARK = "ZQXJ";
+  const [first, second] = workload.lines;
+  const r = runEngine(
+    {
+      lines: [
+        { ...first, id: `${MARK}-line-id`, label: `${MARK} secret label` },
+        {
+          ...second,
+          id: `${MARK}-second`,
+          label: `${MARK} acme corp`,
+        },
+      ],
+    },
+    engineData,
+  );
+
+  it("the result itself carries the marked IDs (the test can catch a leak)", () => {
+    expect(JSON.stringify(r)).toContain(MARK);
+  });
+
+  it("never reaches the summary, metadata, share text, alt text, or links", () => {
+    const summary = shareSummary(r);
+    const text = shareText(r);
+    const outputs = [
+      JSON.stringify(summary),
+      JSON.stringify(reportMetadata(r, URL_)),
+      text,
+      imageAlt(summary),
+      JSON.stringify(shareLinks(URL_, text)),
+    ];
+    for (const out of outputs) expect(out).not.toContain(MARK);
+  });
+});
