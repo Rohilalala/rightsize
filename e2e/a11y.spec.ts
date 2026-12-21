@@ -32,15 +32,27 @@ async function checkStructure(page: Page): Promise<void> {
       d.open = true;
     }),
   );
-  // An aria-hidden subtree is out of the accessibility tree (the lead
-  // form's honeypot), so it needs no name.
+  // An aria-hidden subtree is out of the accessibility tree (the lead form's
+  // honeypot), so a control there needs no name; but Tab must not reach it,
+  // or a keyboard user lands on something no screen reader announces.
   for (const control of await page
     .getByRole("main")
     .locator("input, select, textarea, button, a[href]")
     .filter({ visible: true })
-    .all())
-    if (!(await control.evaluate((e) => !!e.closest('[aria-hidden="true"]'))))
-      await expect(control).toHaveAccessibleName(/\S/);
+    .all()) {
+    const hidden = await control.evaluate((e) => ({
+      inside: !!e.closest('[aria-hidden="true"]'),
+      tabbable:
+        (e as HTMLElement).tabIndex >= 0 && !(e as HTMLInputElement).disabled,
+      html: e.outerHTML.slice(0, 120),
+    }));
+    if (hidden.inside)
+      expect(
+        hidden.tabbable,
+        `Tab reaches a control inside aria-hidden: ${hidden.html}`,
+      ).toBe(false);
+    else await expect(control).toHaveAccessibleName(/\S/);
+  }
 }
 
 test("the form and a report each have one h1, no skipped heading level, and a name on every control and link", async ({

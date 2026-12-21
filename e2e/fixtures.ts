@@ -20,7 +20,7 @@ const LOCAL = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 // The browser may reach this machine only: anything else is aborted and
 // listed, and the test fails after it ends.
-async function blockOutside(context: BrowserContext): Promise<string[]> {
+export async function blockOutside(context: BrowserContext): Promise<string[]> {
   const seen: string[] = [];
   await context.route(
     (url) => !LOCAL.has(url.hostname),

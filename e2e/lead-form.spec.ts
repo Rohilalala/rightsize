@@ -1,5 +1,6 @@
-import type { Locator, Page } from "@playwright/test";
+import type { APIRequestContext, Locator, Page } from "@playwright/test";
 import {
+  blockOutside,
   countActions,
   createReport,
   EFFICIENT,
@@ -21,23 +22,40 @@ const CALL = "I would like a call with Meterline about committed capacity";
 const field = (form: Locator, name: string) =>
   form.getByRole("textbox", { name, exact: true });
 
-// True when every element comes after the one before it in the document.
-async function inOrder(page: Page, parts: Locator[]): Promise<boolean> {
-  const els = await Promise.all(parts.map((p) => p.elementHandle()));
-  return page.evaluate(
+// The first pair, by name, whose second element does not come after the
+// first in the document; null when all are in order.
+async function outOfOrder(
+  page: Page,
+  parts: [string, Locator][],
+): Promise<string | null> {
+  const els = await Promise.all(parts.map(([, p]) => p.elementHandle()));
+  const at = await page.evaluate(
     (list) =>
-      list.every(
+      list.findIndex(
         (el, i) =>
-          i === 0 ||
-          (el !== null &&
-            list[i - 1] !== null &&
-            !!(
-              (list[i - 1] as Node).compareDocumentPosition(el) &
+          i > 0 &&
+          !(
+            el &&
+            list[i - 1] &&
+            (list[i - 1] as Node).compareDocumentPosition(el) &
               Node.DOCUMENT_POSITION_FOLLOWING
-            )),
+          ),
       ),
     els,
   );
+  return at < 0
+    ? null
+    : `"${parts[at]?.[0]}" does not come after "${parts[at - 1]?.[0]}"`;
+}
+
+// Each state test first checks the report is in the state its workload was
+// chosen for: a price or tier change can move it.
+async function inState(page: Page, regions: string[]) {
+  for (const name of regions)
+    await expect(
+      page.getByRole("region", { name }),
+      `the report should show "${name}"; if it does not, the workload no longer builds this state, most likely because the price catalogue (src/data/snapshots) changed`,
+    ).toBeVisible();
 }
 
 // A link in the report reaches its own form: the fragment names the form's
@@ -62,17 +80,26 @@ test("a savings report shows the report, the lead form, the share bar, the invit
   const id = await createReport(page, [`Order ${marker}`]);
   const main = page.getByRole("main");
   expect(
-    await inOrder(page, [
-      main.getByText(/^Prices as of /), // the report's last line
-      leadForm(page),
-      main.getByRole("region", { name: "Share this report" }),
-      main.getByText(
-        "Describe your workload and get a graded report like this one.",
-        { exact: true },
-      ),
-      main.getByRole("link", { name: "Grade your own LLM bill" }),
+    await outOfOrder(page, [
+      ["the report's last line", main.getByText(/^Prices as of /)],
+      ["the lead form", leadForm(page)],
+      [
+        "the share bar",
+        main.getByRole("region", { name: "Share this report" }),
+      ],
+      [
+        "the invitation",
+        main.getByText(
+          "Describe your workload and get a graded report like this one.",
+          { exact: true },
+        ),
+      ],
+      [
+        "the link home",
+        main.getByRole("link", { name: "Grade your own LLM bill" }),
+      ],
     ]),
-  ).toBe(true);
+  ).toBeNull();
 
   // Without JavaScript the form is there, ready to submit.
   await rawPage.goto(`/r/${id}`);
@@ -115,6 +142,7 @@ test("an efficient report offers the price-drop form, says its emails are not au
   marker,
 }) => {
   const id = await createReport(page, [`Efficient ${marker}`], EFFICIENT);
+  await inState(page, ["Already efficient"]);
   const form = page.getByRole("region", {
     name: "Tell me when prices drop for my stack",
   });
@@ -140,6 +168,7 @@ test("with Meterline prominent the form offers the call, and 'Book a call with M
   marker,
 }) => {
   const id = await createReport(page, [`Meterline ${marker}`]);
+  await inState(page, ["Capture this with Meterline"]);
   await expect(
     leadForm(page).getByRole("checkbox", { name: CALL }),
   ).toBeVisible();
@@ -161,6 +190,10 @@ test("an efficient report with Meterline prominent offers the price-drop form wi
     [`Efficient big ${marker}`],
     EFFICIENT_WITH_METERLINE,
   );
+  await inState(page, [
+    "Already efficient",
+    "The lever left is committed capacity",
+  ]);
   const form = page.getByRole("region", {
     name: "Tell me when prices drop for my stack",
   });
@@ -184,7 +217,10 @@ test("an email the browser can tell is wrong shows the error under the field, ma
   marker,
 }) => {
   const id = await createReport(page, [`Bad email ${marker}`]);
-  const actions = countActions(page);
+  const sent: string[] = [];
+  page.on("request", (r) => {
+    if (r.method() !== "GET") sent.push(`${r.method()} ${r.url()}`);
+  });
   const form = leadForm(page);
   const email = field(form, "Email");
   await email.fill("nope");
@@ -202,7 +238,7 @@ test("an email the browser can tell is wrong shows the error under the field, ma
     error.boundingBox(),
   ]);
   expect(errorBox?.y ?? 0).toBeGreaterThan(fieldBox?.y ?? 0);
-  expect(actions.sent).toBe(0);
+  expect(sent).toEqual([]);
 });
 
 test("an email only the server refuses shows the check-the-fields alert, focused, keeps what was typed and stores nothing", async ({
@@ -273,7 +309,8 @@ test("the honeypot is out of the keyboard's and the accessibility tree's reach, 
   const form = leadForm(page);
   const honeypot = form.locator('input[name="rs_extra"]');
   await expect(honeypot).toHaveCount(1);
-  expect(await form.ariaSnapshot()).not.toContain("Leave this field empty");
+  // Email, company and role: the honeypot is not among them.
+  await expect(form.getByRole("textbox")).toHaveCount(3);
 
   // Tab from the email field to the submit button never lands on it.
   await field(form, "Email").focus();
@@ -353,14 +390,9 @@ test("after a valid submit the email is in no URL, not in browser storage, and n
   expect(leaks(await (await request.get(`/r/${id}`)).text())).toBe(false);
 });
 
-test("no script the report page loads contains zod", async ({
-  page,
-  request,
-  marker,
-}) => {
-  const id = await createReport(page, [`Bundle ${marker}`]);
-  await page.goto(`/r/${id}`, { waitUntil: "load" });
-  const scripts = await page.evaluate(() => [
+// Script URLs the page has loaded so far, and those that contain zod.
+const loadedScripts = (page: Page) =>
+  page.evaluate(() => [
     ...new Set([
       ...[...document.scripts].map((s) => s.src).filter(Boolean),
       ...performance
@@ -369,13 +401,86 @@ test("no script the report page loads contains zod", async ({
         .filter((name) => /\.js(\?|$)/.test(name)),
     ]),
   ]);
-  expect(scripts.length).toBeGreaterThan(0);
-  const withZod: string[] = [];
+async function withZod(request: APIRequestContext, scripts: string[]) {
+  const found: string[] = [];
   for (const src of scripts)
     if (/ZodError|_zod/.test(await (await request.get(src)).text()))
-      withZod.push(src);
-  expect(withZod).toEqual([]);
-});
+      found.push(src);
+  return found;
+}
+// Next's prefetch of the home route ("Grade your own LLM bill" in view).
+const homePrefetch = (r: {
+  url(): string;
+  headers(): Record<string, string>;
+}) =>
+  new URL(r.url()).pathname === "/" && !!r.headers()["next-router-prefetch"];
+
+test.describe
+  .serial("zod stays off the report page", () => {
+    let path = "";
+
+    test("no script the report page loads for itself contains zod, at load or while its form is used", async ({
+      page,
+      request,
+      marker,
+    }) => {
+      path = `/r/${await createReport(page, [`Bundle ${marker}`])}`;
+      // Held back: the link home's prefetch, which loads the home page's
+      // chunks (the next test).
+      await page.route(
+        (url) => url.pathname === "/",
+        (route) =>
+          homePrefetch(route.request()) ? route.abort() : route.fallback(),
+      );
+      await page.goto(path, { waitUntil: "load" });
+      // Use the form first, so chunks loaded on interaction are counted too.
+      const form = leadForm(page);
+      const send = form.getByRole("button", { name: "Send me the report" });
+      await field(form, "Email").fill("nope");
+      await send.click();
+      await expect(field(form, "Email")).toHaveAttribute(
+        "aria-invalid",
+        "true",
+      );
+      await field(form, "Email").fill(`${marker}@example.com`);
+      await send.click();
+      await expect(form.getByRole("status")).toHaveText(SAVED);
+
+      const scripts = await loadedScripts(page);
+      expect(scripts.length).toBeGreaterThan(0);
+      expect(await withZod(request, scripts)).toEqual([]);
+    });
+
+    test("reaching the link home loads no zod either", async ({
+      browser,
+      baseURL,
+      request,
+    }) => {
+      test.fail(
+        true,
+        "Defect (low): when 'Grade your own LLM bill' scrolls into view, Next prefetches the home route and preloads its chunks onto the report page, zod's chunk included.",
+      );
+      // Its own context: a fixture's teardown check here would be hidden by the
+      // expected failure. The test above loads the same page with the check.
+      const context = await browser.newContext({ baseURL });
+      try {
+        await blockOutside(context);
+        const page = await context.newPage();
+        await page.goto(path, { waitUntil: "load" });
+        const prefetch = page
+          .waitForRequest(homePrefetch, { timeout: 3_000 })
+          .catch(() => null);
+        await page
+          .getByRole("link", { name: "Grade your own LLM bill" })
+          .scrollIntoViewIfNeeded();
+        await prefetch;
+        await page.waitForLoadState("networkidle");
+        expect(await withZod(request, await loadedScripts(page))).toEqual([]);
+      } finally {
+        await context.close();
+      }
+    });
+  });
 
 test("from the top of a report, Tab reaches email, company, role, spend, the call box and submit in that order, then the share bar", async ({
   page,

@@ -1,4 +1,5 @@
 import {
+  blockOutside,
   createReport,
   expect,
   meta,
@@ -23,11 +24,15 @@ for (const [kind, path] of MISSING) {
   test(`${kind} report ID answers 404 with noindex, and the not-found page links home`, async ({
     request,
     page,
+    rawPage,
   }) => {
     const url = path();
     const res = await request.get(url);
     expect(res.status()).toBe(404);
     expect(meta(await res.text(), "robots")).toContain("noindex");
+    // The same page without JavaScript: rawPage's teardown reports any
+    // outside request here, outside the expected failure below.
+    expect((await rawPage.goto(url))?.status()).toBe(404);
 
     expect((await page.goto(url))?.status()).toBe(404);
     await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
@@ -44,16 +49,31 @@ for (const [kind, path, isReport] of [
   ["an unmatched URL", () => `/no-such-page-${unknownId()}`, false] as const,
 ]) {
   test(`without JavaScript, ${kind} shows the not-found page's link home`, async ({
-    rawPage,
+    browser,
+    baseURL,
   }) => {
     test.fail(
       isReport,
       "Framework limit of this blocking route (low severity): notFound() thrown outside Suspense escapes the HTML shell, so Next sends its error shell with an empty <body> and draws the not-found page only in the browser.",
     );
-    await rawPage.goto(path());
-    await expect(
-      rawPage.getByRole("link", { name: "Grade your own LLM bill" }),
-    ).toHaveAttribute("href", "/");
+    // Not rawPage: its teardown check would sit inside the expected failure.
+    // Outside requests are still blocked here; for report IDs the 404 test
+    // above loads the same page through rawPage and reports any.
+    const context = await browser.newContext({
+      baseURL,
+      javaScriptEnabled: false,
+    });
+    try {
+      const seen = await blockOutside(context);
+      const page = await context.newPage();
+      await page.goto(path());
+      if (!isReport) expect(seen).toEqual([]);
+      await expect(
+        page.getByRole("link", { name: "Grade your own LLM bill" }),
+      ).toHaveAttribute("href", "/");
+    } finally {
+      await context.close();
+    }
   });
 }
 

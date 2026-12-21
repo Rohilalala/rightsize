@@ -1,4 +1,5 @@
 import { defineConfig } from "@playwright/test";
+import postgres from "postgres";
 
 // The suite needs a real Postgres with the migrations applied; without one,
 // stop here instead of building the app and failing test by test.
@@ -9,11 +10,32 @@ if (!process.env.DATABASE_URL) {
   process.exit(1);
 }
 
-// Tests create and delete reports: never against a database on another host.
-const dbHost = URL.parse(process.env.DATABASE_URL)?.hostname ?? "";
-if (!["localhost", "127.0.0.1", "[::1]"].includes(dbHost)) {
+// Tests create and delete reports: only ever in a Postgres on this machine.
+// The URL must name its host itself (postgres.js falls back to PGHOST) and
+// carry no host or hostaddr parameter; then the hosts the driver will really
+// use (it also takes comma-separated lists and socket paths) must all be local.
+function isLocalDatabase(raw: string): boolean {
+  const url = URL.parse(raw);
+  if (
+    !url?.hostname ||
+    url.searchParams.has("host") ||
+    url.searchParams.has("hostaddr")
+  )
+    return false;
+  try {
+    const { host, path } = postgres(raw).options;
+    return (
+      !path &&
+      host.length > 0 &&
+      host.every((h) => ["localhost", "127.0.0.1", "::1"].includes(h))
+    );
+  } catch {
+    return false;
+  }
+}
+if (!isLocalDatabase(process.env.DATABASE_URL)) {
   console.error(
-    "DATABASE_URL must point at a Postgres on this machine (localhost, 127.0.0.1 or ::1), because the suite creates and deletes reports in it; see e2e/CLAUDE.md for a local one.",
+    "DATABASE_URL must name one or more hosts on this machine (localhost, 127.0.0.1 or ::1) in the URL itself, with no host or hostaddr parameter and no socket path, because the suite creates and deletes reports in that database; see e2e/CLAUDE.md for a local one.",
   );
   process.exit(1);
 }

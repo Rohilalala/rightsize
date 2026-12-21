@@ -29,7 +29,7 @@ async function small(targets: Locator[]): Promise<string[]> {
   return found;
 }
 
-test("the home page has no horizontal scroll and every form button is at least 44 × 44 px", async ({
+test("the home page has no horizontal scroll and every button, link and FAQ question is at least 44 × 44 px", async ({
   page,
 }) => {
   await openForm(page);
@@ -39,10 +39,12 @@ test("the home page has no horizontal scroll and every form button is at least 4
     page.getByRole("button", { name: "Remove line 2" }),
   ).toBeVisible();
   expect(await overflow(page)).toBe(0);
+  // The whole page: the form, the hero's link, the FAQ's questions (a
+  // <summary> has no role Playwright can query) and the footer's links.
   expect(
     await small([
-      ...(await buttonsAndLinks(page.locator("form"))),
-      page.getByRole("button", { name: "Fill the form from this" }),
+      ...(await buttonsAndLinks(page.locator("body"))),
+      ...(await page.locator("summary").all()),
     ]),
   ).toEqual([]);
 });
