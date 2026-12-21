@@ -1,20 +1,23 @@
 # components
 
 ## Purpose
-UI. `form/` is the workload form (client): `Calculator` owns the draft and local storage, `DescribeBox` (the optional AI helper), `WorkloadForm` and `LineEditor` render it, and `draft.ts` / `saved.ts` / `merge.ts` hold the pure logic. `report/` is the report view (server components only): `Report` renders an `EngineResult`, and `format.ts` / `view.ts` hold the pure logic. Task, quality, and tier wording lives in `src/schema/labels.ts`, shared with the engine.
+UI. `form/` is the workload form (client): `Calculator` owns the draft and local storage and sends a valid workload to `createReport`, `DescribeBox` (the optional AI helper), `WorkloadForm` and `LineEditor` render it, and `draft.ts` / `saved.ts` / `merge.ts` / `outcome.ts` hold the pure logic. `report/` is the report view (server components only): `Report` renders an `EngineResult`, and `format.ts` / `view.ts` hold the pure logic. Task, quality, and tier wording lives in `src/schema/labels.ts`, shared with the engine.
 
 ## Run / test
 - `npx vitest run src/components` — pure helper tests (no DOM library; test helpers, not components)
-- `npm run dev` — check the form in a browser at `/`; the report needs a server page that renders `<Report result workload modelNames />` (build the result with `runEngine(workload, engineData)`, the names with `modelNamesFrom(snapshot)`)
+- `npm run dev` — check the form in a browser at `/`; Calculate stores a report (needs `DATABASE_URL`) and opens it at `/r/{id}` (`app/r/[id]/page.tsx` renders `<Report result workload modelNames />`)
 
 ## Debug
 - Saved form lives in local storage under `workload:v1`; delete that key to start empty. The AI helper's text lives under `describe:v1`.
 - The AI helper says "switched off" locally: `/api/intake` answers `disabled` without `INTAKE_MODEL` and `AI_GATEWAY_API_KEY` (see `intake/CLAUDE.md`).
 - A saved value that fails `draftWorkloadSchema` as a whole is ignored silently and the form starts empty.
+- Calculate shows "Something went wrong on our side…": `createReport` answered `server` or the call threw (network); the server log has `createReport failed`. In a production build it answers `rate_limited` until the per-IP limiter replaces the placeholder in `app/actions.ts`.
 
 ## Landmines
 - Never make a line ID (`newId()` in `draft.ts`: `crypto.randomUUID()`, or `getRandomValues` on plain-HTTP origins where `randomUUID` is missing) during render: the home page is prerendered (Cache Components), and Next treats it as a prerender error (`node_modules/next/dist/docs/messages/next-prerender-crypto-client.md`). Line IDs are made in effects or event handlers.
 - Client files must not import the snapshot, `data/tiers`, or `engine/`; `page.tsx` passes `ModelChoice[]` down instead.
+- `Calculator`'s pending state is `useTransition`, not `useState`: it stays true through `createReport` and the navigation to the report, and it resets by itself when the transition ends. Next keeps the home page alive (Activity) after navigating away, so a hand-set `pending` left `true` on success would come back on Back as a stuck "Calculating…".
+- A `createReport` result or a thrown call becomes `{ navigateTo }` or `{ message }` in `outcome.ts` (`reportOutcome`); the wording is the `MESSAGES` map there, one per error code. The message renders in `WorkloadForm`'s `#form-error` (`tabIndex={-1}`), and `Calculator` moves focus to it. Catch the call: a Server Function that throws inside a transition goes to the nearest error boundary instead.
 - Nothing is written to `workload:v1` before it has been read: `Calculator` keeps the form `inert` and ignores changes until the saved draft is loaded, or a fast edit would overwrite it.
 - Saving is per line (`forSave` in `saved.ts`): a line valid on its own is saved as it is; an invalid line (only possible as an emptied token field, which is `NaN` in the draft) keeps its last saved version, or an empty line with the same id. One bad field never blocks saving the other lines.
 - Whole-number fields round and clamp on input (`wholeNumber` in `draft.ts`, bounds from `LIMITS` in `schema/workload.ts`), so the draft never holds a fraction, a negative, or an over-limit value.

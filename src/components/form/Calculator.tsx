@@ -1,10 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { flushSync } from "react-dom";
+import { createReport } from "@/app/actions";
 import type { DraftLine, DraftWorkload, Workload } from "@/schema/workload";
 import { DescribeBox } from "./DescribeBox";
 import { clearUnknownModels, emptyLine, type ModelChoice } from "./draft";
 import { mergeLines } from "./merge";
+import { reportOutcome } from "./outcome";
 import { forSave, parseSaved, STORAGE_KEY, serialize } from "./saved";
 import { WorkloadForm } from "./WorkloadForm";
 
@@ -13,8 +17,11 @@ import { WorkloadForm } from "./WorkloadForm";
 const FIRST_RENDER: DraftWorkload = { lines: [emptyLine("first-render")] };
 
 export function Calculator({ models }: { models: ModelChoice[] }) {
+  const router = useRouter();
   const [draft, setDraft] = useState<DraftWorkload | null>(null);
-  const [ready, setReady] = useState<Workload | null>(null);
+  // True until createReport answers and, on success, the report has loaded.
+  const [pending, startTransition] = useTransition();
+  const [formError, setFormError] = useState<string>();
   // What storage holds now; null until it has been read.
   const saved = useRef<DraftWorkload | null>(null);
 
@@ -39,7 +46,6 @@ export function Calculator({ models }: { models: ModelChoice[] }) {
     const previous = saved.current;
     if (previous === null) return;
     setDraft(next);
-    setReady(null);
     saved.current = forSave(previous, next);
     try {
       localStorage.setItem(STORAGE_KEY, serialize(saved.current));
@@ -56,21 +62,34 @@ export function Calculator({ models }: { models: ModelChoice[] }) {
     return merged.leftOut;
   }
 
-  const n = ready?.lines.length ?? 0;
+  function calculate(workload: Workload) {
+    setFormError(undefined);
+    startTransition(async () => {
+      const outcome = reportOutcome(
+        await createReport(workload).catch((thrown: unknown) => ({ thrown })),
+      );
+      if ("navigateTo" in outcome) return router.push(outcome.navigateTo);
+      // Render the message first, then move focus to it.
+      flushSync(() => setFormError(outcome.message));
+      document.getElementById("form-error")?.focus();
+    });
+  }
+
   return (
-    <>
-      <div inert={draft === null} className="flex flex-col gap-6">
-        <DescribeBox onFill={fill} />
-        <WorkloadForm
-          draft={draft ?? FIRST_RENDER}
-          onChange={change}
-          models={models}
-          onCalculate={setReady}
-        />
-      </div>
-      <output className="mt-3 block text-[13px] text-muted sm:text-right">
-        {ready && `Ready to calculate: ${n} line${n === 1 ? "" : "s"}`}
-      </output>
-    </>
+    <div
+      inert={draft === null}
+      aria-busy={pending}
+      className="flex flex-col gap-6"
+    >
+      <DescribeBox onFill={fill} />
+      <WorkloadForm
+        draft={draft ?? FIRST_RENDER}
+        onChange={change}
+        models={models}
+        onCalculate={calculate}
+        pending={pending}
+        formError={formError}
+      />
+    </div>
   );
 }

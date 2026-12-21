@@ -94,7 +94,12 @@ export function WorkloadForm(props: {
         </button>
       </div>
       {props.formError && (
-        <p role="alert" className="text-[13px] font-medium text-danger">
+        <p
+          id="form-error"
+          role="alert"
+          tabIndex={-1}
+          className="text-[13px] font-medium text-danger"
+        >
           {props.formError}
         </p>
       )}
