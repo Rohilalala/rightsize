@@ -61,7 +61,8 @@ export const LIMITS_BY_KIND: Record<
   // system prompt, the output schema and a 2,000-character description come
   // to under 20,000 UTF-8 bytes, which intake/call.test.ts checks, and we
   // assume no tokenizer makes more tokens than bytes, as byte-level ones
-  // cannot) and gets at most MAX_OUTPUT_TOKENS (1,500). For gpt-6-luna, the INTAKE_MODEL in
+  // cannot; the fixed request framing fits in the margin, see
+  // MAX_INPUT_TOKENS) and gets at most MAX_OUTPUT_TOKENS (1,500). For gpt-6-luna, the INTAKE_MODEL in
   // .env.example, the 2026-12-20 price snapshot gives $0.10 input, $0.125
   // cache write (the dearer, so the worst case) and $0.50 output per million
   // tokens: 20,000 × $0.125/M + 1,500 × $0.50/M = $0.00325 a call, and
@@ -71,7 +72,9 @@ export const LIMITS_BY_KIND: Record<
   // a rolling 24 hours can see up to twice this across midnight ($0.90).
   // ratelimit.test.ts redoes the sum from the snapshot and fails above $0.45
   // or when the per-call figure moves: after a price or model change, redo
-  // this sum and lower 138 if needed.
+  // this sum and lower 138 if needed. At run time intakeConfig() in
+  // intake/call.ts switches the intake off for any INTAKE_MODEL that is
+  // unpriced or would pass $0.45 at this many calls.
   intake_all: {
     windows: [{ requests: 138, seconds: 86_400 }],
     failClosed: true,

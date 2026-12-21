@@ -47,8 +47,12 @@ import { intakeOutputSchema } from "./schema";
 // Ten lines of about 120 tokens each, with headroom.
 export const MAX_OUTPUT_TOKENS = 1500;
 // The system prompt, the output schema and a 2,000-character description stay
-// under this many UTF-8 bytes (call.test.ts checks what is sent), and we
-// assume no tokenizer makes more tokens than bytes, as byte-level ones cannot.
+// under this many UTF-8 bytes (call.test.ts checks what is sent; 19,536 on
+// 2026-12-21), and we assume no tokenizer makes more tokens than bytes, as
+// byte-level ones cannot. The fixed framing around them (message roles, the
+// response format's name, a few tokens a message) fits in the margin. The
+// whole JSON request body is larger (20,341 bytes on 2026-12-21) only by
+// syntax the model never reads as text: keys, quotes and escapes.
 export const MAX_INPUT_TOKENS = 20_000;
 
 const INSTRUCTIONS = buildPrompt(catalogueFor(snapshot));
