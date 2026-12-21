@@ -58,7 +58,9 @@ export interface LineResult {
   options: ModelOption[];
   math: MathStep[];
   // Set only when the requests do not fit today's model: no recommendation,
-  // every cost and saving 0, so the line drops out of the totals.
+  // every cost and saving 0, so the line drops out of the totals. The server
+  // refuses to store a report with such a line (the form blocks it first),
+  // so stored reports never carry it; it guards direct engine callers.
   unassessed?: true;
 }
 export interface Totals {

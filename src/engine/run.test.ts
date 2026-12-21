@@ -743,8 +743,9 @@ test("real data: DeepSeek-V4-Pro today caches its 900-token prefix, every reques
   expect(r.routedShare).toBe(0.25);
   expect(r.optimisedCost).toBeCloseTo(752.45, 6);
   for (const v of Object.values(r.savings)) expect(v).toBeGreaterThanOrEqual(0);
-  // No step of the trail shows a cost above today's bill, and DeepSeek's
-  // missing batch shows no "if applied" figure.
+  // No step of the trail shows a cost above today's bill, and the batch step,
+  // unchanged because the line has nothing batchable, shows no "if applied"
+  // figure.
   for (const step of r.math)
     for (const [k, v] of Object.entries(step.inputs))
       if (/cost/i.test(k) && typeof v === "number")
@@ -910,9 +911,54 @@ test("real data: when no other model can take the requests, the reason says so",
   expect(r.reason).toBe(
     "Keep GPT-6.1 Terra: every model rated top tier for chat is ruled out for requests this long, by its context window or its long-prompt price band; no other lever shows a saving at the cautious prices used for changes.",
   );
-  // No "kept because no model … costs less" beside it: only Terra's band.
+  // Terra's rating stays, without "kept because no model … costs less",
+  // which the reason contradicts; then Terra's price band.
   expect(r.notes).toEqual([
+    "GPT-6.1 Terra is rated strong for chat, below the top tier this line asks for.",
     "GPT-6.1 Terra charges more for prompts over 272,000 input tokens, and this line's are 1,049,000. The estimate prices them at its base rate, so today's cost for this line is understated, and so are its savings.",
+  ]);
+});
+
+test("a share routed to today's model is priced at today's reading", () => {
+  // Mid is today's model, its cache lifetime unpublished; big has no caching
+  // or batch, and small is gone, so mid is the routing target of big's run.
+  // Big's option sends half its 8,640 requests to mid. That half is today's
+  // own traffic on today's model with today's switches, so it costs today's
+  // price a request, every request a hit: 4,320 × (500 × 2 + 500 × 0.5 +
+  // 200 × 6) / 1M = 10.584. Priced as a change it would be dearer, but the
+  // traffic does not change, so this share adds no saving of its own and
+  // cannot raise the option's: only the half moved to big can save.
+  // Big's half: 4,320 × (1,000 × 10 + 200 × 30) / 1M = 69.12.
+  const data: EngineData = {
+    ...fixtureData,
+    snapshot: {
+      ...fixtureData.snapshot,
+      models: fixtureData.snapshot.models
+        .filter((m) => m.id !== "small")
+        .map(
+          (m): ModelPrice =>
+            m.id === "big"
+              ? { ...m, caching: { kind: "none" }, batchDiscount: null }
+              : { ...m, caching: { ...m.caching, ttlAssumed: true } },
+        ),
+    },
+  };
+  const r = runLine(
+    {
+      ...base,
+      modelId: "mid",
+      quality: "good_enough",
+      requestsPerMonth: 8_640,
+      cachedPrefixShare: 0.5,
+    },
+    data,
+  );
+  // Today, mid: 8,640 × $0.00245 = 21.168, and it is kept.
+  expect(r.currentCost).toBeCloseTo(21.168, 6);
+  expect(r.recommendedModelId).toBe("mid");
+  expect(r.options.map((o) => [o.modelId, o.monthlyCost])).toEqual([
+    ["mid", expect.closeTo(21.168, 6)],
+    ["big", expect.closeTo(69.12 + 10.584, 6)],
   ]);
 });
 

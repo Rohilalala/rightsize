@@ -35,7 +35,9 @@ export const cachingOn = (m: ModelPrice, explicitCaching: boolean) =>
 
 // Which side of a comparison a cost is for. Where a provider leaves a value
 // open, today's setup takes the reading that makes today's bill lowest and
-// every alternative a cautious one, so an assumption cannot raise a saving.
+// every alternative a cautious one, not a worst case: an open value never
+// makes today's bill look higher, but an alternative can still cost more
+// than shown (design point 23 lists where).
 export type Stance = "today" | "alternative";
 
 // What `m`'s cache minimum is measured on under `stance`, or null when none

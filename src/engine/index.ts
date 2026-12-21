@@ -33,8 +33,10 @@ export interface EngineResult {
   grade: Grade;
   // nothingAssessed: set only when no line could be priced (every line is
   // `unassessed`). Check it before reading `grade` or `totals`: both are
-  // then empty, the grade is F with a score of 0 and every gauge 0 (nothing
-  // captured, nothing claimed), and efficient is false.
+  // then empty, the grade is a placeholder, F with a score of 0 and every
+  // gauge 0 (nothing captured, nothing claimed), and efficient is false.
+  // Stored reports never carry it: the server refuses to store a workload
+  // with an unassessed line. It guards direct callers of the engine.
   flags: {
     efficient: boolean;
     meterlineProminent: boolean;

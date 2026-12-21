@@ -222,11 +222,12 @@ export function notesFor(
   const tier = tierOf(cur.id, line.task, data);
   const kept = recId === cur.id;
   const notes: string[] = [];
-  if (ruledOut) {
-    // The reason says why the model was kept.
-  } else if (kept && (cur.role === "legacy" || tier === undefined))
+  // When every model is ruled out by length the reason says why the model
+  // was kept, so the facts stay and the "kept because" sentence goes.
+  const because = (sentence: string) => (ruledOut ? "" : sentence);
+  if (kept && (cur.role === "legacy" || tier === undefined))
     notes.push(
-      `No public tier evidence exists for ${cur.name} on ${TASK_WORDS[line.task]}; it was kept because no rated model that meets the requirement costs less.`,
+      `No public tier evidence exists for ${cur.name} on ${TASK_WORDS[line.task]}${because("; it was kept because no rated model that meets the requirement costs less")}.`,
     );
   else if (kept && tier !== undefined && !allowed.includes(tier)) {
     const need = accepts(line.quality);
@@ -235,7 +236,7 @@ export function notesFor(
         ? `the ${need}`
         : `the ${need.replaceAll(" ", "-")} rating`;
     notes.push(
-      `${cur.name} is rated ${TIER_WORDS[tier]} for ${TASK_WORDS[line.task]}, below ${below} this line asks for. It was kept because no model that meets the requirement costs less.${hasOptions ? " The options listed for this line show the cheapest one that does." : ""}`,
+      `${cur.name} is rated ${TIER_WORDS[tier]} for ${TASK_WORDS[line.task]}, below ${below} this line asks for.${because(` It was kept because no model that meets the requirement costs less.${hasOptions ? " The options listed for this line show the cheapest one that does." : ""}`)}`,
     );
   }
   const by = and(paid.by.map((l) => LEVER_WORDS[l]));
