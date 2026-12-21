@@ -3,27 +3,117 @@ import type { ShareSummary } from "./summary";
 
 // The report's preview image, 1200 × 630, drawn by next/og (Satori), not a
 // browser: flexbox only, inline styles only, and no CSS variables, so the
-// theme colours from app/globals.css are repeated here as hex.
+// theme colours from app/globals.css are repeated here as hex. Muted and
+// hairline are the theme's ink at 68% and 14%, flattened onto the background.
 const C = {
-  background: "#fafaf7",
-  ink: "#16181d",
-  muted: "#5b616e",
-  accent: "#0f766e",
-  danger: "#b42318",
-  warningTint: "#fff4e5",
-  warningInk: "#8a4b00",
-  white: "#ffffff",
+  background: "#101012",
+  ink: "#fafafa",
+  muted: "#afafb0",
+  hairline: "#313133",
+  accent: "#3ec8ab",
+  onAccent: "#101012",
+  amber: "#ffb254",
+  alert: "#ff8888",
 };
 
-// [background, letter, border]. Every badge has a 4 px border so all are the
-// same size; only C's differs from its background.
-const BADGE: Record<Letter, [string, string, string]> = {
-  A: [C.accent, C.white, C.accent],
-  B: [C.accent, C.white, C.accent],
-  C: [C.warningTint, C.warningInk, C.warningInk],
-  D: [C.danger, C.white, C.danger],
-  F: [C.danger, C.white, C.danger],
+// The dial's lit segments, by letter, as on the report.
+const LIT: Record<Letter, string> = {
+  A: C.accent,
+  B: C.accent,
+  C: C.amber,
+  D: C.alert,
+  F: C.alert,
 };
+
+// The grade as the report's segmented dial: 48 segments on a ring, lit to
+// the score (a segment whose middle the score passes), drawn as plain
+// rotated bars. `size` is the dial's width in px.
+function Dial(props: { letter: Letter; score: number; size: number }) {
+  const { size } = props;
+  const length = size * (9 / 80);
+  const width = size * (2.875 / 80);
+  return (
+    <div
+      style={{
+        display: "flex",
+        position: "relative",
+        width: size,
+        height: size,
+      }}
+    >
+      {Array.from({ length: 48 }, (_, i) => (
+        <div
+          // biome-ignore lint/suspicious/noArrayIndexKey: fixed segments
+          key={i}
+          style={{
+            position: "absolute",
+            left: size / 2 - width / 2,
+            top: size * (3 / 80),
+            width,
+            height: length,
+            borderRadius: width,
+            background:
+              (i + 0.5) / 48 < props.score / 100
+                ? LIT[props.letter]
+                : C.hairline,
+            transform: `rotate(${(360 * i) / 48}deg)`,
+            transformOrigin: `${width / 2}px ${size / 2 - size * (3 / 80)}px`,
+          }}
+        />
+      ))}
+      <div
+        style={{
+          position: "absolute",
+          top: 0,
+          left: 0,
+          width: size,
+          height: size,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          fontSize: 120,
+          lineHeight: 1,
+          ...heavy(C.ink, 5),
+        }}
+      >
+        {props.letter}
+      </div>
+    </div>
+  );
+}
+
+// The app's mark (components/SiteHeader.tsx): 12 segments, nine lit.
+function Mark({ size }: { size: number }) {
+  const width = size * (2.6 / 32);
+  return (
+    <div
+      style={{
+        display: "flex",
+        position: "relative",
+        width: size,
+        height: size,
+      }}
+    >
+      {Array.from({ length: 12 }, (_, i) => (
+        <div
+          // biome-ignore lint/suspicious/noArrayIndexKey: fixed segments
+          key={i}
+          style={{
+            position: "absolute",
+            left: size / 2 - width / 2,
+            top: size * (3 / 32),
+            width,
+            height: size * (5.5 / 32),
+            borderRadius: width,
+            background: i < 9 ? C.accent : C.hairline,
+            transform: `rotate(${i * 30}deg)`,
+            transformOrigin: `${width / 2}px ${size / 2 - size * (3 / 32)}px`,
+          }}
+        />
+      ))}
+    </div>
+  );
+}
 
 // Only Geist Regular ships with next/og, so heavy type is drawn as Regular
 // with an outline in the same colour.
@@ -62,7 +152,6 @@ function headlineSize(lines: string[]): number {
 
 export function OgCard(props: { summary: ShareSummary; host: string }) {
   const { letter, score, headline, sub, standing } = props.summary;
-  const [badgeBg, badgeInk, badgeBorder] = BADGE[letter];
   const accentFigure = standing === "savings" || standing === "nearly";
   const lines = headlineLines(headline);
   const size = headlineSize(lines);
@@ -75,21 +164,12 @@ export function OgCard(props: { summary: ShareSummary; host: string }) {
         flexDirection: "column",
         background: C.background,
         color: C.ink,
-        padding: "48px 72px 40px 84px",
+        padding: "48px 78px 40px 78px",
         position: "relative",
       }}
     >
-      <div
-        style={{
-          position: "absolute",
-          left: 0,
-          top: 0,
-          bottom: 0,
-          width: 12,
-          background: C.accent,
-        }}
-      />
-      <div style={{ display: "flex", alignItems: "baseline", gap: 16 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+        <Mark size={34} />
         <div style={{ fontSize: 34, ...heavy(C.ink, 1.6) }}>Rightsize</div>
         <div style={{ fontSize: 26, color: C.muted }}>LLM spend report</div>
       </div>
@@ -103,23 +183,7 @@ export function OgCard(props: { summary: ShareSummary; host: string }) {
             gap: 16,
           }}
         >
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              width: 240,
-              height: 240,
-              borderRadius: 32,
-              background: badgeBg,
-              border: `4px solid ${badgeBorder}`,
-              fontSize: 150,
-              lineHeight: 1,
-              ...heavy(badgeInk, 6),
-            }}
-          >
-            {letter}
-          </div>
+          <Dial letter={letter} score={score} size={240} />
           <div style={{ fontSize: 32, color: C.muted }}>{`${score} / 100`}</div>
         </div>
 
@@ -192,7 +256,7 @@ export function OgCard(props: { summary: ShareSummary; host: string }) {
             background: C.accent,
             fontSize: 36,
             lineHeight: 1.2,
-            ...heavy(C.white, 1),
+            ...heavy(C.onAccent, 1),
           }}
         >
           <span style={{ whiteSpace: "nowrap" }}>
