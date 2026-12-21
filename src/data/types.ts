@@ -23,6 +23,11 @@ export interface ModelPrice {
     writePerM?: number;
     ttlSeconds?: number;
     sourceUrl?: string;
+    // Shortest prefix, in tokens, the provider caches; a shorter one is billed
+    // at list. Set whenever kind is not "none".
+    minPrefixTokens?: number;
+    minPrefixSourceUrl?: string;
+    minPrefixAssumed?: boolean; // true: none published, so 1,024 is assumed
   };
   batchDiscount: number | null; // 0.5 = half price; null = none
   batchSourceUrl?: string;
@@ -30,6 +35,13 @@ export interface ModelPrice {
   checkedOn: string;
   retiresOn?: string; // YYYY-MM-DD, the provider's published shutdown date
   note?: string; // one sentence: any judgment or caveat behind this entry
+  // Input tokens per request above which a higher price band applies. The
+  // band is not priced: a longer line is never moved to this model.
+  longPromptAbove?: number;
+  longPromptSourceUrl?: string;
+  contextWindow?: number; // tokens, as the provider's model page states it
+  contextSourceUrl?: string;
+  limitsCheckedOn?: string; // YYYY-MM-DD: when the five fields above were read
 }
 
 export interface PriceSnapshot {

@@ -43,7 +43,7 @@ Every price the engine uses is listed below with the official page it was read f
 - Caching details: automatic; cache lifetime 300 s; no write premium
 - Batch: 50% off — https://developers.openai.com/api/docs/guides/batch — checked 2026-12-20
 - Shutdown date: 2027-01-14
-- Note: The docs give the cache lifetime only as typically 5 to 10 minutes of inactivity; 300 s is the lower bound.
+- Note: The docs give the cache lifetime only as typically 5 to 10 minutes of inactivity, so 300 s is the lower bound, and the minimum cacheable prefix only as varying by request settings, so 1,024 tokens is assumed.
 
 ### GPT-4o mini (older model)
 
@@ -52,7 +52,7 @@ Every price the engine uses is listed below with the official page it was read f
 - Caching details: automatic; cache lifetime 300 s; no write premium
 - Batch: 50% off — https://developers.openai.com/api/docs/guides/batch — checked 2026-12-20
 - Shutdown date: 2027-01-14
-- Note: The docs give the cache lifetime only as typically 5 to 10 minutes of inactivity; 300 s is the lower bound.
+- Note: The docs give the cache lifetime only as typically 5 to 10 minutes of inactivity, so 300 s is the lower bound, and the minimum cacheable prefix only as varying by request settings, so 1,024 tokens is assumed.
 
 ## Anthropic
 
@@ -197,7 +197,7 @@ Every price the engine uses is listed below with the official page it was read f
 - Prompt caching: write $1.32 / read $0.044 per 1M tokens — https://api-docs.deepseek.com/guides/kv_cache/ — checked 2026-12-20
 - Caching details: automatic; cache lifetime 300 s; no write premium
 - Batch: not available
-- Note: Peak-hour rates (off-peak is half); cache lifetime not published, 300 s assumed (the shortest any provider documents).
+- Note: Peak-hour rates (off-peak is half); cache lifetime not published, 300 s assumed (the shortest any provider documents); minimum cacheable prefix not published, 1,024 tokens assumed.
 
 ### DeepSeek-V4.1-Flash
 
@@ -205,7 +205,7 @@ Every price the engine uses is listed below with the official page it was read f
 - Prompt caching: write $0.30 / read $0.006 per 1M tokens — https://api-docs.deepseek.com/guides/kv_cache/ — checked 2026-12-20
 - Caching details: automatic; cache lifetime 300 s; no write premium
 - Batch: not available
-- Note: Peak-hour rates (off-peak is half); cache lifetime not published, 300 s assumed (the shortest any provider documents).
+- Note: Peak-hour rates (off-peak is half); cache lifetime not published, 300 s assumed (the shortest any provider documents); minimum cacheable prefix not published, 1,024 tokens assumed.
 
 ### DeepSeek-V4-Flash (older model)
 
@@ -213,7 +213,7 @@ Every price the engine uses is listed below with the official page it was read f
 - Prompt caching: write $0.30 / read $0.006 per 1M tokens — https://api-docs.deepseek.com/guides/kv_cache/ — checked 2026-12-20
 - Caching details: automatic; cache lifetime 300 s; no write premium
 - Batch: not available
-- Note: Retired model whose ID is served by DeepSeek-V4.1-Flash-1214 at Flash peak-hour rates (off-peak is half); cache lifetime not published, 300 s assumed (the shortest any provider documents).
+- Note: Retired model whose ID is served by DeepSeek-V4.1-Flash-1214 at Flash peak-hour rates (off-peak is half); cache lifetime not published, 300 s assumed (the shortest any provider documents); minimum cacheable prefix not published, 1,024 tokens assumed.
 
 ## Open-weight (hosted on Together)
 
@@ -223,7 +223,7 @@ Every price the engine uses is listed below with the official page it was read f
 - Prompt caching: write $1.25 / read $0.15 per 1M tokens — https://docs.together.ai/docs/inference/chat/prompt-caching — checked 2026-12-20
 - Caching details: automatic; cache lifetime 3600 s; no write premium
 - Batch: not available
-- Note: The docs say cache entries typically last about an hour on a best-effort basis; 3600 s is that approximation.
+- Note: The docs say cache entries typically last about an hour on a best-effort basis, so 3600 s is that approximation, and that the minimum cacheable prefix varies by model without giving it, so 1,024 tokens is assumed.
 
 ### Muse Glimmer 30B
 
@@ -231,7 +231,7 @@ Every price the engine uses is listed below with the official page it was read f
 - Prompt caching: write $0.35 / read $0.04 per 1M tokens — https://docs.together.ai/docs/inference/chat/prompt-caching — checked 2026-12-20
 - Caching details: automatic; cache lifetime 3600 s; no write premium
 - Batch: not available
-- Note: The docs say cache entries typically last about an hour on a best-effort basis; 3600 s is that approximation.
+- Note: The docs say cache entries typically last about an hour on a best-effort basis, so 3600 s is that approximation, and that the minimum cacheable prefix varies by model without giving it, so 1,024 tokens is assumed.
 
 ### Qwen3.5 9B
 
