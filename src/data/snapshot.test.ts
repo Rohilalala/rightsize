@@ -98,11 +98,66 @@ test("long-prompt bands: GPT-6.x above 272,000 tokens, Haiku 5.5 above 100,000, 
       expect(m.note, m.id).toContain(m.longPromptAbove.toLocaleString("en"));
 });
 
-test("the notes of GPT-6.3 Astra and GPT-6.2 Sol give their 922,000-token input cap", () => {
-  for (const id of ["gpt-6.3-astra", "gpt-6.2-sol"])
-    expect(models.find((m) => m.id === id)?.note, id).toContain(
-      "922,000 tokens",
-    );
+test("GPT-6.3 Astra and GPT-6.2 Sol cap input at 922,000 tokens, below their window; no other model has a cap", () => {
+  const capped = Object.fromEntries(
+    models
+      .filter((m) => m.maxInputTokens !== undefined)
+      .map((m) => [m.id, m.maxInputTokens]),
+  );
+  expect(capped).toEqual({ "gpt-6.3-astra": 922_000, "gpt-6.2-sol": 922_000 });
+  for (const id of Object.keys(capped)) {
+    const m = models.find((x) => x.id === id);
+    expect(m?.maxInputTokens ?? 0, id).toBeLessThan(m?.contextWindow ?? 0);
+  }
+});
+
+test("a published cache minimum says what it is measured on", () => {
+  for (const { id, caching: c } of models)
+    if (c.minPrefixTokens !== undefined && !c.minPrefixAssumed)
+      expect(["prefix", "request", "unclear"], id).toContain(c.minPrefixOf);
+});
+
+test("every model with both caching and batch records whether they combine", () => {
+  for (const { id, caching: c, batchDiscount } of models) {
+    const both = c.kind !== "none" && batchDiscount !== null;
+    expect(c.withBatch !== undefined, id).toBe(both);
+    if (both) expect(c.withBatchSourceUrl, id).toBeTruthy();
+  }
+});
+
+test("an assumed cache lifetime is 300 s and the model's note says so", () => {
+  for (const m of models.filter((m) => m.caching.ttlAssumed)) {
+    expect(m.caching.ttlSeconds, m.id).toBe(300);
+    expect(m.note, m.id).toContain("300 s");
+  }
+});
+
+// Today's setup is priced with the reading that makes its bill lowest:
+// caching where the rule is open. That is the lowest only if caching never
+// costs more than list, which holds when there is no cache-write premium
+// (explicit caching is already skipped when it costs more).
+test("automatic caching with an open minimum or lifetime has no write premium", () => {
+  for (const { id, inputPerM, caching: c } of models) {
+    const open =
+      c.minPrefixAssumed || c.minPrefixOf === "unclear" || c.ttlAssumed;
+    if (c.kind === "automatic" && open)
+      expect(c.writePerM ?? inputPerM, id).toBe(inputPerM);
+  }
+});
+
+test("a context figure given as an input limit or as a rounded number says so", () => {
+  const rounded = Object.fromEntries(
+    models
+      .filter((m) => m.contextPublishedAs !== undefined)
+      .map((m) => [m.id, m.contextPublishedAs]),
+  );
+  for (const [id, text] of Object.entries(rounded))
+    expect(text, id).toMatch(/^\d+[MK]( tokens)?$/);
+  expect(models.filter((m) => m.contextIsInputLimit).map((m) => m.id)).toEqual([
+    "gemini-3.5-flash-lite",
+    "gemini-3-flash-preview",
+    "gemini-2.5-flash-lite",
+  ]);
 });
 
 test("context windows are positive whole token counts", () => {
@@ -126,9 +181,11 @@ test("every source URL is https, and every batch discount has one", () => {
       m.sourceUrl,
       m.caching.sourceUrl,
       m.caching.minPrefixSourceUrl,
+      m.caching.withBatchSourceUrl,
       m.batchSourceUrl,
       m.longPromptSourceUrl,
       m.contextSourceUrl,
+      m.maxInputSourceUrl,
     ];
     for (const url of urls.filter((u) => u !== undefined))
       expect(url, m.id).toMatch(/^https:\/\//);
@@ -147,6 +204,7 @@ test("a cache minimum, long-prompt band or context window has its own source and
       has(m.caching.minPrefixTokens, m.caching.minPrefixSourceUrl),
       has(m.longPromptAbove, m.longPromptSourceUrl),
       has(m.contextWindow, m.contextSourceUrl),
+      has(m.maxInputTokens, m.maxInputSourceUrl),
     ].some(Boolean);
     if (any) expect(m.limitsCheckedOn, m.id).toMatch(DATE);
   }

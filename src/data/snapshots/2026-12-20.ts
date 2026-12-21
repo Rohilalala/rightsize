@@ -21,6 +21,9 @@ export const snapshot: PriceSnapshot = {
         minPrefixTokens: 1_024,
         minPrefixSourceUrl:
           "https://developers.openai.com/api/docs/guides/prompt-caching",
+        minPrefixOf: "prefix",
+        withBatch: "combines",
+        withBatchSourceUrl: "https://developers.openai.com/api/docs/pricing",
       },
       batchDiscount: 0.5,
       batchSourceUrl:
@@ -31,6 +34,9 @@ export const snapshot: PriceSnapshot = {
       longPromptSourceUrl: "https://developers.openai.com/api/docs/pricing",
       contextWindow: 1_050_000,
       contextSourceUrl:
+        "https://developers.openai.com/api/docs/models/gpt-6.3-astra",
+      maxInputTokens: 922_000,
+      maxInputSourceUrl:
         "https://developers.openai.com/api/docs/models/gpt-6.3-astra",
       limitsCheckedOn: "2026-12-21",
       note: "Requests over 272,000 input tokens are billed entirely at Long rates (2x input, cached input and cache writes; 1.5x output), and the model page caps input at 922,000 tokens within the 1,050,000-token context window.",
@@ -52,6 +58,9 @@ export const snapshot: PriceSnapshot = {
         minPrefixTokens: 1_024,
         minPrefixSourceUrl:
           "https://developers.openai.com/api/docs/guides/prompt-caching",
+        minPrefixOf: "prefix",
+        withBatch: "combines",
+        withBatchSourceUrl: "https://developers.openai.com/api/docs/pricing",
       },
       batchDiscount: 0.5,
       batchSourceUrl:
@@ -62,6 +71,9 @@ export const snapshot: PriceSnapshot = {
       longPromptSourceUrl: "https://developers.openai.com/api/docs/pricing",
       contextWindow: 1_050_000,
       contextSourceUrl:
+        "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
+      maxInputTokens: 922_000,
+      maxInputSourceUrl:
         "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
       limitsCheckedOn: "2026-12-21",
       note: "Requests over 272,000 input tokens are billed entirely at Long rates (2x input, cached input and cache writes; 1.5x output), and the model page caps input at 922,000 tokens within the 1,050,000-token context window.",
@@ -83,6 +95,9 @@ export const snapshot: PriceSnapshot = {
         minPrefixTokens: 1_024,
         minPrefixSourceUrl:
           "https://developers.openai.com/api/docs/guides/prompt-caching",
+        minPrefixOf: "prefix",
+        withBatch: "combines",
+        withBatchSourceUrl: "https://developers.openai.com/api/docs/pricing",
       },
       batchDiscount: 0.5,
       batchSourceUrl: "https://developers.openai.com/api/docs/pricing",
@@ -113,6 +128,9 @@ export const snapshot: PriceSnapshot = {
         minPrefixTokens: 1_024,
         minPrefixSourceUrl:
           "https://developers.openai.com/api/docs/guides/prompt-caching",
+        minPrefixOf: "prefix",
+        withBatch: "combines",
+        withBatchSourceUrl: "https://developers.openai.com/api/docs/pricing",
       },
       batchDiscount: 0.5,
       batchSourceUrl:
@@ -144,6 +162,9 @@ export const snapshot: PriceSnapshot = {
         minPrefixSourceUrl:
           "https://developers.openai.com/api/docs/guides/prompt-caching",
         minPrefixAssumed: true,
+        ttlAssumed: true,
+        withBatch: "separate",
+        withBatchSourceUrl: "https://developers.openai.com/api/docs/pricing",
       },
       batchDiscount: 0.5,
       batchSourceUrl: "https://developers.openai.com/api/docs/guides/batch",
@@ -172,6 +193,9 @@ export const snapshot: PriceSnapshot = {
         minPrefixSourceUrl:
           "https://developers.openai.com/api/docs/guides/prompt-caching",
         minPrefixAssumed: true,
+        ttlAssumed: true,
+        withBatch: "separate",
+        withBatchSourceUrl: "https://developers.openai.com/api/docs/pricing",
       },
       batchDiscount: 0.5,
       batchSourceUrl: "https://developers.openai.com/api/docs/guides/batch",
@@ -203,6 +227,10 @@ export const snapshot: PriceSnapshot = {
         minPrefixTokens: 512,
         minPrefixSourceUrl:
           "https://platform.claude.com/docs/en/build-with-claude/prompt-caching#cache-limitations",
+        minPrefixOf: "unclear",
+        withBatch: "combines",
+        withBatchSourceUrl:
+          "https://platform.claude.com/docs/en/about-claude/pricing",
       },
       batchDiscount: 0.5,
       batchSourceUrl:
@@ -213,6 +241,7 @@ export const snapshot: PriceSnapshot = {
       contextWindow: 1_000_000,
       contextSourceUrl:
         "https://platform.claude.com/docs/en/about-claude/models/overview",
+      contextPublishedAs: "1M tokens",
       limitsCheckedOn: "2026-12-21",
     },
     {
@@ -232,6 +261,10 @@ export const snapshot: PriceSnapshot = {
         minPrefixTokens: 512,
         minPrefixSourceUrl:
           "https://platform.claude.com/docs/en/build-with-claude/prompt-caching#cache-limitations",
+        minPrefixOf: "unclear",
+        withBatch: "combines",
+        withBatchSourceUrl:
+          "https://platform.claude.com/docs/en/about-claude/pricing",
       },
       batchDiscount: 0.5,
       batchSourceUrl:
@@ -242,6 +275,7 @@ export const snapshot: PriceSnapshot = {
       contextWindow: 1_000_000,
       contextSourceUrl:
         "https://platform.claude.com/docs/en/about-claude/models/overview",
+      contextPublishedAs: "1M tokens",
       limitsCheckedOn: "2026-12-21",
     },
     {
@@ -261,6 +295,10 @@ export const snapshot: PriceSnapshot = {
         minPrefixTokens: 512,
         minPrefixSourceUrl:
           "https://platform.claude.com/docs/en/build-with-claude/prompt-caching#cache-limitations",
+        minPrefixOf: "unclear",
+        withBatch: "combines",
+        withBatchSourceUrl:
+          "https://platform.claude.com/docs/en/about-claude/pricing",
       },
       batchDiscount: 0.5,
       batchSourceUrl:
@@ -271,6 +309,7 @@ export const snapshot: PriceSnapshot = {
       contextWindow: 1_000_000,
       contextSourceUrl:
         "https://platform.claude.com/docs/en/about-claude/models/overview",
+      contextPublishedAs: "1M tokens",
       limitsCheckedOn: "2026-12-21",
     },
     {
@@ -290,6 +329,10 @@ export const snapshot: PriceSnapshot = {
         minPrefixTokens: 512,
         minPrefixSourceUrl:
           "https://platform.claude.com/docs/en/build-with-claude/prompt-caching#cache-limitations",
+        minPrefixOf: "unclear",
+        withBatch: "combines",
+        withBatchSourceUrl:
+          "https://platform.claude.com/docs/en/about-claude/pricing",
       },
       batchDiscount: 0.5,
       batchSourceUrl:
@@ -303,6 +346,7 @@ export const snapshot: PriceSnapshot = {
       contextWindow: 1_000_000,
       contextSourceUrl:
         "https://platform.claude.com/docs/en/about-claude/models/overview",
+      contextPublishedAs: "1M tokens",
       limitsCheckedOn: "2026-12-21",
       note: "Requests over 100,000 prompt tokens (cache reads and writes count) are billed at the higher band ($0.50 input, $0.05 cache read, $0.625 5-minute cache write, $2.50 output per 1M).",
     },
@@ -323,6 +367,10 @@ export const snapshot: PriceSnapshot = {
         minPrefixTokens: 1_024,
         minPrefixSourceUrl:
           "https://platform.claude.com/docs/en/build-with-claude/prompt-caching#cache-limitations",
+        minPrefixOf: "unclear",
+        withBatch: "combines",
+        withBatchSourceUrl:
+          "https://platform.claude.com/docs/en/about-claude/pricing",
       },
       batchDiscount: 0.5,
       batchSourceUrl:
@@ -333,6 +381,7 @@ export const snapshot: PriceSnapshot = {
       contextWindow: 1_000_000,
       contextSourceUrl:
         "https://platform.claude.com/docs/en/about-claude/models/overview",
+      contextPublishedAs: "1M tokens",
       limitsCheckedOn: "2026-12-21",
     },
     {
@@ -352,6 +401,10 @@ export const snapshot: PriceSnapshot = {
         minPrefixTokens: 4_096,
         minPrefixSourceUrl:
           "https://platform.claude.com/docs/en/build-with-claude/prompt-caching#cache-limitations",
+        minPrefixOf: "unclear",
+        withBatch: "combines",
+        withBatchSourceUrl:
+          "https://platform.claude.com/docs/en/about-claude/pricing",
       },
       batchDiscount: 0.5,
       batchSourceUrl:
@@ -362,6 +415,7 @@ export const snapshot: PriceSnapshot = {
       contextWindow: 200_000,
       contextSourceUrl:
         "https://platform.claude.com/docs/en/about-claude/models/overview",
+      contextPublishedAs: "200K tokens",
       limitsCheckedOn: "2026-12-21",
     },
 
@@ -380,6 +434,11 @@ export const snapshot: PriceSnapshot = {
         sourceUrl: "https://aistudio.google.com/docs/caching#implicit-caching",
         minPrefixTokens: 4_096,
         minPrefixSourceUrl:
+          "https://aistudio.google.com/docs/caching#implicit-caching",
+        minPrefixOf: "unclear",
+        ttlAssumed: true,
+        withBatch: "combines",
+        withBatchSourceUrl:
           "https://aistudio.google.com/docs/caching#implicit-caching",
       },
       batchDiscount: 0.5,
@@ -407,6 +466,11 @@ export const snapshot: PriceSnapshot = {
         minPrefixTokens: 4_096,
         minPrefixSourceUrl:
           "https://aistudio.google.com/docs/caching#implicit-caching",
+        minPrefixOf: "unclear",
+        ttlAssumed: true,
+        withBatch: "combines",
+        withBatchSourceUrl:
+          "https://aistudio.google.com/docs/caching#implicit-caching",
       },
       batchDiscount: 0.5,
       batchSourceUrl: "https://aistudio.google.com/docs/batch-api",
@@ -431,6 +495,11 @@ export const snapshot: PriceSnapshot = {
         sourceUrl: "https://aistudio.google.com/docs/caching#implicit-caching",
         minPrefixTokens: 4_096,
         minPrefixSourceUrl:
+          "https://aistudio.google.com/docs/caching#implicit-caching",
+        minPrefixOf: "unclear",
+        ttlAssumed: true,
+        withBatch: "combines",
+        withBatchSourceUrl:
           "https://aistudio.google.com/docs/caching#implicit-caching",
       },
       batchDiscount: 0.5,
@@ -457,6 +526,10 @@ export const snapshot: PriceSnapshot = {
         minPrefixTokens: 4_096,
         minPrefixSourceUrl:
           "https://aistudio.google.com/docs/caching#limitations",
+        minPrefixOf: "unclear",
+        ttlAssumed: true,
+        withBatch: "combines",
+        withBatchSourceUrl: "https://aistudio.google.com/docs/batch-api",
       },
       batchDiscount: 0.5,
       batchSourceUrl: "https://aistudio.google.com/docs/batch-api",
@@ -466,6 +539,7 @@ export const snapshot: PriceSnapshot = {
       contextWindow: 1_048_576,
       contextSourceUrl:
         "https://aistudio.google.com/docs/models/gemini-3.5-flash-lite",
+      contextIsInputLimit: true,
       limitsCheckedOn: "2026-12-21",
       note: "Cache lifetime not published; 300 s assumed (the shortest any provider documents).",
     },
@@ -484,6 +558,10 @@ export const snapshot: PriceSnapshot = {
         minPrefixTokens: 4_096,
         minPrefixSourceUrl:
           "https://aistudio.google.com/docs/caching#limitations",
+        minPrefixOf: "unclear",
+        ttlAssumed: true,
+        withBatch: "combines",
+        withBatchSourceUrl: "https://aistudio.google.com/docs/batch-api",
       },
       batchDiscount: 0.5,
       batchSourceUrl: "https://aistudio.google.com/docs/batch-api",
@@ -493,6 +571,7 @@ export const snapshot: PriceSnapshot = {
       contextWindow: 1_048_576,
       contextSourceUrl:
         "https://aistudio.google.com/docs/models/gemini-3-flash-preview",
+      contextIsInputLimit: true,
       limitsCheckedOn: "2026-12-21",
       note: "Cache lifetime not published; 300 s assumed (the shortest any provider documents).",
     },
@@ -511,6 +590,10 @@ export const snapshot: PriceSnapshot = {
         minPrefixTokens: 2_048,
         minPrefixSourceUrl:
           "https://aistudio.google.com/docs/caching#limitations",
+        minPrefixOf: "unclear",
+        ttlAssumed: true,
+        withBatch: "combines",
+        withBatchSourceUrl: "https://aistudio.google.com/docs/batch-api",
       },
       batchDiscount: 0.5,
       batchSourceUrl: "https://aistudio.google.com/docs/batch-api",
@@ -520,6 +603,7 @@ export const snapshot: PriceSnapshot = {
       contextWindow: 1_048_576,
       contextSourceUrl:
         "https://aistudio.google.com/docs/models/gemini-2.5-flash-lite",
+      contextIsInputLimit: true,
       limitsCheckedOn: "2026-12-21",
       note: "Cache lifetime not published; 300 s assumed (the shortest any provider documents).",
     },
@@ -541,6 +625,11 @@ export const snapshot: PriceSnapshot = {
         minPrefixTokens: 64,
         minPrefixSourceUrl:
           "https://docs.mistral.ai/inference/conversations/advanced/prompt-caching",
+        minPrefixOf: "prefix",
+        ttlAssumed: true,
+        withBatch: "unstated",
+        withBatchSourceUrl:
+          "https://docs.mistral.ai/inference/batch-processing",
       },
       batchDiscount: 0.5,
       batchSourceUrl: "https://docs.mistral.ai/inference/batch-processing",
@@ -657,12 +746,14 @@ export const snapshot: PriceSnapshot = {
         minPrefixTokens: 1_024,
         minPrefixSourceUrl: "https://api-docs.deepseek.com/guides/kv_cache/",
         minPrefixAssumed: true,
+        ttlAssumed: true,
       },
       batchDiscount: null,
       sourceUrl: "https://api-docs.deepseek.com/quick_start/pricing",
       checkedOn: "2026-12-20",
       contextWindow: 1_000_000,
       contextSourceUrl: "https://api-docs.deepseek.com/quick_start/pricing",
+      contextPublishedAs: "1M",
       limitsCheckedOn: "2026-12-21",
       note: "Peak-hour rates (off-peak is half); cache lifetime not published, 300 s assumed (the shortest any provider documents); minimum cacheable prefix not published, 1,024 tokens assumed.",
     },
@@ -681,12 +772,14 @@ export const snapshot: PriceSnapshot = {
         minPrefixTokens: 1_024,
         minPrefixSourceUrl: "https://api-docs.deepseek.com/guides/kv_cache/",
         minPrefixAssumed: true,
+        ttlAssumed: true,
       },
       batchDiscount: null,
       sourceUrl: "https://api-docs.deepseek.com/quick_start/pricing",
       checkedOn: "2026-12-20",
       contextWindow: 1_000_000,
       contextSourceUrl: "https://api-docs.deepseek.com/quick_start/pricing",
+      contextPublishedAs: "1M",
       limitsCheckedOn: "2026-12-21",
       note: "Peak-hour rates (off-peak is half); cache lifetime not published, 300 s assumed (the shortest any provider documents); minimum cacheable prefix not published, 1,024 tokens assumed.",
     },
@@ -705,12 +798,14 @@ export const snapshot: PriceSnapshot = {
         minPrefixTokens: 1_024,
         minPrefixSourceUrl: "https://api-docs.deepseek.com/guides/kv_cache/",
         minPrefixAssumed: true,
+        ttlAssumed: true,
       },
       batchDiscount: null,
       sourceUrl: "https://api-docs.deepseek.com/quick_start/pricing",
       checkedOn: "2026-12-20",
       contextWindow: 1_000_000,
       contextSourceUrl: "https://api-docs.deepseek.com/quick_start/pricing",
+      contextPublishedAs: "1M",
       limitsCheckedOn: "2026-12-21",
       note: "Retired model whose ID is served by DeepSeek-V4.1-Flash-1214 at Flash peak-hour rates (off-peak is half); cache lifetime not published, 300 s assumed (the shortest any provider documents); minimum cacheable prefix not published, 1,024 tokens assumed.",
     },
@@ -727,13 +822,14 @@ export const snapshot: PriceSnapshot = {
       caching: {
         kind: "automatic",
         readPerM: 0.15,
-        ttlSeconds: 3600,
+        ttlSeconds: 300,
         sourceUrl:
           "https://docs.together.ai/docs/inference/chat/prompt-caching",
         minPrefixTokens: 1_024,
         minPrefixSourceUrl:
           "https://docs.together.ai/docs/inference/chat/prompt-caching",
         minPrefixAssumed: true,
+        ttlAssumed: true,
       },
       batchDiscount: null,
       batchSourceUrl: "https://docs.together.ai/docs/inference/batch/overview",
@@ -742,7 +838,7 @@ export const snapshot: PriceSnapshot = {
       contextWindow: 1_048_576,
       contextSourceUrl: "https://docs.together.ai/docs/serverless/models",
       limitsCheckedOn: "2026-12-21",
-      note: "The docs say cache entries typically last about an hour on a best-effort basis, so 3600 s is that approximation, and that the minimum cacheable prefix varies by model without giving it, so 1,024 tokens is assumed.",
+      note: "The docs say cache entries typically last about an hour on a best-effort basis and may be evicted sooner under heavy load, so 300 s (the shortest any provider documents) is assumed, and that the minimum cacheable prefix varies by model without giving it, so 1,024 tokens is assumed.",
     },
     {
       id: "meta-models/Muse-Glimmer-30B",
@@ -755,13 +851,14 @@ export const snapshot: PriceSnapshot = {
       caching: {
         kind: "automatic",
         readPerM: 0.04,
-        ttlSeconds: 3600,
+        ttlSeconds: 300,
         sourceUrl:
           "https://docs.together.ai/docs/inference/chat/prompt-caching",
         minPrefixTokens: 1_024,
         minPrefixSourceUrl:
           "https://docs.together.ai/docs/inference/chat/prompt-caching",
         minPrefixAssumed: true,
+        ttlAssumed: true,
       },
       batchDiscount: null,
       batchSourceUrl: "https://docs.together.ai/docs/inference/batch/overview",
@@ -770,7 +867,7 @@ export const snapshot: PriceSnapshot = {
       contextWindow: 131_072,
       contextSourceUrl: "https://docs.together.ai/docs/serverless/models",
       limitsCheckedOn: "2026-12-21",
-      note: "The docs say cache entries typically last about an hour on a best-effort basis, so 3600 s is that approximation, and that the minimum cacheable prefix varies by model without giving it, so 1,024 tokens is assumed.",
+      note: "The docs say cache entries typically last about an hour on a best-effort basis and may be evicted sooner under heavy load, so 300 s (the shortest any provider documents) is assumed, and that the minimum cacheable prefix varies by model without giving it, so 1,024 tokens is assumed.",
     },
     {
       id: "Qwen/Qwen3.5-9B",

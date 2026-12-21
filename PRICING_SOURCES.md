@@ -274,21 +274,21 @@ Every price the engine uses is listed below with the official page it was read f
 
 - Muse Spark Open 816B A42B (`meta-models/Muse-Spark-Open-816B-A42B`): input $1.25 / output $4.25 per 1M tokens — https://docs.together.ai/docs/serverless/models — checked 2026-12-20
 - Prompt caching: write $1.25 / read $0.15 per 1M tokens — https://docs.together.ai/docs/inference/chat/prompt-caching — checked 2026-12-20
-- Caching details: automatic; cache lifetime 3600 s; no write premium
+- Caching details: automatic; cache lifetime 300 s; no write premium
 - Minimum cacheable prefix: 1,024 tokens, assumed (none is published) — https://docs.together.ai/docs/inference/chat/prompt-caching — checked 2026-12-21
 - Batch: not available
 - Context window: 1,048,576 tokens — https://docs.together.ai/docs/serverless/models — checked 2026-12-21
-- Note: The docs say cache entries typically last about an hour on a best-effort basis, so 3600 s is that approximation, and that the minimum cacheable prefix varies by model without giving it, so 1,024 tokens is assumed.
+- Note: The docs say cache entries typically last about an hour on a best-effort basis and may be evicted sooner under heavy load, so 300 s (the shortest any provider documents) is assumed, and that the minimum cacheable prefix varies by model without giving it, so 1,024 tokens is assumed.
 
 ### Muse Glimmer 30B
 
 - Muse Glimmer 30B (`meta-models/Muse-Glimmer-30B`): input $0.35 / output $1.50 per 1M tokens — https://docs.together.ai/docs/serverless/models — checked 2026-12-20
 - Prompt caching: write $0.35 / read $0.04 per 1M tokens — https://docs.together.ai/docs/inference/chat/prompt-caching — checked 2026-12-20
-- Caching details: automatic; cache lifetime 3600 s; no write premium
+- Caching details: automatic; cache lifetime 300 s; no write premium
 - Minimum cacheable prefix: 1,024 tokens, assumed (none is published) — https://docs.together.ai/docs/inference/chat/prompt-caching — checked 2026-12-21
 - Batch: not available
 - Context window: 131,072 tokens — https://docs.together.ai/docs/serverless/models — checked 2026-12-21
-- Note: The docs say cache entries typically last about an hour on a best-effort basis, so 3600 s is that approximation, and that the minimum cacheable prefix varies by model without giving it, so 1,024 tokens is assumed.
+- Note: The docs say cache entries typically last about an hour on a best-effort basis and may be evicted sooner under heavy load, so 300 s (the shortest any provider documents) is assumed, and that the minimum cacheable prefix varies by model without giving it, so 1,024 tokens is assumed.
 
 ### Qwen3.5 9B
 

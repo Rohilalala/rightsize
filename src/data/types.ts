@@ -28,6 +28,15 @@ export interface ModelPrice {
     minPrefixTokens?: number;
     minPrefixSourceUrl?: string;
     minPrefixAssumed?: boolean; // true: none published, so 1,024 is assumed
+    // What a published minimum is measured on, as the provider words it:
+    // the cached prefix, the whole request's input, or wording that allows
+    // either. Set whenever minPrefixTokens is published.
+    minPrefixOf?: "prefix" | "request" | "unclear";
+    ttlAssumed?: boolean; // true: no fixed lifetime is published
+    // Whether cache prices also apply to batched requests, as the provider
+    // documents it. Set whenever the model has both caching and batch.
+    withBatch?: "combines" | "unstated" | "separate";
+    withBatchSourceUrl?: string;
   };
   batchDiscount: number | null; // 0.5 = half price; null = none
   batchSourceUrl?: string;
@@ -41,7 +50,11 @@ export interface ModelPrice {
   longPromptSourceUrl?: string;
   contextWindow?: number; // tokens, as the provider's model page states it
   contextSourceUrl?: string;
-  limitsCheckedOn?: string; // YYYY-MM-DD: when the five fields above were read
+  contextIsInputLimit?: boolean; // true: the page gives it as an input limit
+  contextPublishedAs?: string; // the page's rounded figure, e.g. "1M tokens"
+  maxInputTokens?: number; // a published input cap below the window
+  maxInputSourceUrl?: string;
+  limitsCheckedOn?: string; // YYYY-MM-DD: when the fields above were read
 }
 
 export interface PriceSnapshot {
