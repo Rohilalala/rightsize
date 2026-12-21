@@ -1,0 +1,69 @@
+import type { EngineData } from "@/data/types";
+import { type Grade, gradeFor } from "@/engine/grade";
+import {
+  type Lever,
+  type LineResult,
+  runLine,
+  type Totals,
+} from "@/engine/run";
+import type { Workload } from "@/schema/workload";
+
+export type { Grade, Letter } from "@/engine/grade";
+export type {
+  Lever,
+  LineResult,
+  MathStep,
+  ModelOption,
+  Totals,
+} from "@/engine/run";
+
+export const ENGINE_VERSION = "1";
+// Monthly savings below this: "you're already efficient", whatever the grade.
+export const EFFICIENT_BELOW = 50;
+// Monthly do-it-yourself savings above this: show Meterline prominently.
+export const PROMINENT_SAVINGS_ABOVE = 1000;
+// Monthly Meterline saving above this: show Meterline prominently.
+export const PROMINENT_METERLINE_ABOVE = 1000;
+
+export interface EngineResult {
+  snapshotId: string;
+  engineVersion: string;
+  lines: LineResult[];
+  totals: Totals;
+  grade: Grade;
+  flags: { efficient: boolean; meterlineProminent: boolean };
+}
+
+export function runEngine(workload: Workload, data: EngineData): EngineResult {
+  const lines = workload.lines.map((line) => runLine(line, data));
+  const sum = (f: (l: LineResult) => number) =>
+    lines.reduce((s, l) => s + f(l), 0);
+  const current = sum((l) => l.currentCost);
+  const optimised = sum((l) => l.optimisedCost);
+  const monthlySavings = current - optimised;
+  const savings = { downgrade: 0, routing: 0, caching: 0, batch: 0 };
+  for (const lever of Object.keys(savings) as Lever[])
+    savings[lever] = sum((l) => l.savings[lever]);
+  const totals: Totals = {
+    current,
+    optimised,
+    monthlySavings,
+    annualSavings: 12 * monthlySavings,
+    meterlineSaving: sum((l) => l.meterlineSaving),
+    savings,
+  };
+  const grade = gradeFor(lines, totals);
+  return {
+    snapshotId: data.snapshot.id,
+    engineVersion: ENGINE_VERSION,
+    lines,
+    totals,
+    grade,
+    flags: {
+      efficient: monthlySavings < EFFICIENT_BELOW || grade.letter === "A",
+      meterlineProminent:
+        monthlySavings > PROMINENT_SAVINGS_ABOVE ||
+        totals.meterlineSaving > PROMINENT_METERLINE_ABOVE,
+    },
+  };
+}
