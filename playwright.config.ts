@@ -64,14 +64,7 @@ export default defineConfig({
   // this build (its links point at :3491).
   globalTeardown: "./e2e/teardown.ts",
   forbidOnly: !!process.env.CI,
-  // Reduced motion: blocks that rise in as they scroll into view (and
-  // MagicBento's tiles) are then shown at once, so sizes and positions are
-  // measured at rest, not mid-transition at 0.97 scale.
-  use: {
-    baseURL: site,
-    trace: "retain-on-failure",
-    contextOptions: { reducedMotion: "reduce" },
-  },
+  use: { baseURL: site, trace: "retain-on-failure" },
   projects: [
     {
       name: "desktop",

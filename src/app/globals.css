@@ -248,3 +248,38 @@ body {
       transform 760ms var(--spring) var(--rise-delay, 0ms);
   }
 }
+
+/* Content never stays hidden, whatever the motion setting or the scripts.
+   MagicBento's own CSS hides its cells under [data-intro] and only its script
+   reveals them; the rise-in blocks wait for RiseIn.
+   1. With reduced motion, both show from the first paint, unmoved.
+   2. Until the app's scripts run (RiseIn sets `data-js` on <html>), anything
+      still waiting fades in by itself after 2.5 s, so a page whose scripts
+      never load still shows. Scripts that run in time remove the condition
+      before the delay ends, so it never starts; scripts that run later mark
+      the page "late", and what the fallback showed stays shown. */
+/* biome-ignore-start lint/complexity/noImportantStyles: beats MagicBento's own hiding rule and transform */
+@media (prefers-reduced-motion: reduce) {
+  .magic-bento[data-intro] .magic-bento__cell {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+:root[data-js="late"] .magic-bento[data-intro] .magic-bento__cell,
+:root[data-js="late"] [data-rise] {
+  opacity: 1 !important;
+  transform: none !important;
+}
+/* biome-ignore-end lint/complexity/noImportantStyles: beats MagicBento's own hiding rule and transform */
+@keyframes reveal-unscripted {
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+:root:not([data-js])
+  .magic-bento[data-intro]
+  .magic-bento__cell:not([data-state="in"]),
+:root:not([data-js]) [data-rise]:not([data-rise="in"]) {
+  animation: reveal-unscripted 300ms ease-out 2500ms both;
+}
