@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { engineData } from "@/data";
 import type { Totals } from "@/engine";
 import { type EngineResult, flagsFor, runEngine } from "@/engine";
-import { ALLOWED_TIERS, tierOf } from "@/engine/select";
+import { candidates } from "@/engine/select";
 import {
   QUALITIES,
   TASKS,
@@ -155,9 +155,11 @@ test("verdict: a rounded 0% with money still left says under 1%", () => {
 // every model, task and quality: a request moves only to a model that meets
 // the line's quality (or stays on today's model), except the routed share of
 // a line that is not "cheapest that works"; a frontier line never routes.
+// Each branch counts the lines it checked and must check some, so none can
+// pass by never running.
 test("verdict: the engine moves no request below the line's quality but as the sentence says", () => {
-  const { snapshot } = engineData;
-  for (const m of snapshot.models)
+  const seen = { switched: 0, frontier: 0, routed: 0, routedGoodEnough: 0 };
+  for (const m of engineData.snapshot.models)
     for (const task of TASKS)
       for (const quality of QUALITIES) {
         const input = line({
@@ -168,17 +170,28 @@ test("verdict: the engine moves no request below the line's quality but as the s
         });
         const [r] = runEngine({ lines: [input] }, engineData).lines;
         if (!r) throw new Error("no line");
-        const meets = (id: string) =>
-          ALLOWED_TIERS[quality].includes(
-            tierOf(id, task, engineData) ?? "none",
-          );
-        expect(
-          r.recommendedModelId === m.id || meets(r.recommendedModelId),
-        ).toBe(true);
-        if (quality === "frontier") expect(r.routedModelId).toBeNull();
-        if (quality === "cheapest" && r.routedModelId !== null)
-          expect(meets(r.routedModelId)).toBe(true);
+        // A switch goes only to a model the engine's own list says meets
+        // the line's quality.
+        if (r.recommendedModelId !== m.id) {
+          seen.switched++;
+          expect(candidates(input, engineData)).toContain(r.recommendedModelId);
+        }
+        if (quality === "frontier") {
+          seen.frontier++;
+          expect(r.routedModelId).toBeNull();
+        }
+        // Routing goes only to a model rated "cheapest that works" or
+        // better: exactly the models a "cheapest that works" line accepts,
+        // so on such a line no routed request drops below its bar.
+        if (r.routedModelId !== null) {
+          seen.routed++;
+          if (quality === "good_enough") seen.routedGoodEnough++;
+          expect(
+            candidates({ ...input, quality: "cheapest" }, engineData),
+          ).toContain(r.routedModelId);
+        }
       }
+  for (const n of Object.values(seen)) expect(n).toBeGreaterThan(0);
 });
 
 test("meterlineCase: why Meterline is prominent, from the engine's flags", () => {

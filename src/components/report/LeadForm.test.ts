@@ -26,6 +26,13 @@ test("its element IDs carry the report's prefix, the section's being `-save`", (
   expect(new Set(all).size).toBe(all.length);
 });
 
+// A send limit can refuse the email, or email may not be set up: the intro
+// promises an attempt, never a sent email or a count.
+test("the save-report intro promises only to try to email the link", () => {
+  expect(html).toContain("We will try to email you the link to this report.");
+  expect(html).not.toMatch(/we send|one email/i);
+});
+
 // Without JavaScript (or before hydration) the browser submits the form
 // itself; as GET it would put the email, company and role in the URL,
 // history and request logs.

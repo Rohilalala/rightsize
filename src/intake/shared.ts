@@ -27,8 +27,10 @@ export type IntakeResponse =
 export const INTAKE_MESSAGES: Record<IntakeFailure, string> = {
   empty: "Type a description first, or fill the form below.",
   too_long: `That is over ${MAX_DESCRIPTION.toLocaleString("en-US")} characters. Shorten it, or fill the form below.`,
-  // Also the answer when the limiter itself is down (it fails closed) and
-  // after the daily cap, so it neither blames the visitor nor names a wait.
+  // The visitor's own limits: also the answer when that limiter is down (it
+  // fails closed) and after the visitor's daily cap of 20, so it neither
+  // blames the visitor nor names a wait. The daily total for every visitor
+  // together (intake_all) answers budget_reached instead.
   rate_limited:
     "The AI helper cannot take more requests from this network right now. Try again later, or fill the form below.",
   disabled:
