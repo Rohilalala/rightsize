@@ -161,14 +161,91 @@ function costOf(usage: Usage, m: ModelPrice): number {
 // The eval refuses to start above this worst-case cost.
 const MAX_RUN_COST = 0.25;
 
+// The INTAKE_MODEL that .env.example suggests: the eval's default.
+function suggestedModel(): string {
+  const env = readFileSync(new URL("../.env.example", import.meta.url), "utf8");
+  return /^INTAKE_MODEL=(\S*)$/m.exec(env)?.[1] ?? "";
+}
+
+// What a run would do, decided before any call: the models
+// (INTAKE_EVAL_MODELS, else the suggested model), a one-line summary to
+// print, and why it must not start, or null. It starts only with
+// INTAKE_EVAL_CONFIRM=yes, every model priced, and the worst case within
+// MAX_RUN_COST, so nobody spends the key's balance by accident. (A flag
+// such as --yes cannot reach the test: Vitest rejects unknown options.)
+function planEval(
+  env: Record<string, string | undefined>,
+  samples: number,
+  suggested: string,
+) {
+  const listed = (env.INTAKE_EVAL_MODELS ?? "")
+    .split(",")
+    .map((m) => m.trim())
+    .filter(Boolean);
+  const models = listed.length ? listed : [suggested].filter(Boolean);
+  const cost = worstCaseRunCost(models, samples);
+  const summary = `Intake eval: ${models.join(", ") || "no model"}, ${samples} samples each, worst-case cost ${cost === undefined ? "unknown" : `$${cost.toFixed(4)}`} (the limit is $${MAX_RUN_COST}).`;
+  const refusal = !models.length
+    ? "no model: set INTAKE_EVAL_MODELS, or INTAKE_MODEL in .env.example"
+    : cost === undefined
+      ? "a model has no snapshot price, so nothing bounds the cost"
+      : cost > MAX_RUN_COST
+        ? `over the $${MAX_RUN_COST} limit`
+        : env.INTAKE_EVAL_CONFIRM !== "yes"
+          ? "not confirmed: run it again with INTAKE_EVAL_CONFIRM=yes to spend up to that much"
+          : null;
+  return { models, summary, refusal };
+}
+
 describe("intake eval costs", () => {
   it("a run of every sample on the suggested model fits under the eval's limit", () => {
-    const cost = worstCaseRunCost(["gpt-6-luna"], loadSamples().length);
+    expect(suggestedModel()).toBe("gpt-6-luna");
+    const cost = worstCaseRunCost([suggestedModel()], loadSamples().length);
     expect(cost).toBeDefined();
     expect(cost).toBeLessThanOrEqual(MAX_RUN_COST);
     expect(worstCaseRunCost(["gpt-6-luna", "no-such-model"], 1)).toBe(
       undefined,
     );
+  });
+
+  // The guard the real run goes through before any call.
+  it("defaults to the model in .env.example, prints the plan, and stops without INTAKE_EVAL_CONFIRM=yes", () => {
+    for (const env of [{}, { INTAKE_EVAL_MODELS: " , " }]) {
+      const plan = planEval(env, 17, "gpt-6-luna");
+      expect(plan.models).toEqual(["gpt-6-luna"]);
+      expect(plan.summary).toBe(
+        "Intake eval: gpt-6-luna, 17 samples each, worst-case cost $0.0553 (the limit is $0.25).",
+      );
+      expect(plan.refusal).toMatch(/INTAKE_EVAL_CONFIRM=yes/);
+    }
+    for (const confirm of ["", "1", "YES", "true"])
+      expect(
+        planEval({ INTAKE_EVAL_CONFIRM: confirm }, 17, "gpt-6-luna").refusal,
+      ).not.toBe(null);
+  });
+
+  it("starts only when confirmed, priced and within the limit", () => {
+    const yes = { INTAKE_EVAL_CONFIRM: "yes" };
+    expect(planEval(yes, 17, "gpt-6-luna").refusal).toBe(null);
+    expect(
+      planEval(
+        { ...yes, INTAKE_EVAL_MODELS: "gpt-6-luna, gpt-4o-mini" },
+        17,
+        "",
+      ).models,
+    ).toEqual(["gpt-6-luna", "gpt-4o-mini"]);
+    // 17 × ($0.20 + $0.06) on gpt-6.3-astra is far over $0.25.
+    expect(
+      planEval({ ...yes, INTAKE_EVAL_MODELS: "gpt-6.3-astra" }, 17, "").refusal,
+    ).toMatch(/over the \$0\.25 limit/);
+    const unpriced = planEval(
+      { ...yes, INTAKE_EVAL_MODELS: "x/unknown" },
+      17,
+      "",
+    );
+    expect(unpriced.summary).toMatch(/worst-case cost unknown/);
+    expect(unpriced.refusal).toMatch(/no snapshot price/);
+    expect(planEval(yes, 17, "").refusal).toMatch(/no model/);
   });
 
   it("prices usage from the snapshot, cache reads and writes apart", () => {
@@ -185,29 +262,23 @@ describe("intake eval costs", () => {
 });
 
 // Real model calls: run by a person with a key, never by `npm test` or CI.
-//   OPENAI_API_KEY=… INTAKE_EVAL_MODELS=gpt-6-luna npm run eval:intake
-//   AI_GATEWAY_API_KEY=… INTAKE_EVAL_MODELS=provider/a,provider/b npm run eval:intake
+//   OPENAI_API_KEY=… INTAKE_EVAL_CONFIRM=yes npm run eval:intake
+//   AI_GATEWAY_API_KEY=… INTAKE_EVAL_MODELS=provider/a,provider/b INTAKE_EVAL_CONFIRM=yes npm run eval:intake
 // With both keys set the OpenAI key is used, as in the app. Before any call it
-// prints the run's worst-case cost and refuses to start above MAX_RUN_COST.
+// prints the plan (planEval) and stops unless it may start.
 describe.skipIf(process.env.RUN_INTAKE_EVAL !== "1")("intake eval", () => {
   it(
     "runs every sample through every model",
     { timeout: 60 * 60_000 },
     async () => {
-      const models = (process.env.INTAKE_EVAL_MODELS ?? "")
-        .split(",")
-        .map((m) => m.trim())
-        .filter(Boolean);
-      expect(models, "set INTAKE_EVAL_MODELS").not.toHaveLength(0);
       const samples = loadSamples();
-      const estimate = worstCaseRunCost(models, samples.length);
-      console.log(
-        `Worst-case cost of this run: ${estimate === undefined ? "unknown (a model has no snapshot price)" : `$${estimate.toFixed(4)}`} for ${samples.length} samples × ${models.length} model(s); the limit is $${MAX_RUN_COST}.`,
+      const { models, summary, refusal } = planEval(
+        process.env,
+        samples.length,
+        suggestedModel(),
       );
-      expect(estimate, "a model has no snapshot price").toBeDefined();
-      expect(estimate, "over the run's cost limit").toBeLessThanOrEqual(
-        MAX_RUN_COST,
-      );
+      console.log(summary);
+      if (refusal) throw new Error(`Not starting: ${refusal}.`);
 
       let budgetReached = false;
       let total = 0;
