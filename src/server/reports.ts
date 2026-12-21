@@ -38,7 +38,7 @@ export function isReportId(s: string): boolean {
 
 // The Postgres SQLSTATE, five characters. postgres.js puts it on its
 // PostgresError as `code` (src/errors.js); Drizzle wraps that as `cause`.
-function sqlState(e: unknown): string | undefined {
+export function sqlState(e: unknown): string | undefined {
   if (!(e instanceof Error)) return undefined;
   const code = "code" in e ? e.code : undefined;
   if (typeof code === "string" && /^[0-9A-Z]{5}$/.test(code)) return code;

@@ -6,16 +6,30 @@
  *   over 1,500 ms, the request is blocked (the manual form still works).
  * - report creation: 20 per hour. Fails OPEN (allowed) on the same problems.
  * - lead form: 5 per hour. Fails OPEN.
+ * - report emails: 5 per day per client IP (charged for every submission
+ *   that reaches the email step, whatever is stored), then 3 per day per
+ *   recipient and 90 per day in total. All fail CLOSED: an email that
+ *   cannot be counted is not sent (the lead is still saved). The recipient's
+ *   key is a SHA-256 digest, never the address.
+ *   Known limit (no CAPTCHA, by decision): a visitor with many IPs can still
+ *   use up the daily total; then report emails stop for the day, while leads
+ *   still save.
  *
  * Windows are checked one after another, shortest first, and checking stops
  * at the first refusal: a request refused per minute does not use up the
  * daily budget. A request is allowed only if every window allows it.
  */
 import "server-only";
+import { createHash } from "node:crypto";
+import { isIP } from "node:net";
 import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
 
-export type LimitKind = "intake" | "report" | "lead";
+// The kinds checkLimit takes, keyed by the client's IP (email_ip: the
+// client's daily report emails). checkEmailTo takes the other two together.
+export type IpLimitKind = "intake" | "report" | "lead" | "email_ip";
+export type EmailLimitKind = "email_to" | "email_all";
+export type LimitKind = IpLimitKind | EmailLimitKind;
 
 // Windows are listed shortest first; checkLimitWith checks them in this order.
 export const LIMITS_BY_KIND: Record<
@@ -31,6 +45,13 @@ export const LIMITS_BY_KIND: Record<
   },
   report: { windows: [{ requests: 20, seconds: 3_600 }], failClosed: false },
   lead: { windows: [{ requests: 5, seconds: 3_600 }], failClosed: false },
+  // One client cannot use up the daily total below on its own.
+  email_ip: { windows: [{ requests: 5, seconds: 86_400 }], failClosed: true },
+  email_to: { windows: [{ requests: 3, seconds: 86_400 }], failClosed: true },
+  // Everything this service sends in a day. Below a typical free
+  // transactional-email allowance, so abuse cannot run up the plan or burn
+  // the sending domain's reputation.
+  email_all: { windows: [{ requests: 90, seconds: 86_400 }], failClosed: true },
 };
 
 export interface Limiter {
@@ -55,14 +76,17 @@ function callLimiter(
   ]).finally(() => clearTimeout(timer));
 }
 
+// `subject` is what the kind counts: the client's IP for the IP kinds, a
+// digest or a fixed string for the email kinds. It is never logged.
 export async function checkLimitWith(
   kind: LimitKind,
-  ip: string,
+  subject: string,
   limiters: Limiter[] | null,
 ): Promise<boolean> {
   const { failClosed } = LIMITS_BY_KIND[kind];
-  if (!limiters) return !failClosed;
-  const key = `${kind}:${ip}`;
+  // Nothing to check (unconfigured, or an empty list): a fail-closed kind refuses.
+  if (!limiters?.length) return !failClosed;
+  const key = `${kind}:${subject}`;
   try {
     for (const limiter of limiters) {
       const result = await callLimiter(limiter, key);
@@ -128,6 +152,9 @@ function buildRealLimiters(): Record<LimitKind, Limiter[]> | null {
       intake: build("intake"),
       report: build("report"),
       lead: build("lead"),
+      email_ip: build("email_ip"),
+      email_to: build("email_to"),
+      email_all: build("email_all"),
     };
   } catch {
     // The error text quotes the URL, password included if one was pasted.
@@ -144,21 +171,95 @@ function buildRealLimiters(): Record<LimitKind, Limiter[]> | null {
 let realLimiters: Record<LimitKind, Limiter[]> | null | undefined;
 
 export async function checkLimit(
-  kind: LimitKind,
+  kind: IpLimitKind,
   ip: string,
 ): Promise<boolean> {
   if (realLimiters === undefined) realLimiters = buildRealLimiters();
   return checkLimitWith(kind, ip, realLimiters?.[kind] ?? null);
 }
 
+// The mailbox an address reaches, for the limiter key only (the lead keeps
+// the address as typed, lower-cased): sub-addressing goes (everything from the
+// first "+" in the local part), and for Gmail dots in the local part go too
+// and googlemail.com is gmail.com. Otherwise each variant would get its own
+// per-recipient allowance.
+function mailbox(to: string): string {
+  const email = to.trim().toLowerCase();
+  const at = email.lastIndexOf("@");
+  let local = email.slice(0, at).split("+")[0] ?? "";
+  let domain = email.slice(at + 1);
+  if (domain === "googlemail.com") domain = "gmail.com";
+  if (domain === "gmail.com") local = local.replaceAll(".", "");
+  return `${local}@${domain}`;
+}
+
+// SHA-256 hex of that mailbox, so neither the limiter's key space nor a log
+// ever holds an address. node:crypto: this app runs only on the Node.js
+// runtime (Cache Components does not allow a `runtime` export;
+// node_modules/next/dist/docs/app/api-reference/file-conventions/route-segment-config/runtime.md).
+export function recipientKey(to: string): string {
+  return createHash("sha256").update(mailbox(to)).digest("hex");
+}
+
+// May a report email go to `to`? The recipient's limit, then the daily
+// total, one after the other, so a refused recipient spends none of the
+// total. Both fail closed. The client's own limit (checkLimit "email_ip") is
+// charged before this, by leads.ts, whatever is stored.
+export async function checkEmailToWith(
+  to: string,
+  limiters: { [K in EmailLimitKind]?: Limiter[] | null } | null,
+): Promise<boolean> {
+  return (
+    (await checkLimitWith(
+      "email_to",
+      recipientKey(to),
+      limiters?.email_to ?? null,
+    )) && checkLimitWith("email_all", "all", limiters?.email_all ?? null)
+  );
+}
+
+export async function checkEmailTo(to: string): Promise<boolean> {
+  if (realLimiters === undefined) realLimiters = buildRealLimiters();
+  return checkEmailToWith(to, realLimiters);
+}
+
 // On Vercel the platform sets x-forwarded-for and overwrites any value the
 // client sent, so its first entry is the client. On another host this header
 // must be set by a trusted proxy, or clients can pick their own key.
 // Requests with no IP all share the key "unknown", which is the safe
-// direction: they share one budget. IPv6 clients can rotate addresses within
-// their own prefix, so the per-IP limit slows abuse and the daily budget on
-// the LLM key is the hard cap.
+// direction: they share one budget. The result is a limiter key (ipKey), not
+// always the exact address.
 export function clientIp(headers: Headers): string {
   const forwarded = headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  return forwarded || headers.get("x-real-ip")?.trim() || "unknown";
+  return ipKey(forwarded || headers.get("x-real-ip")?.trim() || "unknown");
+}
+
+// IPv4 as it is. IPv6 by its /64 (first four groups, after expanding `::`):
+// one customer is usually given a whole /64 and could rotate through it to
+// get a fresh allowance per address. An IPv4-mapped address (::ffff:a.b.c.d)
+// is that IPv4 address. Anything node:net does not call IPv6 is unchanged.
+function ipKey(ip: string): string {
+  if (isIP(ip) !== 6) return ip;
+  const groups = (part: string | undefined) =>
+    (part ? part.split(":") : []).flatMap((g) => {
+      if (!g.includes(".")) return [Number.parseInt(g, 16)];
+      const [a = 0, b = 0, c = 0, d = 0] = g.split(".").map(Number);
+      return [a * 256 + b, c * 256 + d]; // an embedded IPv4 is two groups
+    });
+  const [head, tail] = ip.replace(/%.*$/, "").split("::");
+  const front = groups(head);
+  const back = groups(tail);
+  const all = [
+    ...front,
+    ...Array<number>(8 - front.length - back.length).fill(0),
+    ...back,
+  ];
+  if (all.slice(0, 5).every((g) => g === 0) && all[5] === 0xffff) {
+    const [hi = 0, lo = 0] = all.slice(6);
+    return [hi >> 8, hi & 255, lo >> 8, lo & 255].join(".");
+  }
+  return `${all
+    .slice(0, 4)
+    .map((g) => g.toString(16))
+    .join(":")}::/64`;
 }
