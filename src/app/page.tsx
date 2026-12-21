@@ -73,10 +73,11 @@ export default function Home() {
         {/* The workload step: a card holding the form's rows. Step 2 is the
             report, reached by Calculate; the two segments show where the
             visitor is (decorative: the label says it). */}
+        {/* Not a rise-in block: it is on the first screen and must never
+            wait for a script. */}
         <section
           id="workload"
           aria-labelledby="workload-step"
-          data-rise=""
           className={`mt-10 ${card}`}
         >
           <div className="flex items-center justify-between gap-4">
