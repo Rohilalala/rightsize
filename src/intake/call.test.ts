@@ -215,7 +215,9 @@ describe("callIntake through the SDK, with fetch replaced", () => {
     expect(body.temperature).toBe(0);
     expect(body.responseFormat).toMatchObject({ type: "json" });
     // OpenAI-only settings stay off the gateway path.
-    expect(JSON.stringify(body)).not.toMatch(/"store"|"reasoning"/);
+    expect(JSON.stringify(body)).not.toMatch(
+      /"store"|"reasoning"|"service_?[tT]ier"/,
+    );
 
     // The system prompt is the catalogue prompt alone; the description
     // travels only as the user's message.
@@ -663,6 +665,9 @@ describe("callIntake against OpenAI, with fetch replaced", () => {
     // OpenAI is asked not to keep the request and response as application
     // state (the Responses API keeps it 30 days otherwise).
     expect(body.store).toBe(false);
+    // The standard tier, the one the price snapshot lists; "auto" lets the
+    // project's settings pick another.
+    expect(body.service_tier).toBe("default");
     // The system prompt is the catalogue prompt alone; the description
     // travels only as the user's message.
     const input = body.input as { role: string; content: unknown }[];

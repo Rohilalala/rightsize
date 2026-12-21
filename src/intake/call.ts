@@ -144,11 +144,16 @@ export async function runIntake(description: string, signal: AbortSignal) {
       // cannot turn it off gets its lowest level
       // (ai docs/03-ai-sdk-core/26-reasoning.mdx).
       reasoning: "none" as const,
-      // No application state kept at OpenAI: the Responses API otherwise
-      // keeps the request and response for 30 days. Abuse-monitoring logs
-      // are not affected (OpenAI's "Data controls" guide).
       providerOptions: {
-        openai: { store: false } satisfies OpenAILanguageModelResponsesOptions,
+        openai: {
+          // No application state kept at OpenAI: the Responses API otherwise
+          // keeps the request and response for 30 days. Abuse-monitoring
+          // logs are not affected (OpenAI's "Data controls" guide).
+          store: false,
+          // The standard tier, the one the price snapshot lists; the
+          // provider's default "auto" lets the project's settings choose.
+          serviceTier: "default",
+        } satisfies OpenAILanguageModelResponsesOptions,
       },
     }),
     instructions: INSTRUCTIONS,
