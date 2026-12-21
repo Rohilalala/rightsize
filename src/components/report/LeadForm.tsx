@@ -49,8 +49,9 @@ export function LeadForm(props: {
   variant: Variant;
   offerCall: boolean;
   meetingUrl: string | null;
-  // Starts every element ID but `save`, as on the rest of the report page:
-  // Next can keep two report pages alive at once.
+  // Starts every element ID, as on the rest of the report page: Next can
+  // keep two report pages alive at once. The section is `{idPrefix}-save`,
+  // the target of the report's two lead links.
   idPrefix: string;
   // The Server Action. Replaced only to check the form without a database.
   action?: typeof saveLead;
@@ -117,7 +118,7 @@ export function LeadForm(props: {
 
   return (
     <section
-      id="save"
+      id={`${props.idPrefix}-save`}
       aria-labelledby={ids.heading}
       className="relative scroll-mt-6 rounded-xl border border-hairline bg-surface p-6 max-[480px]:p-4"
     >
@@ -125,6 +126,11 @@ export function LeadForm(props: {
         {copy.heading}
       </h2>
       <p className="mt-1 text-sm text-muted">{copy.intro}</p>
+      {variant === "price_alert" && offerCall && (
+        <p className="mt-1 text-sm text-muted">
+          To ask for a call with Meterline, tick the box below.
+        </p>
+      )}
 
       {/* Always rendered, so the confirmation lands in an existing live region. */}
       <output

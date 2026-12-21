@@ -152,10 +152,12 @@ test("leadFormFor: the form's variant and call offer follow the blocks shown", (
   expect(leadFormFor(graded("A", 99, true, 12))).toEqual({
     variant: "price_alert",
     offerCall: false,
+    standing: "efficient",
   });
   expect(leadFormFor(graded("B", 80, true, 30))).toEqual({
     variant: "price_alert",
     offerCall: false,
+    standing: "small-stakes",
   });
   // Meterline block with its button: the call checkbox too.
   expect(leadFormFor(prominent(graded("B", 80, false, 4000)))).toEqual({
@@ -165,6 +167,7 @@ test("leadFormFor: the form's variant and call offer follow the blocks shown", (
   expect(leadFormFor(prominent(graded("A", 99, true, 12)))).toEqual({
     variant: "price_alert",
     offerCall: true,
+    standing: "efficient",
   });
 });
 

@@ -2,13 +2,14 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { engineData } from "@/data";
+import type { EngineResult } from "@/engine";
 import { runEngine } from "@/engine";
 import { workloadSchema } from "@/schema/workload";
 import stored from "@/server/fixtures/stored-result-v1.json";
 import { EfficientBlock } from "./HonestBlocks";
 import { LeadForm } from "./LeadForm";
 import { Report } from "./Report";
-import { modelNamesFrom } from "./view";
+import { leadFormFor, modelNamesFrom } from "./view";
 
 // LeadForm is a client component calling a Server Action; only its markup
 // is rendered here.
@@ -50,13 +51,13 @@ const refs = (html: string) =>
   ].flatMap((m) => (m[1] ?? m[2]).split(" "));
 
 // Next can keep two report pages alive at once, so no element ID may repeat
-// between reports, and every reference must still find its target. The one
-// fixed ID is the lead form's `save`, the target of the report's #save links.
+// between reports, and every reference must still find its target. The lead
+// form's section is `{prefix}-save`, the target of the report's two links.
 describe("report element IDs", () => {
   const a = markup("report-AAAAAAAAAAAA");
   const b = markup("report-BBBBBBBBBBBB");
 
-  it("all carry the report's prefix, once each, except the form's `save`", () => {
+  it("all carry the report's prefix, once each, the form's included", () => {
     const all = ids(a);
     for (const part of [
       "grade",
@@ -64,26 +65,103 @@ describe("report element IDs", () => {
       "efficient",
       "line-0",
       "formulas",
+      "save",
       "lead-heading",
       "lead-email",
     ])
       expect(all).toContain(`report-AAAAAAAAAAAA-${part}`);
-    expect(all.filter((id) => !id.startsWith("report-AAAAAAAAAAAA-"))).toEqual([
-      "save",
-    ]);
+    for (const id of all) expect(id).toMatch(/^report-AAAAAAAAAAAA-/);
     expect(new Set(all).size).toBe(all.length);
   });
 
-  it("never repeat between two reports, except `save`", () => {
+  it("never repeat between two reports", () => {
     const other = new Set(ids(b));
-    expect(ids(a).filter((id) => other.has(id))).toEqual(["save"]);
+    expect(ids(a).filter((id) => other.has(id))).toEqual([]);
   });
 
-  it("are the targets of every label, header and in-page link, #save included", () => {
+  it("are the targets of every label, header and in-page link", () => {
     const own = new Set(ids(a));
     const targets = refs(a);
     expect(targets).toContain("report-AAAAAAAAAAAA-formulas");
-    expect(targets).toContain("save");
     for (const t of targets) expect(own.has(t)).toBe(true);
+  });
+
+  it("send both lead links to the form of the same report", () => {
+    for (const [prefix, html] of [
+      ["report-AAAAAAAAAAAA", a],
+      ["report-BBBBBBBBBBBB", b],
+    ]) {
+      const form = html.match(
+        /<section id="([^"]+)"[^>]*><h2[^>]*>Email me this report/,
+      )?.[1];
+      expect(form).toBe(`${prefix}-save`);
+      for (const text of [
+        "Tell me when prices drop for my stack",
+        "Book a call with Meterline",
+      ])
+        expect(html).toMatch(new RegExp(`<a href="#${form}"[^>]*>${text}</a>`));
+    }
+  });
+});
+
+// The efficient block offers a stored request, not an alert nothing sends.
+it("the efficient block says the request is kept and not automated yet", () => {
+  expect(markup("report-AAAAAAAAAAAA")).toContain(
+    "Prices change often. Below you can leave a request to be told when they drop for the models you use; those emails are not automated yet.",
+  );
+});
+
+// One decision for the links in the report and the form under it
+// (leadFormFor): the price-drop link shows exactly when the form is the
+// price-drop variant, "Book a call" exactly when the form offers the call.
+describe("the report's lead links and the form agree", () => {
+  const state = (
+    letter: EngineResult["grade"]["letter"],
+    efficient: boolean,
+    prominent: boolean,
+    monthlySavings: number,
+  ): EngineResult => ({
+    ...result,
+    grade: { ...result.grade, letter },
+    flags: { efficient, meterlineProminent: prominent },
+    totals: {
+      ...result.totals,
+      monthlySavings,
+      meterlineSaving: prominent ? 1236 : 2,
+    },
+  });
+  it.each([
+    ["savings, Meterline quiet", state("C", false, false, 400)],
+    ["savings, Meterline prominent", state("C", false, true, 4000)],
+    ["efficient, Meterline quiet", state("A", true, false, 12)],
+    ["efficient, committed capacity", state("A", true, true, 12)],
+    ["small stakes, Meterline quiet", state("B", true, false, 30)],
+  ])("%s", (_, r) => {
+    const idPrefix = "report-AAAAAAAAAAAA";
+    const lead = leadFormFor(r);
+    const page = [
+      createElement(Report, {
+        result: r,
+        workload,
+        modelNames: modelNamesFrom(engineData.snapshot),
+        idPrefix,
+      }),
+      createElement(LeadForm, {
+        reportId: "AAAAAAAAAAAA",
+        variant: lead.variant,
+        offerCall: lead.offerCall,
+        meetingUrl: null,
+        idPrefix,
+      }),
+    ]
+      .map((el) => renderToStaticMarkup(el))
+      .join("");
+    const link = (text: string) =>
+      new RegExp(`<a href="#${idPrefix}-save"[^>]*>${text}</a>`).test(page);
+    expect(link("Tell me when prices drop for my stack")).toBe(
+      lead.variant === "price_alert",
+    );
+    expect(link("Book a call with Meterline")).toBe(lead.offerCall);
+    expect(page.includes('type="checkbox"')).toBe(lead.offerCall);
   });
 });

@@ -67,6 +67,8 @@ export default async function ReportPage({ params }: PageProps<"/r/[id]">) {
   if (!report) notFound();
   // Unique per report: Next can keep two report pages alive at once.
   const idPrefix = `report-${id}`;
+  // The same decision Report uses for its lead links (leadFormFor).
+  const lead = leadFormFor(report.result);
   return (
     <main className="mx-auto w-full max-w-[760px] px-6 py-12 max-[480px]:px-4 sm:py-16">
       <h1 className="mb-8 text-[28px]/[34px] font-semibold tracking-tight sm:text-[36px]/[40px]">
@@ -79,12 +81,13 @@ export default async function ReportPage({ params }: PageProps<"/r/[id]">) {
         idPrefix={idPrefix}
       />
       {/* After the results, so they always show first and the form never
-          gates them; its id="save" is the target of the report's #save
-          links. Server-rendered into the page's HTML like the rest. */}
+          gates them; its id `${idPrefix}-save` is the target of the report's
+          two lead links. Server-rendered into the page's HTML like the rest. */}
       <div className="mt-12">
         <LeadForm
           reportId={id}
-          {...leadFormFor(report.result)}
+          variant={lead.variant}
+          offerCall={lead.offerCall}
           meetingUrl={meetingUrl()}
           idPrefix={idPrefix}
         />

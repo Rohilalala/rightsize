@@ -5,7 +5,7 @@ import { Headline } from "./Headline";
 import { EfficientBlock, MeterlineBlock } from "./HonestBlocks";
 import { LineBreakdown } from "./LineBreakdown";
 import { HowPriced } from "./MathDetails";
-import { inputFor, meterlineCase, standing, verdict } from "./view";
+import { inputFor, leadFormFor, meterlineCase, verdict } from "./view";
 import { Waterfall } from "./Waterfall";
 
 const REPO = "https://github.com/Rohilalala/rightsize/blob/main";
@@ -21,7 +21,8 @@ export function Report(props: {
 }) {
   const { result, idPrefix } = props;
   const { totals, grade } = result;
-  const stands = standing(result);
+  // The same decision the page gives the lead form, so the links match it.
+  const lead = leadFormFor(result);
   return (
     <div className="flex flex-col gap-6">
       <section
@@ -38,11 +39,12 @@ export function Report(props: {
         </div>
       </section>
 
-      {stands !== "savings" && (
-        <EfficientBlock standing={stands} idPrefix={idPrefix} />
+      {lead.variant === "price_alert" && (
+        <EfficientBlock standing={lead.standing} idPrefix={idPrefix} />
       )}
       <MeterlineBlock
         why={meterlineCase(result)}
+        offersCall={lead.offerCall}
         saving={totals.meterlineSaving}
         idPrefix={idPrefix}
       />
