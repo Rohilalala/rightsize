@@ -2,7 +2,8 @@ import { Fragment } from "react";
 import type { EngineResult, MathStep } from "@/engine";
 import { formatInput } from "./format";
 import { inputLabel, splitInputs } from "./inputs";
-import { formulas, STEP_NAMES, sourceLink } from "./view";
+import { Swatch } from "./Swatch";
+import { formulas, LEVERS, STEP_NAMES, sourceLink } from "./view";
 
 // A source as a link to an https address, its host as the text; the rest of
 // the address is there for screen readers, so links to one host stay
@@ -51,6 +52,12 @@ function Inputs(props: {
 }
 
 const subhead = "text-xs font-medium uppercase tracking-wider text-muted";
+
+// A lever step's colour swatch; today's cost and Meterline have none.
+function StepSwatch({ step }: { step: MathStep["step"] }) {
+  const lever = LEVERS.find((l) => l === step);
+  return lever ? <Swatch lever={lever} /> : null;
+}
 const formulasId = (idPrefix: string) => `${idPrefix}-formulas`;
 
 // A line's math: the models' pricing notes, the inputs that stay the same,
@@ -66,7 +73,7 @@ export function MathDetails(props: {
   const { constants, perStep } = splitInputs(props.steps);
   return (
     <details className="mt-6 border-t border-hairline pt-2">
-      <summary className="cursor-pointer py-2 text-sm font-medium">
+      <summary className="cursor-pointer py-3 text-sm font-name tracking-name">
         See the math<span className="sr-only"> for {props.title}</span>
       </summary>
       <p className="mt-1 text-[13px] text-muted">
@@ -102,7 +109,10 @@ export function MathDetails(props: {
         )}
         {props.steps.map((s, i) => (
           <div key={s.step}>
-            <h4 className="text-sm font-semibold">{STEP_NAMES[s.step]}</h4>
+            <h4 className="flex items-center gap-2 text-sm font-semibold">
+              <StepSwatch step={s.step} />
+              {STEP_NAMES[s.step]}
+            </h4>
             {perStep[i].length > 0 && (
               <Inputs
                 caption={`Inputs for ${STEP_NAMES[s.step]}`}
@@ -137,9 +147,12 @@ export function HowPriced(props: { result: EngineResult; idPrefix: string }) {
   return (
     <section
       aria-labelledby={formulasId(props.idPrefix)}
-      className="rounded-xl border border-hairline bg-surface p-6 max-[480px]:p-4"
+      className="rounded-surface bg-surface p-6 shadow-surface max-[480px]:p-4"
     >
-      <h2 id={formulasId(props.idPrefix)} className="text-lg font-semibold">
+      <h2
+        id={formulasId(props.idPrefix)}
+        className="text-lg font-semibold tracking-name"
+      >
         How each step is priced
       </h2>
       {shared.length > 0 && (
@@ -156,7 +169,10 @@ export function HowPriced(props: { result: EngineResult; idPrefix: string }) {
       <dl className="mt-3 flex flex-col gap-3 text-sm">
         {steps.map((s) => (
           <div key={s.step}>
-            <dt className="font-medium">{STEP_NAMES[s.step]}</dt>
+            <dt className="flex items-center gap-2 font-name tracking-name">
+              <StepSwatch step={s.step} />
+              {STEP_NAMES[s.step]}
+            </dt>
             <dd className="text-muted">{s.text}</dd>
           </div>
         ))}

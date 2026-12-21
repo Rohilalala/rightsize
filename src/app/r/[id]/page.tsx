@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { LeadForm } from "@/components/report/LeadForm";
 import { Report } from "@/components/report/Report";
 import { leadFormFor, modelNamesFrom } from "@/components/report/view";
+import { SiteHeader } from "@/components/SiteHeader";
 import { ShareBar } from "@/components/share/ShareBar";
 import { reportMetadata, shareText, siteUrl } from "@/components/share/summary";
 import { engineData } from "@/data";
@@ -69,36 +70,48 @@ export default async function ReportPage({ params }: PageProps<"/r/[id]">) {
   const idPrefix = `report-${id}`;
   // The same decision Report uses for its lead links (leadFormFor).
   const lead = leadFormFor(report.result);
+  // The header's menu: every target carries the report's prefix (two report
+  // pages can be alive in one document); "Save" is the lead form's section.
+  const sections = [
+    { href: `#${idPrefix}-grade`, label: "Summary" },
+    { href: `#${idPrefix}-waterfall`, label: "Cost" },
+    { href: `#${idPrefix}-lines`, label: "Lines" },
+    { href: `#${idPrefix}-save`, label: "Save" },
+    { href: `#${idPrefix}-share`, label: "Share" },
+  ];
   return (
-    <main className="mx-auto w-full max-w-[760px] px-6 py-12 max-[480px]:px-4 sm:py-16">
-      <h1 className="mb-8 text-[28px]/[34px] font-semibold tracking-tight sm:text-[36px]/[40px]">
-        Your LLM spend report
-      </h1>
-      <Report
-        result={report.result}
-        workload={report.workload}
-        modelNames={modelNames}
-        idPrefix={idPrefix}
-      />
-      {/* After the results, so they always show first and the form never
+    <>
+      <SiteHeader name="Rightsize" links={sections} />
+      <main className="mx-auto w-full max-w-[760px] px-6 pt-8 pb-12 max-[480px]:px-4 sm:pt-12 sm:pb-16">
+        <h1 className="mb-8 text-[28px]/[34px] font-semibold tracking-tight sm:text-[36px]/[40px]">
+          Your LLM spend report
+        </h1>
+        <Report
+          result={report.result}
+          workload={report.workload}
+          modelNames={modelNames}
+          idPrefix={idPrefix}
+        />
+        {/* After the results, so they always show first and the form never
           gates them; its id `${idPrefix}-save` is the target of the report's
           two lead links. Server-rendered into the page's HTML like the rest. */}
-      <div className="mt-12">
-        <LeadForm
-          reportId={id}
-          variant={lead.variant}
-          offerCall={lead.offerCall}
-          meetingUrl={meetingUrl()}
-          idPrefix={idPrefix}
-        />
-      </div>
-      <div className="mt-12">
-        <ShareBar
-          url={reportUrl(id)}
-          text={shareText(report.result)}
-          idPrefix={idPrefix}
-        />
-      </div>
-    </main>
+        <div className="mt-12">
+          <LeadForm
+            reportId={id}
+            variant={lead.variant}
+            offerCall={lead.offerCall}
+            meetingUrl={meetingUrl()}
+            idPrefix={idPrefix}
+          />
+        </div>
+        <div className="mt-12">
+          <ShareBar
+            url={reportUrl(id)}
+            text={shareText(report.result)}
+            idPrefix={idPrefix}
+          />
+        </div>
+      </main>
+    </>
   );
 }

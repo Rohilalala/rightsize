@@ -1,14 +1,18 @@
 import type { Grade, Letter } from "@/engine";
 
-const BADGE: Record<Letter, string> = {
-  A: "bg-accent text-white",
-  B: "bg-accent text-white",
-  C: "border border-warning-ink bg-warning-tint text-warning-ink",
-  D: "bg-danger text-white",
-  F: "bg-danger text-white",
+// The dial's lit segments, by letter: teal for A–B, amber for C, alert below.
+const LIT: Record<Letter, string> = {
+  A: "stroke-teal",
+  B: "stroke-teal",
+  C: "stroke-amber",
+  D: "stroke-danger",
+  F: "stroke-danger",
 };
+const SEGMENTS = 48;
 
-// The grade header: letter badge, score, and the verdict sentence.
+// The grade header: a segmented dial lit to the score with the letter in its
+// middle (ContextMeter's dial: 48 segments in an 80-unit box), the score, and
+// the verdict sentence. The dial is decorative; the sr-only text carries it.
 export function GradeBadge(props: {
   grade: Grade;
   verdict: string;
@@ -19,9 +23,36 @@ export function GradeBadge(props: {
     <div className="grid grid-cols-[auto_1fr] items-center gap-x-5 gap-y-4 sm:gap-x-6">
       <div
         aria-hidden="true"
-        className={`grid size-[72px] place-items-center rounded-2xl text-center text-[44px]/none font-extrabold sm:row-span-2 sm:size-24 sm:text-[60px]/none ${BADGE[letter]}`}
+        className="relative grid size-[88px] place-items-center sm:row-span-2 sm:size-28"
       >
-        {letter}
+        <svg
+          viewBox="0 0 80 80"
+          aria-hidden="true"
+          className="absolute inset-0 size-full"
+        >
+          {Array.from({ length: SEGMENTS }, (_, i) => (
+            <line
+              // biome-ignore lint/suspicious/noArrayIndexKey: fixed segments
+              key={i}
+              x1="40"
+              y1="3"
+              x2="40"
+              y2="12"
+              strokeWidth={138 / SEGMENTS}
+              strokeLinecap="round"
+              transform={`rotate(${(360 * i) / SEGMENTS} 40 40)`}
+              // Lit like the meter: a segment whose middle the score passes.
+              className={
+                (i + 0.5) / SEGMENTS < score / 100
+                  ? LIT[letter]
+                  : "stroke-hairline"
+              }
+            />
+          ))}
+        </svg>
+        <span className="text-[38px]/none font-semibold tracking-figure sm:text-[48px]/none">
+          {letter}
+        </span>
       </div>
       <div>
         <h2
@@ -30,7 +61,7 @@ export function GradeBadge(props: {
         >
           LLM spend grade
         </h2>
-        <p className="mt-1 font-mono text-[28px]/[34px] tabular-nums">
+        <p className="mt-1 font-mono text-[28px]/[34px] tracking-figure tabular-nums">
           <span className="sr-only">
             Grade {letter}, {score} out of 100
           </span>

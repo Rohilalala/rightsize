@@ -99,6 +99,15 @@ export const FAQ: { q: string; a: string[] }[] = [
   },
 ];
 
+// The section menu in the sticky header (components/SiteHeader.tsx), in page
+// order: the form, How it works, the FAQ, and the footer's sources.
+export const MENU = {
+  grade: "Grade",
+  how: "How it works",
+  faq: "FAQ",
+  sources: "Sources",
+};
+
 export const FOOTER = {
   lead: "Where the numbers come from:",
   links: [

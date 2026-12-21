@@ -5,19 +5,56 @@
   --font-mono: var(--font-geist-mono);
 }
 
+/* Dark surfaces taken from the two React Bits components in
+   components/reactbits: the page is the meter's inner well, a raised surface
+   is its panel, and a well inside a surface goes back to the page colour.
+   Contrast ratios are in components/CLAUDE.md. */
 @theme {
-  --color-background: #fafaf7;
-  --color-surface: #ffffff;
-  --color-ink: #16181d;
-  --color-muted: #5b616e;
-  --color-hairline: #e4e2dc;
-  --color-control: #8a8780; /* control borders: 3.58:1 on surface, 3.43:1 on background */
-  --color-accent: #0f766e;
-  --color-accent-hover: #0b5c56;
-  --color-accent-tint: #e6f2f0;
-  --color-danger: #b42318;
-  --color-warning-tint: #fff4e5;
-  --color-warning-ink: #8a4b00;
+  --color-background: #101012;
+  --color-surface: #19191b;
+  --color-well: #101012;
+  --color-ink: #fafafa;
+  --color-muted: color-mix(in srgb, var(--color-ink) 68%, transparent);
+  --color-hairline: color-mix(in srgb, var(--color-ink) 14%, transparent);
+  --color-ring: color-mix(in srgb, var(--color-ink) 8%, transparent);
+  /* control borders: 3.71:1 on surface and on background */
+  --color-control: color-mix(in srgb, var(--color-ink) 40%, transparent);
+  --color-accent: #3ec8ab;
+  --color-accent-hover: #62d6bd;
+  --color-on-accent: #101012; /* text on the accent: 9.10:1 */
+  --color-accent-tint: color-mix(in srgb, var(--color-accent) 14%, transparent);
+  --color-danger: #ff8888;
+  --color-warning-tint: color-mix(in srgb, #ffb254 12%, transparent);
+  --color-warning-ink: #ffb254;
+  /* The meter's four data colours. The levers map to them, everywhere they
+     appear: model switch blue, routing violet, caching teal, batch amber
+     (report/Swatch.tsx). */
+  --color-blue: #688dff;
+  --color-teal: #3ec8ab;
+  --color-amber: #ffb254;
+  --color-violet: #c68fff;
+
+  /* A surface holds a well 6 px in, a well holds rows 5 px in (the meter's
+     padding), so each radius is the one outside it minus that gap. */
+  --radius-surface: 22px;
+  --radius-well: 16px;
+  --radius-row: 11px;
+  --shadow-surface:
+    0 0 0 1px var(--color-ring), 0 2px 3px #0000000a,
+    0 10px 24px -10px #00000030;
+
+  /* Names (a field, a lever, a model): the meter's 570 weight and tracking. */
+  --font-weight-name: 570;
+  --tracking-name: -0.025em;
+  --tracking-figure: -0.03em;
+}
+
+:root {
+  /* Form controls, scrollbars and the vendor CSS's light-dark() resolve dark. */
+  color-scheme: dark;
+  /* The sticky header (components/SiteHeader.tsx) is 68 px tall: in-page
+     links and focus never land under it. */
+  scroll-padding-top: 5rem;
 }
 
 body {

@@ -1,9 +1,9 @@
 import Link from "next/link";
+import { secondary } from "@/components/control";
 import { CopyLink } from "./CopyLink";
 import { shareLinks } from "./summary";
 
-const outlined =
-  "inline-flex min-h-11 items-center justify-center rounded-lg border border-accent bg-surface px-5 font-medium text-accent transition-[color,background-color] duration-150 hover:bg-accent-tint motion-reduce:transition-none";
+const outlined = `inline-flex min-h-11 items-center justify-center rounded-full px-5 text-center font-name tracking-name transition-[color,background-color] duration-150 motion-reduce:transition-none ${secondary}`;
 
 // Share controls for a report page. Everything but the copy button is plain
 // HTML, so posting works without JavaScript. `idPrefix` keeps the heading's
@@ -19,7 +19,7 @@ export function ShareBar(props: {
     <div className="flex flex-col gap-4">
       <section
         aria-labelledby={`${props.idPrefix}-share`}
-        className="rounded-xl border border-hairline bg-surface p-6 max-[480px]:p-4"
+        className="rounded-surface bg-surface p-6 shadow-surface max-[480px]:p-4"
       >
         <h2
           id={`${props.idPrefix}-share`}
@@ -57,7 +57,7 @@ export function ShareBar(props: {
       </p>
       <Link
         href="/"
-        className="inline-flex min-h-11 items-center justify-center rounded-lg bg-accent px-6 text-lg font-medium text-white transition-[color,background-color] duration-150 hover:bg-accent-hover motion-reduce:transition-none sm:self-start"
+        className="inline-flex min-h-11 items-center justify-center rounded-full px-6 text-center text-lg font-name tracking-name transition-[color,background-color] duration-150 motion-reduce:transition-none sm:self-start bg-accent text-on-accent hover:bg-accent-hover"
       >
         Grade your own LLM bill
       </Link>

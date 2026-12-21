@@ -41,7 +41,7 @@ export function OptionsTable(props: {
                 <th
                   scope="row"
                   id={id}
-                  className="pt-3 pr-3 text-left font-medium"
+                  className="pt-3 pr-3 text-left font-name tracking-name"
                 >
                   {modelName(props.names, o.modelId)}
                 </th>
@@ -59,7 +59,7 @@ export function OptionsTable(props: {
                   className="pt-1 pb-3 text-[13px] text-muted"
                 >
                   {o.modelId === props.recommendedId && (
-                    <span className="mr-2 inline-flex h-5 items-center justify-center rounded-full bg-accent-tint px-2 text-center align-[1px] text-xs font-medium text-accent-hover">
+                    <span className="mr-2 inline-flex h-5 items-center justify-center rounded-full bg-accent-tint px-2 text-center align-[1px] text-xs font-medium text-accent">
                       Recommended
                     </span>
                   )}

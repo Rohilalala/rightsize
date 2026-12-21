@@ -27,14 +27,16 @@ export function Report(props: {
     <div className="flex flex-col gap-6">
       <section
         aria-labelledby={`${idPrefix}-grade`}
-        className="flex flex-col gap-6 rounded-xl border border-hairline bg-surface p-6 max-[480px]:p-4 sm:gap-8 sm:p-8"
+        className="flex flex-col gap-6 rounded-surface bg-surface p-6 shadow-surface max-[480px]:p-4 sm:gap-8 sm:p-8"
       >
         <GradeBadge
           grade={grade}
           verdict={verdict(result)}
           idPrefix={idPrefix}
         />
-        <div className="border-t border-hairline pt-6 sm:pt-8">
+        {/* A well 6 px inside the card's edge (the meter's panel), its
+            content level with the card's. */}
+        <div className="-mx-[18px] -mb-[18px] rounded-well bg-well p-[18px] max-[480px]:-mx-2.5 max-[480px]:-mb-2.5 max-[480px]:p-2.5 sm:-mx-[26px] sm:-mb-[26px] sm:p-[26px]">
           <Headline totals={totals} />
         </div>
       </section>
@@ -55,7 +57,10 @@ export function Report(props: {
         aria-labelledby={`${idPrefix}-lines`}
         className="flex flex-col gap-4"
       >
-        <h2 id={`${idPrefix}-lines`} className="mt-4 text-lg font-semibold">
+        <h2
+          id={`${idPrefix}-lines`}
+          className="mt-4 text-lg font-semibold tracking-name"
+        >
           Line by line
         </h2>
         {result.lines.map((line, i) => (

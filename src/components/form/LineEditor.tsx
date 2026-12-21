@@ -64,7 +64,7 @@ export function LineEditor(props: {
   return (
     <section
       aria-labelledby={id("heading")}
-      className="rounded-xl border border-hairline bg-surface p-6"
+      className="rounded-surface bg-surface p-6 shadow-surface max-[480px]:p-4"
     >
       <div className="mb-4 flex min-h-11 items-center justify-between gap-4">
         <h2
@@ -78,7 +78,7 @@ export function LineEditor(props: {
             type="button"
             onClick={props.onRemove}
             aria-label={`Remove line ${index + 1}`}
-            className="-mr-2 min-h-11 rounded-lg px-2 text-sm font-medium text-muted underline-offset-4 transition-[color,background-color] duration-150 hover:text-danger hover:underline motion-reduce:transition-none"
+            className="-mr-2 min-h-11 rounded-full px-3 text-center text-sm font-name tracking-name text-muted underline-offset-4 transition-[color,background-color] duration-150 hover:text-danger hover:underline motion-reduce:transition-none"
           >
             Remove
           </button>

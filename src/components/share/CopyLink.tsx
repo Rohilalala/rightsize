@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { control } from "@/components/control";
+import { control, secondary } from "@/components/control";
 
 // The report URL in a read-only field and a button that copies it. Without
 // the Clipboard API, or when it refuses, the field's text is selected and the
@@ -30,7 +30,7 @@ export function CopyLink({ url }: { url: string }) {
 
   return (
     <div className="mt-4">
-      <label htmlFor={id} className="text-sm font-medium">
+      <label htmlFor={id} className="text-sm font-name tracking-name">
         Report link
       </label>
       <div className="mt-1.5 flex flex-col gap-2 sm:flex-row">
@@ -45,7 +45,7 @@ export function CopyLink({ url }: { url: string }) {
         <button
           type="button"
           onClick={copy}
-          className="min-h-11 shrink-0 rounded-lg border border-accent bg-surface px-5 font-medium text-accent transition-[color,background-color] duration-150 hover:bg-accent-tint motion-reduce:transition-none sm:min-w-32"
+          className={`min-h-11 shrink-0 rounded-full px-5 text-center font-name tracking-name transition-[color,background-color] duration-150 motion-reduce:transition-none sm:min-w-32 ${secondary}`}
         >
           {state === "copied" ? "Copied" : "Copy link"}
         </button>

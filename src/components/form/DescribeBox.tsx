@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { secondary } from "@/components/control";
 // Client-safe contract only: no prompt, model schema, or server code.
 import {
   INTAKE_MESSAGES,
@@ -106,9 +107,12 @@ export function DescribeBox(props: {
   return (
     <div
       aria-busy={pending || undefined}
-      className="rounded-xl border border-hairline bg-surface p-6"
+      className="rounded-surface bg-surface p-6 shadow-surface max-[480px]:p-4"
     >
-      <label htmlFor={`${id}-text`} className="block text-sm font-medium">
+      <label
+        htmlFor={`${id}-text`}
+        className="block text-sm font-name tracking-name"
+      >
         Describe your workload in your own words (optional)
       </label>
       <textarea
@@ -121,7 +125,7 @@ export function DescribeBox(props: {
         aria-describedby={`${id}-help ${id}-count`}
         // Four 24 px lines plus padding and border is 114 px; 120 px leaves
         // room, so the first line is never cut off. Resizable, never below that.
-        className="mt-1.5 block min-h-30 w-full resize-y rounded-lg border border-control bg-surface px-3 py-2 text-base leading-6 placeholder:text-muted aria-invalid:border-2 aria-invalid:border-danger"
+        className="mt-1.5 block min-h-30 w-full resize-y rounded-row border border-control bg-well px-3 py-2 text-base leading-6 placeholder:text-muted aria-invalid:border-2 aria-invalid:border-danger"
       />
       <div className="mt-1.5 flex items-start justify-between gap-4 text-[13px]">
         <p id={`${id}-help`} className="text-muted">
@@ -147,21 +151,21 @@ export function DescribeBox(props: {
         onClick={submit}
         // aria-disabled, not disabled: the button keeps focus while waiting.
         aria-disabled={pending || undefined}
-        className={`${button} mt-4 border border-accent bg-surface text-accent hover:bg-accent-tint aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:bg-surface`}
+        className={`${button} ${secondary} mt-4`}
       >
         {pending ? "Reading…" : "Fill the form from this"}
       </button>
       {/* A polite live region (role status), always in the page; empty, it
           takes no space. A new key replaces the text node, which is announced
           even when the words are the same as last time. */}
-      <output className="mt-3 block rounded-lg bg-warning-tint px-3 py-2 text-sm text-warning-ink empty:m-0 empty:p-0">
+      <output className="mt-3 block rounded-row bg-warning-tint px-3 py-2 text-sm text-warning-ink empty:m-0 empty:p-0">
         {failure && <span key={failure.seq}>{failure.text}</span>}
       </output>
       {filled && (
         <p
           ref={filledRef}
           tabIndex={-1}
-          className="mt-3 rounded-lg bg-accent-tint px-3 py-2 text-sm text-ink"
+          className="mt-3 rounded-row bg-accent-tint px-3 py-2 text-sm text-ink"
         >
           {filled}
         </p>

@@ -31,9 +31,12 @@ export function EfficientBlock(props: {
   return (
     <section
       aria-labelledby={`${props.idPrefix}-efficient`}
-      className="rounded-xl bg-accent-tint p-6 max-[480px]:p-4"
+      className="rounded-surface bg-accent-tint p-6 max-[480px]:p-4"
     >
-      <h2 id={`${props.idPrefix}-efficient`} className="text-lg font-semibold">
+      <h2
+        id={`${props.idPrefix}-efficient`}
+        className="text-lg font-semibold tracking-name"
+      >
         {title}
       </h2>
       <p className="mt-2">
@@ -43,7 +46,7 @@ export function EfficientBlock(props: {
       </p>
       <a
         href={`#${props.idPrefix}-save`}
-        className="mt-3 inline-flex min-h-11 items-center font-medium underline underline-offset-4"
+        className="mt-3 inline-flex min-h-11 items-center font-name tracking-name underline underline-offset-4"
       >
         Tell me when prices drop for my stack
       </a>
@@ -77,9 +80,12 @@ export function MeterlineBlock(props: {
   return (
     <section
       aria-labelledby={`${props.idPrefix}-meterline`}
-      className="rounded-xl border-2 border-accent bg-surface p-6 max-[480px]:p-4"
+      className="rounded-surface bg-surface p-6 shadow-surface ring-1 ring-accent max-[480px]:p-4"
     >
-      <h2 id={`${props.idPrefix}-meterline`} className="text-lg font-semibold">
+      <h2
+        id={`${props.idPrefix}-meterline`}
+        className="text-lg font-semibold tracking-name"
+      >
         {savingsLed
           ? "Capture this with Meterline"
           : "The lever left is committed capacity"}
@@ -104,7 +110,7 @@ export function MeterlineBlock(props: {
       </p>
       <a
         href={`#${props.idPrefix}-save`}
-        className="mt-4 inline-flex min-h-11 items-center justify-center rounded-lg bg-accent px-5 text-center text-sm font-medium text-white transition-[color,background-color] duration-150 hover:bg-accent-hover motion-reduce:transition-none"
+        className="mt-4 inline-flex min-h-11 items-center justify-center rounded-full bg-accent px-5 text-center text-sm font-name tracking-name text-on-accent transition-[color,background-color] duration-150 hover:bg-accent-hover motion-reduce:transition-none"
       >
         Book a call with Meterline
       </a>

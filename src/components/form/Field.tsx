@@ -116,14 +116,14 @@ export function QualityField(props: {
 }) {
   return (
     <fieldset className="sm:col-span-2">
-      <legend className="mb-1.5 flex items-center gap-2 text-sm font-medium">
+      <legend className="mb-1.5 flex items-center gap-2 text-sm font-name tracking-name">
         Quality requirement {props.inferred && <Unconfirmed />}
       </legend>
-      <div className="grid gap-2">
+      <div className="grid gap-0.5 rounded-well bg-well p-[5px]">
         {QUALITIES.map((q) => (
           <label
             key={q}
-            className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-hairline px-3 py-2.5 has-checked:border-accent has-checked:bg-accent-tint"
+            className="flex min-h-11 cursor-pointer items-start gap-3 rounded-row px-3 py-2.5 hover:bg-ink/5 has-checked:bg-accent-tint"
           >
             <input
               type="radio"
@@ -134,7 +134,7 @@ export function QualityField(props: {
               className="mt-0.5 size-4 shrink-0"
             />
             <span>
-              <span className="block text-sm font-medium">
+              <span className="block text-sm font-name tracking-name">
                 {QUALITY_TEXT[q][0]}
               </span>
               <span className="block text-[13px] text-muted">

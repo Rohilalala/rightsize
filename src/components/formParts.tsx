@@ -72,7 +72,7 @@ export function Field(props: {
       >
         <label
           htmlFor={id}
-          className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium"
+          className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-name tracking-name"
         >
           {label}
           {inferred && <Unconfirmed />}
@@ -117,7 +117,7 @@ export function Check(props: {
     <div>
       <label
         htmlFor={id}
-        className="flex min-h-11 items-center gap-3 text-sm font-medium has-disabled:text-muted"
+        className="flex min-h-11 items-center gap-3 text-sm font-name tracking-name has-disabled:text-muted"
       >
         <input
           {...aria(id, undefined, [help && helpId(id)])}

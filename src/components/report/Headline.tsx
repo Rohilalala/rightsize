@@ -33,7 +33,7 @@ function Figure(props: { figure: Fig; size: string; className?: string }) {
     <div className={`@container min-w-0 ${props.className ?? ""}`}>
       <dt className="text-[13px] text-muted">{label}</dt>
       <dd
-        className={`mt-1 whitespace-nowrap font-medium leading-[1.1] tracking-tight tabular-nums ${accent ? "text-accent" : ""}`}
+        className={`mt-1 whitespace-nowrap font-medium leading-[1.1] tracking-figure tabular-nums ${accent ? "text-accent" : ""}`}
         style={{ fontSize: props.size }}
       >
         {value}

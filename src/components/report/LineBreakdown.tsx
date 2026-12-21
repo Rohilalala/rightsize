@@ -6,6 +6,7 @@ import { formatPct, isZeroUsd, plural } from "./format";
 import { MathDetails } from "./MathDetails";
 import { Money } from "./Money";
 import { OptionsTable } from "./OptionsTable";
+import { Swatch } from "./Swatch";
 import { LEVER_NAMES, LEVERS, lineTitle, modelName } from "./view";
 
 const label = "text-xs font-medium uppercase tracking-wider text-muted";
@@ -28,9 +29,9 @@ export function LineBreakdown(props: {
   return (
     <section
       aria-labelledby={id}
-      className="rounded-xl border border-hairline bg-surface p-6 max-[480px]:p-4"
+      className="rounded-surface bg-surface p-6 shadow-surface max-[480px]:p-4"
     >
-      <h3 id={id} className="text-lg font-semibold">
+      <h3 id={id} className="text-lg font-semibold tracking-name">
         {title}
       </h3>
       {input && (
@@ -53,11 +54,13 @@ export function LineBreakdown(props: {
         </>
       )}
 
-      <dl className="mt-5 grid gap-4 border-y border-hairline py-4 sm:grid-cols-[1fr_1fr_auto] sm:gap-6">
+      <dl className="-mx-[18px] mt-5 grid gap-4 rounded-well bg-well px-[18px] py-4 max-[480px]:-mx-2.5 max-[480px]:px-2.5 sm:grid-cols-[1fr_1fr_auto] sm:gap-6">
         <div>
           <dt className={label}>Today</dt>
           <dd className="mt-1">
-            <span className="font-medium">{name(line.currentModelId)}</span>
+            <span className="font-name tracking-name">
+              {name(line.currentModelId)}
+            </span>
             <span className="block text-sm text-muted">
               <Money value={line.currentCost} />
               /month
@@ -67,7 +70,7 @@ export function LineBreakdown(props: {
         <div>
           <dt className={label}>Recommended</dt>
           <dd className="mt-1">
-            <span className="font-medium">
+            <span className="font-name tracking-name">
               {line.recommendedModelId === line.currentModelId
                 ? `Keep ${name(line.currentModelId)}`
                 : name(line.recommendedModelId)}
@@ -106,7 +109,7 @@ export function LineBreakdown(props: {
             {notes.map((note) => (
               <li
                 key={note}
-                className="rounded-lg bg-warning-tint px-3 py-2 text-sm"
+                className="rounded-row bg-warning-tint px-3 py-2 text-sm"
               >
                 {note}
               </li>
@@ -133,7 +136,10 @@ export function LineBreakdown(props: {
                 className="border-b border-hairline last:border-0"
               >
                 <th scope="row" className="py-2 pr-3 text-left font-normal">
-                  {LEVER_NAMES[lever]}
+                  <span className="inline-flex items-center gap-2">
+                    <Swatch lever={lever} />
+                    {LEVER_NAMES[lever]}
+                  </span>
                 </th>
                 <td className="py-2 text-right">
                   <Money value={line.savings[lever]} saving />

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Calculator } from "@/components/form/Calculator";
 import { modelChoices } from "@/components/form/draft";
+import { SiteHeader } from "@/components/SiteHeader";
 import { snapshot } from "@/data/snapshots/2026-12-20";
 import {
   CTA,
@@ -9,6 +10,7 @@ import {
   FOOTER,
   HEADINGS,
   HEADLINE,
+  MENU,
   MOCKED,
   MOCKED_NOTE,
   QUOTES,
@@ -34,15 +36,23 @@ export const metadata: Metadata = {
   twitter: { card: "summary", title: HEADLINE, description: SUBHEADLINE },
 };
 
-const h2 = "text-lg font-semibold";
-const card = "rounded-xl border border-hairline bg-surface p-6 max-[480px]:p-4";
+const h2 = "text-lg font-semibold tracking-name";
+const card = "rounded-surface bg-surface p-6 shadow-surface max-[480px]:p-4";
 const footLink =
   "inline-flex min-h-11 items-center underline underline-offset-2";
+// The header's menu, in page order; the footer holds the sources.
+const sections = [
+  { href: "#workload", label: MENU.grade },
+  { href: "#how", label: MENU.how },
+  { href: "#faq", label: MENU.faq },
+  { href: "#sources", label: MENU.sources },
+];
 
 export default function Home() {
   return (
     <>
-      <main className="mx-auto w-full max-w-[760px] px-6 py-12 max-[480px]:px-4 sm:py-16">
+      <SiteHeader name={SITE_NAME} links={sections} />
+      <main className="mx-auto w-full max-w-[760px] px-6 pt-8 pb-12 max-[480px]:px-4 sm:pt-12 sm:pb-16">
         <h1 className="text-[28px]/[34px] font-semibold tracking-tight text-balance sm:text-[36px]/[40px]">
           {HEADLINE}
         </h1>
@@ -50,14 +60,14 @@ export default function Home() {
         <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2">
           <a
             href="#workload"
-            className="inline-flex min-h-11 items-center justify-center rounded-lg bg-accent px-5 text-center font-medium text-white transition-[color,background-color] duration-150 hover:bg-accent-hover motion-reduce:transition-none"
+            className="inline-flex min-h-11 items-center justify-center rounded-full bg-accent px-6 text-center font-name tracking-name text-on-accent transition-[color,background-color] duration-150 hover:bg-accent-hover motion-reduce:transition-none"
           >
             {CTA}
           </a>
           <p className="text-sm text-muted">{CTA_NOTE}</p>
         </div>
 
-        <div id="workload" className="mt-8 scroll-mt-6">
+        <div id="workload" className="mt-10">
           <Calculator models={models} />
         </div>
 
@@ -68,7 +78,7 @@ export default function Home() {
           <ol className="mt-4 grid gap-4 sm:grid-cols-3">
             {STEPS.map((s, i) => (
               <li key={s.title} className={card}>
-                <h3 className="font-medium">
+                <h3 className="font-name tracking-name">
                   <span className="font-mono text-muted tabular-nums">
                     {i + 1}
                   </span>{" "}
@@ -92,7 +102,7 @@ export default function Home() {
             {QUOTES.map((q) => (
               <figure
                 key={q.who}
-                className="rounded-xl border border-dashed border-control bg-surface p-6 max-[480px]:p-4"
+                className="rounded-surface border border-dashed border-control bg-surface p-6 max-[480px]:p-4"
               >
                 <blockquote>
                   <p>{q.text}</p>
@@ -109,13 +119,15 @@ export default function Home() {
           <h2 id="faq" className={h2}>
             {HEADINGS.faq}
           </h2>
-          <div className="mt-4 divide-y divide-hairline rounded-xl border border-hairline bg-surface px-6 max-[480px]:px-4">
+          <div
+            className={`mt-4 divide-y divide-hairline py-1.5 ${card} max-[480px]:py-1.5`}
+          >
             {FAQ.map((f) => (
               <details key={f.q}>
-                <summary className="cursor-pointer py-3 font-medium">
+                <summary className="cursor-pointer py-3 font-name tracking-name">
                   {f.q}
                 </summary>
-                <div className="flex flex-col gap-3 pb-5 text-sm/6">
+                <div className="flex flex-col gap-3 pb-5 text-sm/6 text-muted">
                   {f.a.map((p) => (
                     <p key={p}>{p}</p>
                   ))}
@@ -125,7 +137,10 @@ export default function Home() {
           </div>
         </section>
       </main>
-      <footer className="mx-auto w-full max-w-[760px] px-6 pb-12 text-[13px] text-muted max-[480px]:px-4">
+      <footer
+        id="sources"
+        className="mx-auto w-full max-w-[760px] px-6 pb-12 text-[13px] text-muted max-[480px]:px-4"
+      >
         <p className="flex flex-wrap items-center gap-x-4">
           <span>{FOOTER.lead}</span>
           {FOOTER.links.map((l) => (

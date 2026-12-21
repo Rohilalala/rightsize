@@ -42,7 +42,7 @@ const SPEND_BANDS = [
 ] as const;
 
 const button =
-  "min-h-11 rounded-lg px-5 font-medium transition-[color,background-color] duration-150 motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50";
+  "min-h-11 rounded-full px-5 text-center font-name tracking-name transition-[color,background-color] duration-150 motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50";
 
 export function LeadForm(props: {
   reportId: string;
@@ -120,9 +120,9 @@ export function LeadForm(props: {
     <section
       id={`${props.idPrefix}-save`}
       aria-labelledby={ids.heading}
-      className="relative scroll-mt-6 rounded-xl border border-hairline bg-surface p-6 max-[480px]:p-4"
+      className="relative rounded-surface bg-surface p-6 shadow-surface max-[480px]:p-4"
     >
-      <h2 id={ids.heading} className="text-lg font-semibold">
+      <h2 id={ids.heading} className="text-lg font-semibold tracking-name">
         {copy.heading}
       </h2>
       <p className="mt-1 text-sm text-muted">{copy.intro}</p>
@@ -138,18 +138,18 @@ export function LeadForm(props: {
         tabIndex={done ? -1 : undefined}
         // The margin is on the focused element, so its focus ring clears the
         // intro line instead of touching it.
-        className={`block rounded-lg ${done ? "mt-4" : ""}`}
+        className={`block rounded-row ${done ? "mt-4" : ""}`}
       >
         {done && (
-          <span className="flex flex-col gap-1 rounded-lg bg-accent-tint p-4">
-            <span className="font-medium">{done.message}</span>
+          <span className="flex flex-col gap-1 rounded-row bg-accent-tint p-4">
+            <span className="font-name tracking-name">{done.message}</span>
             {done.call &&
               (meetingUrl ? (
                 <a
                   href={meetingUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex min-h-11 items-center self-start font-medium text-accent underline underline-offset-4 hover:text-accent-hover"
+                  className="inline-flex min-h-11 items-center self-start font-name tracking-name text-accent underline underline-offset-4 hover:text-accent-hover"
                 >
                   Pick a time for the call
                   <span className="sr-only"> (opens in a new tab)</span>
@@ -256,7 +256,7 @@ export function LeadForm(props: {
             <button
               type="submit"
               disabled={sending}
-              className={`${button} shrink-0 bg-accent text-white hover:bg-accent-hover`}
+              className={`${button} shrink-0 bg-accent text-on-accent hover:bg-accent-hover`}
             >
               {sending ? "Sending…" : copy.submit}
             </button>

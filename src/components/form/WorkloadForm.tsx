@@ -2,12 +2,13 @@
 
 import { type FormEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { secondary } from "@/components/control";
 import { type DraftWorkload, LIMITS, type Workload } from "@/schema/workload";
 import { emptyLine, type ModelChoice, toWorkload } from "./draft";
 import { LineEditor } from "./LineEditor";
 
 export const button =
-  "min-h-11 rounded-lg px-5 font-medium transition-[color,background-color] duration-150 motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50";
+  "min-h-11 rounded-full px-5 text-center font-name tracking-name transition-[color,background-color] duration-150 motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50";
 
 export function WorkloadForm(props: {
   draft: DraftWorkload;
@@ -75,7 +76,7 @@ export function WorkloadForm(props: {
             onClick={() => {
               if (!full) onChange({ lines: [...draft.lines, emptyLine()] });
             }}
-            className={`${button} border border-accent bg-surface text-accent hover:bg-accent-tint aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:bg-surface`}
+            className={`${button} ${secondary}`}
           >
             Add another line
           </button>
@@ -88,7 +89,7 @@ export function WorkloadForm(props: {
         <button
           type="submit"
           disabled={pending}
-          className={`${button} bg-accent text-white hover:bg-accent-hover`}
+          className={`${button} bg-accent text-on-accent hover:bg-accent-hover`}
         >
           {pending ? "Calculating…" : "Calculate"}
         </button>
