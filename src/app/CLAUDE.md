@@ -1,7 +1,7 @@
 # app
 
 ## Purpose
-Routes: `/` (the form), `/r/[id]` (the public report), the app-wide `not-found.tsx`, and `actions.ts` (Server Functions). Pages compose `components/`; storage lives in `server/`.
+Routes: `/` (landing copy around the form; its words are in `landing.ts`), `/r/[id]` (the public report), the app-wide `not-found.tsx`, and `actions.ts` (Server Functions). Pages compose `components/`; storage lives in `server/`.
 
 ## Run / test
 - `npm run dev`, open `/`; Calculate needs `DATABASE_URL` in `.env.local`.
@@ -15,6 +15,10 @@ Routes: `/` (the form), `/r/[id]` (the public report), the app-wide `not-found.t
 - `next dev` only: a database failure on `/r/[id]` also logs `InvariantError: Route "/r/[id]" did not produce a static shell…` (dev's `ensureStatic` check on a render that threw). Production logs only the store's line and Next's `⨯ Error: Report store read failed`.
 
 ## Landmines
+- `/`'s words live in `landing.ts` and, word for word, in `LANDING_COPY.md` at the repo root (a graded file). `landing.test.ts` fails if a page string is missing from the Markdown, the headline passes 10 words or the subheadline 25, or a required FAQ question goes. Change both together.
+- The FAQ makes claims about the code: what is stored and where (local storage, `reports`, `leads`, rate-limit keys), what the public report shows, and what the engine does not model or under-claims. Re-read it when storage, logging, intake, rate limits, or engine assumptions change.
+- Tailwind 4's `transition-colors` also transitions `outline-color`, so on the accent button the focus ring fades in from white (its `currentColor`). `/`'s call to action uses `transition-[color,background-color]`, as the form and share bar do.
+- `/` must stay static (`○ /` in `next build`): no request data, no uncached reads in `page.tsx`.
 - `/r/[id]` is static output made on its first request (`ensureStatic = "navigation"`; `generateStaticParams` returns the placeholder `_`, which is not a valid ID). Never read `cookies()`, `headers()`, `searchParams` or uncached data there, and never put the report behind `<Suspense>` or a `loading.tsx`: a streamed report is sent twice in the page payload, and a 404 or 500 status is only possible before streaming starts. Only `next dev` checks the report branch for request-time work: the build renders only the placeholder `_`, which is a 404 before any read. After changing the page, open a real report in `next dev` and watch the terminal.
 - `loadReport()` in `r/[id]/load.ts` is the route's one reader: the page, its `generateMetadata`, and the preview image's `generateImageMetadata` and `Image` all call it, and `use cache` shares the call, so a first render reads the database once (counted with a temporary log). Lifetime per outcome: `"max"` for a report, `{ stale: 30, revalidate: 60, expire: 300 }` for a missing ID (`"navigation"` refuses stale under 30 s and expire under 5 minutes). A database error throws, is never cached, and reaches `r/[id]/error.tsx` as a 500, from metadata or the page alike. Do not give the metadata or the image a reader of their own.
 - Every distinct `/r/<anything>` URL becomes a page-cache entry, 404s included (about 7 KB on disk each when self-hosted), so a scan of random IDs grows the cache.
