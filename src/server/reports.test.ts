@@ -55,10 +55,11 @@ const stored: StoredReport = {
   result: runEngine(workload, engineData),
   createdAt: new Date("2026-12-21T00:00:00Z"),
 };
-// What parsing adds to an engine-v1 result: an empty priceNotes on each line.
+// What parsing adds: an empty priceNotes on any line saved without one (a row
+// from before the engine produced the field); a line that has it keeps it.
 const withDefaults = <T extends { lines: object[] }>(r: T) => ({
   ...r,
-  lines: r.lines.map((l) => ({ ...l, priceNotes: [] })),
+  lines: r.lines.map((l) => ({ priceNotes: [], ...l })),
 });
 const storeOf = (row: unknown): ReportStore => ({
   save: async () => {},
