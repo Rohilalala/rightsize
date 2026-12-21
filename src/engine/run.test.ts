@@ -387,6 +387,85 @@ test("real data: a 150,000-token summary is not moved to Haiku 5.5, whose band e
   expect(r.notes).toEqual([]);
 });
 
+test("a prefix under the recommended model's cache minimum gets no caching and a note", () => {
+  // 1,000 × 0.3 = 300 tokens: under mid's 400. Mid and the half routed to
+  // small (no caching) cost what they cost with no prefix: 160 + 16 = 176.
+  const line: WorkloadLine = {
+    ...base,
+    quality: "good_enough",
+    cachedPrefixShare: 0.3,
+  };
+  const r = runLine(line, fixtureData);
+  expect(r.recommendedModelId).toBe("mid");
+  expect(r.optimisedCost).toBeCloseTo(176, 6);
+  expect(r.savings.caching).toBe(0);
+  expect(r.notes).toContain(
+    "Mid caches only prefixes of at least 400 tokens, and this line's repeated prefix is 300, so no caching is counted for it.",
+  );
+  // The math trail shows no cache prices or hit rate for mid.
+  const last = r.math[r.math.length - 1].inputs;
+  expect(last["mid.caching"]).toBe("automatic");
+  expect(Object.keys(last).filter((k) => k.startsWith("mid.cache"))).toEqual(
+    [],
+  );
+  // No prefix, or a model with no caching: nothing to say.
+  const quiet: WorkloadLine[] = [
+    { ...line, cachedPrefixShare: 0 },
+    { ...line, quality: "cheapest" },
+  ];
+  for (const l of quiet)
+    expect(runLine(l, fixtureData).notes.join(" ")).not.toMatch(/prefix/);
+});
+
+test("an assumed cache minimum is named as assumed", () => {
+  const data: EngineData = {
+    ...fixtureData,
+    snapshot: {
+      ...fixtureData.snapshot,
+      models: fixtureData.snapshot.models.map((m) =>
+        m.id === "mid"
+          ? {
+              ...m,
+              caching: {
+                ...m.caching,
+                minPrefixTokens: 1_024,
+                minPrefixAssumed: true,
+              },
+            }
+          : m,
+      ),
+    },
+  };
+  const r = runLine(
+    { ...base, quality: "good_enough", cachedPrefixShare: 0.6 },
+    data,
+  );
+  expect(r.notes).toContain(
+    "Mid caches only prefixes of at least 1,024 tokens (assumed: none is published), and this line's repeated prefix is 600, so no caching is counted for it.",
+  );
+});
+
+test("real data: Gemini Neon gets no caching on a 480-token prefix, under its 4,096", () => {
+  const r = runLine(
+    {
+      ...base,
+      modelId: "gemini-4-neon",
+      requestsPerMonth: 2_000_000,
+      inputTokens: 800,
+      outputTokens: 50,
+      cachedPrefixShare: 0.6,
+    },
+    engineData,
+  );
+  // Uncached: 2,000,000 × (800 × 3 + 50 × 15) / 1M = 2,000,000 × $0.00315.
+  expect(r.currentCost).toBeCloseTo(6_300, 6);
+  expect(r.recommendedModelId).toBe("gemini-4-neon");
+  expect(r.optimisedCost).toBeCloseTo(6_300, 6);
+  expect(r.notes).toContain(
+    "Gemini Neon caches only prefixes of at least 4,096 tokens, and this line's repeated prefix is 480, so no caching is counted for it.",
+  );
+});
+
 test("a long prompt on a model with no price band gets no long-prompt note", () => {
   const r = runLine(long, fixtureData);
   expect(r.notes.join(" ")).not.toMatch(/100,000|base rate/);

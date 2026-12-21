@@ -1,5 +1,5 @@
 import type { EngineData } from "@/data/types";
-import type { Allocation } from "@/engine/cost";
+import { type Allocation, caches, prefixTokens } from "@/engine/cost";
 import type { Config, Lever, LineResult, MathStep } from "@/engine/run";
 import { ALLOWED_TIERS, modelOf, pastBand, tierOf } from "@/engine/select";
 import { TASK_WORDS, TIER_WORDS } from "@/schema/labels";
@@ -41,7 +41,7 @@ function accepts(quality: QualityReq) {
 }
 
 const PRICING =
-  " Cost = Σ over models of requests × share × per-request cost. Per-request list cost = (input tokens × input $/1M + output tokens × output $/1M) ÷ 1M. With batch on, the batchable share pays list × (1 − batch discount) and gets no caching. On the other requests, where caching applies, the cached prefix (input tokens × prefix share) pays hit rate × cache read $/1M + (1 − hit rate) × cache write $/1M; explicit caching is skipped if that costs more than list. Hit rate = 1 − e^(−real-time requests per month ÷ 2,592,000 × cache lifetime in seconds).";
+  " Cost = Σ over models of requests × share × per-request cost. Per-request list cost = (input tokens × input $/1M + output tokens × output $/1M) ÷ 1M. With batch on, the batchable share pays list × (1 − batch discount) and gets no caching. On the other requests, where caching applies, the cached prefix (input tokens × prefix share) pays hit rate × cache read $/1M + (1 − hit rate) × cache write $/1M; explicit caching is skipped if that costs more than list, and no caching applies to a prefix shorter than the model's minimum cacheable prefix. Hit rate = 1 − e^(−real-time requests per month ÷ 2,592,000 × cache lifetime in seconds).";
 const FORMULA: Record<MathStep["step"], string> = {
   baseline: `Today: the current model with the batch and caching used today.${PRICING}`,
   downgrade: `Every request moves to the recommended model, batch and caching unchanged; always applied.${PRICING}`,
@@ -80,7 +80,7 @@ function configInputs(
     put("outputPerM", m.outputPerM);
     put("batchDiscount", m.batchDiscount ?? "none");
     put("caching", kind);
-    if (kind === "automatic" || (kind === "explicit" && opts.explicitCaching)) {
+    if (caches(m, line, opts.explicitCaching)) {
       put("cacheReadPerM", readPerM ?? m.inputPerM);
       put("cacheWritePerM", writePerM ?? m.inputPerM);
       put("cacheTtlSeconds", ttlSeconds ?? 0);
@@ -195,6 +195,12 @@ export function notesFor(
   if (pastBand(cur, line))
     notes.push(
       `${cur.name} charges more for prompts over ${count(cur.longPromptAbove ?? 0)} input tokens, and this line's are ${count(line.inputTokens)}. The estimate prices them at its base rate, so today's cost for this line is understated, and so are its savings.`,
+    );
+  const prefix = prefixTokens(line);
+  const min = rec.caching.minPrefixTokens ?? 0;
+  if (prefix > 0 && rec.caching.kind !== "none" && prefix < min)
+    notes.push(
+      `${rec.name} caches only prefixes of at least ${count(min)} tokens${rec.caching.minPrefixAssumed ? " (assumed: none is published)" : ""}, and this line's repeated prefix is ${count(Math.floor(prefix))}, so no caching is counted for it.`,
     );
   for (const m of new Set([cur, rec]))
     if (m.retiresOn)

@@ -1,4 +1,4 @@
-import type { EngineData } from "@/data/types";
+import type { EngineData, ModelPrice } from "@/data/types";
 import type { WorkloadLine } from "@/schema/workload";
 
 export const SECONDS_PER_MONTH = 2_592_000; // 30 days
@@ -21,6 +21,22 @@ export function cacheHitRate(
   ttlSeconds: number,
 ): number {
   return 1 - Math.exp(-(requestsPerMonth / SECONDS_PER_MONTH) * ttlSeconds);
+}
+
+// The repeated prefix of one request, in tokens.
+export const prefixTokens = (line: WorkloadLine) =>
+  line.inputTokens * line.cachedPrefixShare;
+
+// Whether `m` caches this line's prefix: automatic caching always, explicit
+// only when switched on, and neither for a prefix under the model's minimum.
+export function caches(
+  m: ModelPrice,
+  line: WorkloadLine,
+  explicitCaching: boolean,
+): boolean {
+  const { kind, minPrefixTokens = 0 } = m.caching;
+  const on = kind === "automatic" || (kind === "explicit" && explicitCaching);
+  return on && prefixTokens(line) >= minPrefixTokens;
 }
 
 // Monthly USD for one line split across models. The only pricing math.
@@ -46,8 +62,8 @@ export function costOf(
     const realtime = requests * (1 - b);
     const { kind, readPerM, writePerM, ttlSeconds } = m.caching;
     let perRequest = list;
-    if (kind === "automatic" || (kind === "explicit" && opts.explicitCaching)) {
-      const prefix = inputTokens * line.cachedPrefixShare;
+    if (caches(m, line, opts.explicitCaching)) {
+      const prefix = prefixTokens(line);
       const h = cacheHitRate(realtime, ttlSeconds ?? 0);
       // kind !== "none" guarantees readPerM and ttlSeconds
       // (src/data/snapshot.test.ts); the fallbacks only keep the types honest.

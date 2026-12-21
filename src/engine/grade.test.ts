@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { engineData } from "@/data";
 import type { Tier } from "@/data/types";
 import { type EngineResult, flagsFor, runEngine } from "@/engine";
+import { type Allocation, type CostOptions, costOf } from "@/engine/cost";
 import { fixtureData } from "@/engine/fixture";
 import { letterFor } from "@/engine/grade";
 import { tolerance } from "@/engine/select";
@@ -162,12 +163,21 @@ test("thresholds: exactly $50 is not efficient, exactly $1,000 is not prominent"
   expect(flags(0, 1_000, "B").meterlineProminent).toBe(false);
 });
 
-// Line shapes for the sweep: a short prompt, then prompts past Haiku 5.5's
-// price band (100,000 input tokens) and past GPT-6.x's (272,000).
+// Line shapes for the sweep. Repeated prefixes of 1,000 tokens (under OpenAI's
+// and Google's cache minimums), 480 (under all but Mistral's 64, with explicit
+// caching on today) and 7,200 (over every minimum); then prompts past Haiku
+// 5.5's price band (100,000 input tokens) and past GPT-6.x's (272,000).
 const SHAPES = [
-  { inputTokens: 2_000, outputTokens: 300 },
-  { inputTokens: 150_000, outputTokens: 1_000 },
-  { inputTokens: 300_000, outputTokens: 1_000 },
+  { inputTokens: 2_000, outputTokens: 300, cachedPrefixShare: 0.5 },
+  {
+    inputTokens: 800,
+    outputTokens: 50,
+    cachedPrefixShare: 0.6,
+    usesCaching: true,
+  },
+  { inputTokens: 12_000, outputTokens: 500, cachedPrefixShare: 0.6 },
+  { inputTokens: 150_000, outputTokens: 1_000, cachedPrefixShare: 0.5 },
+  { inputTokens: 300_000, outputTokens: 1_000, cachedPrefixShare: 0.5 },
 ];
 
 test("real data: every model × task × quality runs cleanly", () => {
@@ -178,6 +188,17 @@ test("real data: every model × task × quality runs cleanly", () => {
   const pastBand = (modelId: string, line: WorkloadLine) =>
     line.inputTokens >
     (models.find((x) => x.id === modelId)?.longPromptAbove ?? Infinity);
+  // A line's cost with no caching on any model whose minimum the prefix
+  // misses: costOf sums its allocation entry by entry, and a prefix share of
+  // 0 caches nothing.
+  const capped = (line: WorkloadLine, alloc: Allocation[], o: CostOptions) =>
+    alloc.reduce((sum, a) => {
+      const min = models.find((x) => x.id === a.modelId)?.caching
+        .minPrefixTokens;
+      const short = line.inputTokens * line.cachedPrefixShare < (min ?? 0);
+      const l = short ? { ...line, cachedPrefixShare: 0 } : line;
+      return sum + costOf(l, [a], o, engineData);
+    }, 0);
   const rated = ["A", "B", "C"] as (Tier | undefined)[];
   const problems: string[] = [];
   let count = 0;
@@ -194,7 +215,6 @@ test("real data: every model × task × quality runs cleanly", () => {
             task,
             quality,
             requestsPerMonth: 1_000_000,
-            cachedPrefixShare: 0.5,
             batchableShare: 0.3,
           };
           count++;
@@ -232,6 +252,37 @@ test("real data: every model × task × quality runs cleanly", () => {
           for (const o of l.options)
             if (pastBand(o.modelId, line))
               problems.push(`${id}: offers ${o.modelId} past its price band`);
+          // No caching credit on a prefix under a model's minimum, today or
+          // in the final plan (its switches are on the last math step).
+          const today = {
+            batch: line.usesBatch,
+            explicitCaching: line.usesCaching,
+          };
+          if (
+            Math.abs(
+              l.currentCost -
+                capped(line, [{ modelId: m.id, share: 1 }], today),
+            ) > tolerance(l.currentCost)
+          )
+            problems.push(
+              `${id}: today's cost caches a prefix under the minimum`,
+            );
+          const last = l.math[l.math.length - 1].inputs;
+          const plan = {
+            batch: last.batch === "on",
+            explicitCaching: last.explicitCaching === "on",
+          };
+          const alloc = [
+            { modelId: rec, share: 1 - l.routedShare },
+            ...(routed === null
+              ? []
+              : [{ modelId: routed, share: l.routedShare }]),
+          ];
+          if (
+            Math.abs(l.optimisedCost - capped(line, alloc, plan)) >
+            tolerance(l.optimisedCost)
+          )
+            problems.push(`${id}: the plan caches a prefix under the minimum`);
           const { downgrade, routing, caching, batch } = l.savings;
           const gap = downgrade + routing + caching + batch;
           if (

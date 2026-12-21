@@ -91,6 +91,35 @@ test("hit rate counts only the allocation's non-batched requests", () => {
   ).toBeCloseTo(bigBatched + bigRealtime + small, 6);
 });
 
+// 2,592,000 requests a month with a 300 s lifetime: hit rate 1 − e^−300 ≈ 1.
+const busy = { ...base, requestsPerMonth: 2_592_000 };
+
+test("automatic caching needs a prefix of at least the model's minimum", () => {
+  const l = { ...busy, modelId: "mid" };
+  // 1,000 × 0.39 = 390 tokens, under mid's 400: list price,
+  // 2,592,000 × (1,000 × 2 + 200 × 6) / 1M = 8,294.40.
+  expect(
+    costOf({ ...l, cachedPrefixShare: 0.39 }, all("mid"), off, fixtureData),
+  ).toBeCloseTo(8_294.4, 6);
+  // Exactly 400 is cached: (600 × 2 + 400 × 0.5 + 200 × 6) / 1M = $0.0026
+  // a request, 6,739.20.
+  expect(
+    costOf({ ...l, cachedPrefixShare: 0.4 }, all("mid"), off, fixtureData),
+  ).toBeCloseTo(6_739.2, 6);
+});
+
+test("explicit caching needs a prefix of at least the model's minimum", () => {
+  const on = { batch: false, explicitCaching: true };
+  // 250 tokens, under big's 256: list, 2,592,000 × (10,000 + 6,000) / 1M.
+  expect(
+    costOf({ ...busy, cachedPrefixShare: 0.25 }, all("big"), on, fixtureData),
+  ).toBeCloseTo(41_472, 6);
+  // 300 tokens: (700 × 10 + 300 × 1 + 200 × 30) / 1M = $0.0133 a request.
+  expect(
+    costOf({ ...busy, cachedPrefixShare: 0.3 }, all("big"), on, fixtureData),
+  ).toBeCloseTo(34_473.6, 6);
+});
+
 test("an unknown model ID is a programming error", () => {
   expect(() => costOf(base, all("nope"), off, fixtureData)).toThrow("nope");
 });
