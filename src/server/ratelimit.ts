@@ -6,9 +6,13 @@
  *   over 1,500 ms, the request is blocked (the manual form still works).
  * - report creation: 20 per hour. Fails OPEN (allowed) on the same problems.
  * - lead form: 5 per hour. Fails OPEN.
- * - report emails, per recipient: 3 per day; and in total: 90 per day. Both
- *   fail CLOSED: an email that cannot be counted is not sent (the lead is
- *   still saved). The recipient's key is a SHA-256 digest, never the address.
+ * - report emails: 5 per day per client IP, 3 per day per recipient, and 90
+ *   per day in total, checked in that order. All fail CLOSED: an email that
+ *   cannot be counted is not sent (the lead is still saved). The recipient's
+ *   key is a SHA-256 digest, never the address.
+ *   Known limit (no CAPTCHA, by decision): a visitor with many IPs can still
+ *   use up the daily total; then report emails stop for the day, while leads
+ *   still save.
  *
  * Windows are checked one after another, shortest first, and checking stops
  * at the first refusal: a request refused per minute does not use up the
@@ -19,9 +23,11 @@ import { createHash } from "node:crypto";
 import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
 
-// Kinds keyed by the client's IP, and kinds keyed by something else.
+// The kinds checkLimit takes, one per request, keyed by the client's IP. The
+// email kinds are checked together by checkEmail.
 export type IpLimitKind = "intake" | "report" | "lead";
-export type LimitKind = IpLimitKind | "email_to" | "email_all";
+export type EmailLimitKind = "email_ip" | "email_to" | "email_all";
+export type LimitKind = IpLimitKind | EmailLimitKind;
 
 // Windows are listed shortest first; checkLimitWith checks them in this order.
 export const LIMITS_BY_KIND: Record<
@@ -37,6 +43,8 @@ export const LIMITS_BY_KIND: Record<
   },
   report: { windows: [{ requests: 20, seconds: 3_600 }], failClosed: false },
   lead: { windows: [{ requests: 5, seconds: 3_600 }], failClosed: false },
+  // One client cannot use up the daily total below on its own.
+  email_ip: { windows: [{ requests: 5, seconds: 86_400 }], failClosed: true },
   email_to: { windows: [{ requests: 3, seconds: 86_400 }], failClosed: true },
   // Everything this service sends in a day. Below a typical free
   // transactional-email allowance, so abuse cannot run up the plan or burn
@@ -136,6 +144,7 @@ function buildRealLimiters(): Record<LimitKind, Limiter[]> | null {
       intake: build("intake"),
       report: build("report"),
       lead: build("lead"),
+      email_ip: build("email_ip"),
       email_to: build("email_to"),
       email_all: build("email_all"),
     };
@@ -161,33 +170,51 @@ export async function checkLimit(
   return checkLimitWith(kind, ip, realLimiters?.[kind] ?? null);
 }
 
-// SHA-256 hex of the trimmed, lower-cased address, so neither the limiter's
-// key space nor a log ever holds an address. node:crypto: this app runs only
-// on the Node.js runtime (Cache Components does not allow a `runtime` export;
-// node_modules/next/dist/docs/app/api-reference/file-conventions/route-segment-config/runtime.md).
-export function recipientKey(to: string): string {
-  return createHash("sha256").update(to.trim().toLowerCase()).digest("hex");
+// The mailbox an address reaches, for the limiter key only (the lead keeps
+// the address as typed, lower-cased): sub-addressing goes (everything from the
+// first "+" in the local part), and for Gmail dots in the local part go too
+// and googlemail.com is gmail.com. Otherwise each variant would get its own
+// per-recipient allowance.
+function mailbox(to: string): string {
+  const email = to.trim().toLowerCase();
+  const at = email.lastIndexOf("@");
+  let local = email.slice(0, at).split("+")[0] ?? "";
+  let domain = email.slice(at + 1);
+  if (domain === "googlemail.com") domain = "gmail.com";
+  if (domain === "gmail.com") local = local.replaceAll(".", "");
+  return `${local}@${domain}`;
 }
 
-// May a report email go to `to`? The recipient's limit first, then the daily
-// total, stopping at the first refusal, so a refused recipient uses none of
-// the total. Both fail closed.
+// SHA-256 hex of that mailbox, so neither the limiter's key space nor a log
+// ever holds an address. node:crypto: this app runs only on the Node.js
+// runtime (Cache Components does not allow a `runtime` export;
+// node_modules/next/dist/docs/app/api-reference/file-conventions/route-segment-config/runtime.md).
+export function recipientKey(to: string): string {
+  return createHash("sha256").update(mailbox(to)).digest("hex");
+}
+
+// May a report email go to `to`, asked for from `ip`? The client's limit,
+// then the recipient's, then the daily total, strictly one after another, so
+// a refusal never spends a later counter. All fail closed.
 export async function checkEmailWith(
   to: string,
-  limiters: Pick<Record<LimitKind, Limiter[]>, "email_to" | "email_all"> | null,
+  ip: string,
+  limiters: { [K in EmailLimitKind]?: Limiter[] | null } | null,
 ): Promise<boolean> {
   return (
+    (await checkLimitWith("email_ip", ip, limiters?.email_ip ?? null)) &&
     (await checkLimitWith(
       "email_to",
       recipientKey(to),
       limiters?.email_to ?? null,
-    )) && checkLimitWith("email_all", "all", limiters?.email_all ?? null)
+    )) &&
+    checkLimitWith("email_all", "all", limiters?.email_all ?? null)
   );
 }
 
-export async function checkEmail(to: string): Promise<boolean> {
+export async function checkEmail(to: string, ip: string): Promise<boolean> {
   if (realLimiters === undefined) realLimiters = buildRealLimiters();
-  return checkEmailWith(to, realLimiters);
+  return checkEmailWith(to, ip, realLimiters);
 }
 
 // On Vercel the platform sets x-forwarded-for and overwrites any value the

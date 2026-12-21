@@ -1,4 +1,5 @@
 import "server-only";
+import { and, eq, sql } from "drizzle-orm";
 import { type Lead, leadSchema } from "@/schema/workload";
 import { db } from "@/server/db/client";
 import { leads } from "@/server/db/schema";
@@ -8,8 +9,11 @@ export type StoredLead = Omit<Lead, "website">;
 
 // A store never lets a driver or Drizzle error out: it throws a fixed Error.
 export interface LeadStore {
-  // "exists" when the unique index already holds (reportId, email, kind).
-  save(lead: StoredLead): Promise<"created" | "exists">;
+  // Inserts the lead unless (reportId, email, kind) is already stored, and
+  // returns that row: its ID, and whether its report email was sent.
+  save(lead: StoredLead): Promise<{ id: string; emailed: boolean }>;
+  // Records that the email provider accepted this row's report email.
+  markEmailed(id: string): Promise<void>;
 }
 
 export type SaveLeadResult =
@@ -20,7 +24,7 @@ export interface SaveLeadDeps {
   store: LeadStore;
   allow: () => Promise<boolean>;
   reportExists: (id: string) => Promise<boolean>;
-  // The per-recipient and daily send limits; false or a throw means no email.
+  // The send limits (client, recipient, daily); false or a throw: no email.
   allowEmail: (to: string) => Promise<boolean>;
   sendEmail: (
     to: string,
@@ -77,15 +81,22 @@ export async function saveLeadWith(
     // A lead always belongs to a real report; a malformed ID is never looked up.
     if (!isReportId(lead.reportId) || !(await deps.reportExists(lead.reportId)))
       return INVALID;
-    // A repeat submission is stored once and emailed once.
-    if ((await deps.store.save(lead)) === "exists")
-      return { ok: true, emailed: false };
+    // A repeat submission is stored once. Its email is sent once: a repeat
+    // tries again only if the email never went out.
+    const row = await deps.store.save(lead);
+    if (row.emailed) return { ok: true, emailed: false };
+    // ponytail: no claim-before-send, so two simultaneous submits of an
+    // unsent lead can both send; the per-recipient limit (3 a day) bounds it.
+    // Claim with `update … set emailed_at … where emailed_at is null
+    // returning` before sending if that ever matters.
     // The lead is saved; a refused limit or a failed email never turns that
     // into an error, and the visitor is not told which happened.
     let emailed = false;
     try {
-      if (await deps.allowEmail(lead.email))
+      if (await deps.allowEmail(lead.email)) {
         emailed = await deps.sendEmail(lead.email, lead.reportId, lead.kind);
+        if (emailed) await deps.store.markEmailed(row.id);
+      }
     } catch (e) {
       console.error("Report email failed", { name: nameOf(e) });
     }
@@ -99,28 +110,56 @@ export async function saveLeadWith(
 // Same rules as the report store (reports.ts): db() and the query inside the
 // try, log `{ name, code }` only (Drizzle's message holds the parameters: the
 // email and company), throw a fixed Error with no cause.
+function storeError(op: "save" | "update", e: unknown): Error {
+  const message = `Lead store ${op} failed`;
+  console.error(message, {
+    name: e instanceof Error ? e.name : typeof e,
+    code: sqlState(e),
+  });
+  return new Error(message);
+}
+
 export const leadStore: LeadStore = {
   async save(lead) {
     try {
       // `onConflictDoNothing` and `returning` (drizzle-orm
       // pg-core/query-builders/insert.d.ts): Postgres returns only rows the
       // insert wrote, so an empty result means the unique index already held
-      // this (report_id, email, kind).
-      const inserted = await db()
+      // this (report_id, email, kind); that row is then read.
+      const d = db();
+      const [created] = await d
         .insert(leads)
         .values(lead)
         .onConflictDoNothing({
           target: [leads.reportId, leads.email, leads.kind],
         })
         .returning({ id: leads.id });
-      return inserted.length > 0 ? "created" : "exists";
+      if (created) return { id: created.id, emailed: false };
+      const [existing] = await d
+        .select({ id: leads.id, emailedAt: leads.emailedAt })
+        .from(leads)
+        .where(
+          and(
+            eq(leads.reportId, lead.reportId),
+            eq(leads.email, lead.email),
+            eq(leads.kind, lead.kind),
+          ),
+        )
+        .limit(1);
+      if (!existing) throw new Error("conflicting lead not found");
+      return { id: existing.id, emailed: existing.emailedAt !== null };
     } catch (e) {
-      const message = "Lead store save failed";
-      console.error(message, {
-        name: e instanceof Error ? e.name : typeof e,
-        code: sqlState(e),
-      });
-      throw new Error(message);
+      throw storeError("save", e);
+    }
+  },
+  async markEmailed(id) {
+    try {
+      await db()
+        .update(leads)
+        .set({ emailedAt: sql`now()` })
+        .where(eq(leads.id, id));
+    } catch (e) {
+      throw storeError("update", e);
     }
   },
 };

@@ -44,6 +44,9 @@ export const leads = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
+    // Set only when the email provider accepted the report email; null
+    // means a repeat submission may try again.
+    emailedAt: timestamp("emailed_at", { withTimezone: true }),
   },
   (t) => [
     uniqueIndex("leads_report_email_kind").on(t.reportId, t.email, t.kind),

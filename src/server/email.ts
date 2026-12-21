@@ -23,13 +23,15 @@ export function reportEmail(p: {
   letter: Letter;
   score: number;
   annualSavings: number;
+  // The stored result's `flags.efficient`: the email takes the page's own
+  // verdict, so the two can never disagree.
+  efficient: boolean;
 }): { subject: string; html: string; text: string } {
-  const dollars = Math.round(p.annualSavings);
   const sentences = [
     `Your LLM spend gets a grade of ${p.letter}, with a score of ${p.score} out of 100.`,
-    dollars > 0
-      ? `About $${dollars.toLocaleString("en-US")} a year could be saved.`
-      : "There is nothing meaningful left to save today.",
+    p.efficient
+      ? "There is nothing meaningful left to save today."
+      : `About $${Math.round(p.annualSavings).toLocaleString("en-US")} a year could be saved.`,
   ];
   const after = [
     ...(p.kind === "price_alert"
@@ -63,22 +65,33 @@ export function reportEmail(p: {
   };
 }
 
-// The origin for links in emails. NEXT_PUBLIC_SITE_URL when it is an http(s)
-// URL; otherwise the request's Host header, but only when it names this
-// machine. A client sets its own Host (and X-Forwarded-Host) on a direct
-// request, so any other host would let anyone have us email a link to their
-// server; a loopback host only ever points at the reader's own machine.
-export function siteOrigin(
-  siteUrl: string | undefined,
-  host: string | null,
-): string | null {
-  try {
-    const url = new URL(siteUrl ?? "");
-    if (url.protocol === "https:" || url.protocol === "http:")
-      return url.origin;
-  } catch {
-    // Missing or not a URL: fall through.
+// The origin for links in emails, the first that applies:
+// 1. NEXT_PUBLIC_SITE_URL, when it is an http(s) URL;
+// 2. https:// + VERCEL_PROJECT_PRODUCTION_URL, a bare host the platform sets
+//    (Next's metadata fallback reads it the same way:
+//    node_modules/next/dist/lib/metadata/resolvers/resolve-url.js);
+// 3. the request's Host header, but only when it names this machine.
+// A client sets its own Host (and X-Forwarded-Host) on a direct request, so
+// any other host would let anyone have us email a link to their server; a
+// loopback host only ever points at the reader's own machine.
+export function siteOrigin(p: {
+  siteUrl?: string;
+  vercelHost?: string;
+  requestHost: string | null;
+}): string | null {
+  for (const candidate of [
+    p.siteUrl,
+    p.vercelHost && `https://${p.vercelHost}`,
+  ]) {
+    try {
+      const url = new URL(candidate || "");
+      if (url.protocol === "https:" || url.protocol === "http:")
+        return url.origin;
+    } catch {
+      // Missing or not a URL: try the next.
+    }
   }
+  const host = p.requestHost;
   return host && /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/i.test(host)
     ? `http://${host}`
     : null;

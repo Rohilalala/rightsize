@@ -1,5 +1,6 @@
 import { inspect } from "node:util";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { flagsFor } from "@/engine";
 
 // Next resolves `server-only` itself; Vitest cannot, so it is stubbed here.
 vi.mock("server-only", () => ({}));
@@ -35,6 +36,7 @@ const base = {
   letter: "B" as const,
   score: 82,
   annualSavings: 12_345.4,
+  efficient: false,
 };
 
 test("the save_report email, exactly", async () => {
@@ -70,19 +72,49 @@ test("the price_alert email, exactly", async () => {
 
 test.each([
   0, 0.4,
-])("annual savings of %s is nothing meaningful", async (annualSavings) => {
+])("an efficient result with annual savings of %s is nothing meaningful", async (annualSavings) => {
   const { reportEmail } = await load();
   const { text, html } = reportEmail({
     ...base,
     letter: "A",
     score: 100,
     annualSavings,
+    efficient: true,
   });
   expect(text).toContain(
     "Your LLM spend gets a grade of A, with a score of 100 out of 100.\n\nThere is nothing meaningful left to save today.\n\n",
   );
   expect(html).toContain("There is nothing meaningful left to save today.");
   expect(text).not.toContain("$");
+});
+
+// The email follows the engine's own flag, so it can never contradict the page.
+test("$30 a month at grade B is the engine's efficient case, and the email says so", async () => {
+  const { reportEmail } = await load();
+  const { efficient } = flagsFor(
+    { monthlySavings: 30, meterlineSaving: 0 },
+    "B",
+  );
+  expect(efficient).toBe(true);
+  const { text } = reportEmail({
+    ...base,
+    letter: "B",
+    annualSavings: 360,
+    efficient,
+  });
+  expect(text).toContain("There is nothing meaningful left to save today.");
+  expect(text).not.toContain("$360");
+});
+
+test("a result the engine does not call efficient states the savings", async () => {
+  const { reportEmail } = await load();
+  const { efficient } = flagsFor(
+    { monthlySavings: 600, meterlineSaving: 0 },
+    "C",
+  );
+  expect(efficient).toBe(false);
+  const { text } = reportEmail({ ...base, annualSavings: 7_200, efficient });
+  expect(text).toContain("About $7,200 a year could be saved.");
 });
 
 test("a large figure is whole dollars with thousands separators", async () => {
@@ -119,25 +151,49 @@ test("a quote or angle bracket in the URL cannot leave the href attribute", asyn
   expect(html.match(/<a /g)).toHaveLength(1);
 });
 
+const VERCEL = "rightsize.vercel.app";
 test.each([
-  ["https://rightsize.example", "evil.example", "https://rightsize.example"],
-  ["https://rightsize.example/app/", null, "https://rightsize.example"],
-  ["http://localhost:3000", "evil.example", "http://localhost:3000"],
-  [undefined, "localhost:3000", "http://localhost:3000"],
-  [undefined, "127.0.0.1:3441", "http://127.0.0.1:3441"],
-  [undefined, "[::1]:3000", "http://[::1]:3000"],
-  [undefined, "LOCALHOST", "http://LOCALHOST"],
-  [undefined, "evil.example", null],
-  [undefined, "localhost.evil.example", null],
-  [undefined, "localhost@evil.example", null],
-  [undefined, "localhost:3000/evil", null],
-  [undefined, null, null],
-  ["", "evil.example", null],
-  ["not a url", "evil.example", null],
-  ["javascript:alert(1)", "evil.example", null],
-])("siteOrigin(%j, %j) is %j", async (siteUrl, host, expected) => {
+  [
+    { siteUrl: "https://rightsize.example", requestHost: "evil.example" },
+    "https://rightsize.example",
+  ],
+  [
+    { siteUrl: "https://rightsize.example/app/", requestHost: null },
+    "https://rightsize.example",
+  ],
+  [
+    {
+      siteUrl: "https://rightsize.example",
+      vercelHost: VERCEL,
+      requestHost: null,
+    },
+    "https://rightsize.example",
+  ],
+  [
+    { siteUrl: "http://localhost:3000", requestHost: "evil.example" },
+    "http://localhost:3000",
+  ],
+  [{ vercelHost: VERCEL, requestHost: "evil.example" }, `https://${VERCEL}`],
+  [
+    { siteUrl: "", vercelHost: VERCEL, requestHost: "localhost:3000" },
+    `https://${VERCEL}`,
+  ],
+  [{ vercelHost: "not a host/", requestHost: "evil.example" }, null],
+  [{ requestHost: "localhost:3000" }, "http://localhost:3000"],
+  [{ requestHost: "127.0.0.1:3441" }, "http://127.0.0.1:3441"],
+  [{ requestHost: "[::1]:3000" }, "http://[::1]:3000"],
+  [{ requestHost: "LOCALHOST" }, "http://LOCALHOST"],
+  [{ requestHost: "evil.example" }, null],
+  [{ requestHost: "localhost.evil.example" }, null],
+  [{ requestHost: "localhost@evil.example" }, null],
+  [{ requestHost: "localhost:3000/evil" }, null],
+  [{ requestHost: null }, null],
+  [{ siteUrl: "", requestHost: "evil.example" }, null],
+  [{ siteUrl: "not a url", requestHost: "evil.example" }, null],
+  [{ siteUrl: "javascript:alert(1)", requestHost: "evil.example" }, null],
+] as const)("siteOrigin(%j) is %j", async (p, expected) => {
   const { siteOrigin } = await load();
-  expect(siteOrigin(siteUrl, host)).toBe(expected);
+  expect(siteOrigin(p)).toBe(expected);
 });
 
 const TO = "reader@example.com";

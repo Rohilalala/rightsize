@@ -30,24 +30,28 @@ export async function saveLead(input: unknown): Promise<SaveLeadResult> {
     // ponytail: the report is read twice (here and in sendEmail); pass it
     // through if lead volume ever makes that matter.
     reportExists: async (id) => (await getReport(id)) !== null,
-    allowEmail: checkEmail,
+    allowEmail: (to) => checkEmail(to, clientIp(requestHeaders)),
     sendEmail: async (to, id, kind) => {
       const report = await getReport(id);
       // NEXT_PUBLIC_SITE_URL is inlined at build time, on the server too.
-      const origin = siteOrigin(
-        process.env.NEXT_PUBLIC_SITE_URL,
-        requestHeaders.get("host"),
-      );
+      const origin = siteOrigin({
+        siteUrl: process.env.NEXT_PUBLIC_SITE_URL,
+        vercelHost: process.env.VERCEL_PROJECT_PRODUCTION_URL,
+        requestHost: requestHeaders.get("host"),
+      });
       if (!origin)
-        console.error("NEXT_PUBLIC_SITE_URL is not set: no report email.");
+        console.error(
+          "Neither NEXT_PUBLIC_SITE_URL nor VERCEL_PROJECT_PRODUCTION_URL is set: no report email.",
+        );
       if (!report || !origin) return false;
-      const { grade, totals } = report.result;
+      const { grade, totals, flags } = report.result;
       return sendReportEmail(to, {
         reportUrl: `${origin}/r/${id}`,
         kind,
         letter: grade.letter,
         score: grade.score,
         annualSavings: totals.annualSavings,
+        efficient: flags.efficient,
       });
     },
   });
