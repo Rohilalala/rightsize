@@ -6,6 +6,8 @@ import { engineData } from "@/data";
 import { runEngine } from "@/engine";
 import type { Workload } from "@/schema/workload";
 import { db } from "@/server/db/client";
+// Frozen: a real stored report from engine version 1. Never regenerate it.
+import storedV1 from "@/server/fixtures/stored-result-v1.json";
 import {
   getReport,
   isReportId,
@@ -53,6 +55,11 @@ const stored: StoredReport = {
   result: runEngine(workload, engineData),
   createdAt: new Date("2026-12-21T00:00:00Z"),
 };
+// What parsing adds to an engine-v1 result: an empty priceNotes on each line.
+const withDefaults = <T extends { lines: object[] }>(r: T) => ({
+  ...r,
+  lines: r.lines.map((l) => ({ ...l, priceNotes: [] })),
+});
 const storeOf = (row: unknown): ReportStore => ({
   save: async () => {},
   // A database row is untrusted; tests hand back whatever shape they need.
@@ -107,10 +114,32 @@ test("a malformed ID resolves to null without calling the store", async () => {
   await expect(getReport("", untouchable)).resolves.toBeNull();
 });
 
-test("a valid stored report comes back as it was saved", async () => {
-  await expect(getReport(newReportId(), storeOf(stored))).resolves.toEqual(
-    stored,
-  );
+test("a valid stored report comes back as it was saved, plus defaults", async () => {
+  await expect(getReport(newReportId(), storeOf(stored))).resolves.toEqual({
+    ...stored,
+    result: withDefaults(stored.result),
+  });
+});
+
+// A permanent report URL must keep loading, whatever the engine gains later.
+test("the frozen v1 report still loads, with priceNotes on every line", async () => {
+  const row = { ...storedV1, createdAt: new Date("2026-12-21T00:00:00Z") };
+  const got = await getReport(newReportId(), storeOf(row));
+  expect(got).not.toBeNull();
+  expect(got?.workload).toEqual(storedV1.workload);
+  expect(got?.result.lines).toHaveLength(storedV1.result.lines.length);
+  for (const l of got?.result.lines ?? [])
+    expect(l).toHaveProperty("priceNotes", expect.any(Array));
+});
+
+test("a stored number that is null (JSON's NaN or Infinity) is not found", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const result = structuredClone(stored.result) as unknown as {
+    totals: Record<string, unknown>;
+  };
+  result.totals.current = null;
+  const row = { ...stored, result };
+  await expect(getReport(newReportId(), storeOf(row))).resolves.toBeNull();
 });
 
 test("getReport returns the parsed row, not the raw one", async () => {
@@ -123,7 +152,7 @@ test("getReport returns the parsed row, not the raw one", async () => {
   const got = await getReport(newReportId(), storeOf(row));
   expect(got?.workload).toEqual(workload); // unknown workload keys stripped
   expect(got?.result).not.toBe(row.result);
-  expect(got?.result).toEqual(row.result); // a newer engine's extra key is kept
+  expect(got?.result).toEqual(withDefaults(row.result)); // extra key kept
 });
 
 test("a missing report is null", async () => {
@@ -239,5 +268,32 @@ test.each([
   expect(log).toHaveBeenCalledWith("Report store save failed", {
     name: "Error", // DrizzleQueryError does not set its own name
     code,
+  });
+});
+
+test.each([
+  "read",
+  "save",
+] as const)("a client that fails to start is a fixed %s error with nothing echoed", async (op) => {
+  const id = newReportId();
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.mocked(db).mockImplementationOnce(() => {
+    throw new Error(`channel_binding ${SECRET} is not supported`);
+  });
+  const thrown = await thrownBy(() =>
+    op === "read"
+      ? reportStore.get(id)
+      : reportStore.save(id, workload, stored.result),
+  );
+  expect(thrown).toEqual(new Error(`Report store ${op} failed`));
+  expect(thrown).not.toHaveProperty("cause");
+  const seen = inspect([thrown, log.mock.calls], {
+    showHidden: true,
+    depth: null,
+  });
+  expect(seen).not.toContain(SECRET);
+  expect(log).toHaveBeenCalledWith(`Report store ${op} failed`, {
+    name: "Error",
+    code: undefined,
   });
 });

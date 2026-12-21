@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { z } from "zod";
 import { engineData } from "@/data";
-import { runEngine } from "@/engine";
+import { type EngineResult, type LineResult, runEngine } from "@/engine";
 import type { Workload, WorkloadLine } from "@/schema/workload";
 import { resultSchema } from "@/server/result-schema";
 
@@ -95,10 +95,12 @@ describe.each(levels)("%s", (_, path, schema) => {
   });
 });
 
+// null is how JSON stores NaN and Infinity.
 test.each([
   Number.NaN,
   Number.POSITIVE_INFINITY,
   Number.NEGATIVE_INFINITY,
+  null,
 ])("a number that is %s fails", (n) => {
   for (const path of [
     ["totals", "current"],
@@ -116,13 +118,31 @@ test("unknown keys from a newer engine are kept", () => {
   at(r, []).addedLater = 1;
   at(r, ["lines", 0]).addedLater = 2;
   const parsed = resultSchema.parse(r);
-  expect(parsed).toEqual(r);
+  expect(parsed).toMatchObject(r);
+  expect(parsed.addedLater).toBe(1);
+  expect(parsed.lines[0].addedLater).toBe(2);
 });
 
-test("priceNotes on a line is optional but must be strings", () => {
+test("a line without priceNotes parses with an empty list; a non-list fails", () => {
   const r = structuredClone(result);
+  delete at(r, ["lines", 0]).priceNotes;
+  expect(resultSchema.parse(r).lines[0].priceNotes).toEqual([]);
   at(r, ["lines", 0]).priceNotes = ["Price changed on 2026-12-20"];
-  expect(passes(r)).toBe(true);
+  expect(resultSchema.parse(r).lines[0].priceNotes).toEqual([
+    "Price changed on 2026-12-20",
+  ]);
   at(r, ["lines", 0]).priceNotes = "not a list";
   expect(passes(r)).toBe(false);
+});
+
+// Compile-time: the parsed output is an EngineResult today, and still is once
+// the engine makes priceNotes a required string[] on every line.
+type WithPriceNotes = Omit<EngineResult, "lines"> & {
+  lines: (LineResult & { priceNotes: string[] })[];
+};
+test("the parsed output fits the engine type with and without priceNotes", () => {
+  const today: EngineResult = resultSchema.parse(result);
+  const later: WithPriceNotes = resultSchema.parse(result);
+  expect(later.lines.every((l) => Array.isArray(l.priceNotes))).toBe(true);
+  expect(today.lines).toHaveLength(later.lines.length);
 });

@@ -1,7 +1,17 @@
 import { inspect } from "node:util";
 import postgres from "postgres";
-import { expect, test } from "vitest";
-import { sslFor } from "@/server/db/tls";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { drizzleCredentials, sslFor } from "@/server/db/tls";
+
+// postgres.js reads PGHOST, PGSSLMODE, PGSSL and other PG* variables; the
+// developer's shell must not change what driver() reports.
+beforeEach(() => {
+  for (const key of Object.keys(process.env))
+    if (key.startsWith("PG")) vi.stubEnv(key, undefined);
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 const PEM = "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----";
 const OPT_IN = { DATABASE_TLS_ALLOW_UNVERIFIED: "true" };
@@ -159,8 +169,50 @@ test.each([
 });
 
 test.each([
-  "verify-full",
-  "verify-ca",
-])("PGSSLMODE=%s overrides the opt-in", (mode) => {
-  expect(sslFor(REMOTE, { ...OPT_IN, PGSSLMODE: mode })).toBe("verify-full");
+  "PGSSLMODE",
+  "PGSSL",
+])("%s asking for verification overrides the opt-in", (name) => {
+  for (const mode of ["verify-full", "verify-ca"])
+    expect(sslFor(REMOTE, { ...OPT_IN, [name]: mode })).toBe("verify-full");
+  expect(sslFor(REMOTE, { ...OPT_IN, [name]: "require" })).toBe("require");
+});
+
+// postgres.js keeps the last of a repeated parameter; any occurrence that asks
+// for verification is enough here.
+test.each([
+  "sslmode=verify-full&sslmode=require",
+  "sslmode=require&sslmode=verify-full",
+  "ssl=verify-full&ssl=require",
+  "ssl=require&ssl=true",
+])("a repeated parameter (%s) that asks for verification once wins", (q) => {
+  expect(sslFor(`${REMOTE}?${q}`, OPT_IN)).toBe("verify-full");
+});
+
+test("drizzle-kit gets a local URL whole and a remote one split with TLS", () => {
+  const local = url("u", "localhost:5432/db");
+  expect(drizzleCredentials(local, {})).toEqual({ url: local });
+  const remote = url("app%2Fuser", "db.example.com:6543/my%20db");
+  expect(drizzleCredentials(remote, {})).toEqual({
+    host: "db.example.com",
+    port: 6543,
+    user: "app/user",
+    password: undefined,
+    database: "my db",
+    ssl: "verify-full",
+  });
+});
+
+test("a stray % in the user or password is rejected without echoing it", () => {
+  for (const userinfo of [`${MARK}%`, `u:${MARK}%zz`]) {
+    let thrown: unknown;
+    try {
+      drizzleCredentials(url(userinfo, "db.example.com/db"), {});
+    } catch (e) {
+      thrown = e;
+    }
+    expect(thrown).toEqual(INVALID);
+    expect(inspect(thrown, { showHidden: true, depth: null })).not.toContain(
+      MARK,
+    );
+  }
 });

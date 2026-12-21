@@ -1,0 +1,640 @@
+{
+  "workload": {
+    "lines": [
+      {
+        "id": "8f14e45f-ceea-467f-a0e6-2b6a1c3d9e01",
+        "label": "Support bot",
+        "modelId": "gpt-4o",
+        "requestsPerMonth": 300000,
+        "inputTokens": 1500,
+        "outputTokens": 300,
+        "task": "chat",
+        "quality": "good_enough",
+        "cachedPrefixShare": 0.6,
+        "batchableShare": 0,
+        "usesCaching": false,
+        "usesBatch": false
+      },
+      {
+        "id": "c9f0f895-fb98-4b91-9d2c-7a1e5b3f6c02",
+        "label": "Nightly summaries",
+        "modelId": "claude-sonnet-4-6",
+        "requestsPerMonth": 50000,
+        "inputTokens": 6000,
+        "outputTokens": 500,
+        "task": "summarisation",
+        "quality": "good_enough",
+        "cachedPrefixShare": 0.2,
+        "batchableShare": 1,
+        "usesCaching": false,
+        "usesBatch": false
+      }
+    ]
+  },
+  "result": {
+    "snapshotId": "2026-12-20",
+    "engineVersion": "1",
+    "lines": [
+      {
+        "lineId": "8f14e45f-ceea-467f-a0e6-2b6a1c3d9e01",
+        "currentModelId": "gpt-4o",
+        "recommendedModelId": "deepseek-v4-pro",
+        "routedModelId": "gpt-6-luna",
+        "routedShare": 0.25,
+        "currentCost": 1687.5000000000002,
+        "optimisedCost": 470.8350000012663,
+        "meterlineSaving": 94.16700000025327,
+        "costEntering": {
+          "downgrade": 1687.5000000000002,
+          "routing": 605.8800000000002,
+          "caching": 470.8350000012663,
+          "batch": 470.8350000012663
+        },
+        "math": [
+          {
+            "step": "baseline",
+            "formula": "Today: the current model with the batch and caching used today. Cost = Σ over models of requests × share × per-request cost. Per-request list cost = (input tokens × input $/1M + output tokens × output $/1M) ÷ 1M. With batch on, the batchable share pays list × (1 − batch discount) and gets no caching. On the other requests, where caching applies, the cached prefix (input tokens × prefix share) pays hit rate × cache read $/1M + (1 − hit rate) × cache write $/1M; explicit caching is skipped if that costs more than list. Hit rate = 1 − e^(−real-time requests per month ÷ 2,592,000 × cache lifetime in seconds).",
+            "inputs": {
+              "requestsPerMonth": 300000,
+              "inputTokens": 1500,
+              "outputTokens": 300,
+              "batch": "off",
+              "batchableShare": 0,
+              "explicitCaching": "off",
+              "cachedPrefixShare": 0.6,
+              "gpt-4o.share": 1,
+              "gpt-4o.inputPerM": 2.5,
+              "gpt-4o.outputPerM": 10,
+              "gpt-4o.batchDiscount": 0.5,
+              "gpt-4o.caching": "automatic",
+              "gpt-4o.cacheReadPerM": 1.25,
+              "gpt-4o.cacheWritePerM": 2.5,
+              "gpt-4o.cacheTtlSeconds": 300,
+              "gpt-4o.cacheHitRate": 0.9999999999999992,
+              "cost": 1687.5000000000002
+            },
+            "sourceUrls": [
+              "https://developers.openai.com/api/docs/models/gpt-4o",
+              "https://developers.openai.com/api/docs/guides/prompt-caching",
+              "https://developers.openai.com/api/docs/guides/batch"
+            ],
+            "checkedOn": "2026-12-20"
+          },
+          {
+            "step": "downgrade",
+            "formula": "Every request moves to the recommended model, batch and caching unchanged; always applied. Cost = Σ over models of requests × share × per-request cost. Per-request list cost = (input tokens × input $/1M + output tokens × output $/1M) ÷ 1M. With batch on, the batchable share pays list × (1 − batch discount) and gets no caching. On the other requests, where caching applies, the cached prefix (input tokens × prefix share) pays hit rate × cache read $/1M + (1 − hit rate) × cache write $/1M; explicit caching is skipped if that costs more than list. Hit rate = 1 − e^(−real-time requests per month ÷ 2,592,000 × cache lifetime in seconds).",
+            "inputs": {
+              "requestsPerMonth": 300000,
+              "inputTokens": 1500,
+              "outputTokens": 300,
+              "batch": "off",
+              "batchableShare": 0,
+              "explicitCaching": "off",
+              "cachedPrefixShare": 0.6,
+              "deepseek-v4-pro.share": 1,
+              "deepseek-v4-pro.inputPerM": 1.32,
+              "deepseek-v4-pro.outputPerM": 3.96,
+              "deepseek-v4-pro.batchDiscount": "none",
+              "deepseek-v4-pro.caching": "automatic",
+              "deepseek-v4-pro.cacheReadPerM": 0.044,
+              "deepseek-v4-pro.cacheWritePerM": 1.32,
+              "deepseek-v4-pro.cacheTtlSeconds": 300,
+              "deepseek-v4-pro.cacheHitRate": 0.9999999999999992,
+              "costBefore": 1687.5000000000002,
+              "costIfApplied": 605.8800000000002,
+              "applied": "yes",
+              "cost": 605.8800000000002
+            },
+            "sourceUrls": [
+              "https://developers.openai.com/api/docs/models/gpt-4o",
+              "https://developers.openai.com/api/docs/guides/prompt-caching",
+              "https://developers.openai.com/api/docs/guides/batch",
+              "https://api-docs.deepseek.com/quick_start/pricing",
+              "https://api-docs.deepseek.com/guides/kv_cache/",
+              "https://arena.ai/leaderboard/text"
+            ],
+            "checkedOn": "2026-12-20"
+          },
+          {
+            "step": "routing",
+            "formula": "The routed share of requests moves to the routed model: the model rated tier A, B or C for the task that costs least on its own after every lever. Routing is kept only if the line ends cheaper with it, after caching and batch, than without it. Cost = Σ over models of requests × share × per-request cost. Per-request list cost = (input tokens × input $/1M + output tokens × output $/1M) ÷ 1M. With batch on, the batchable share pays list × (1 − batch discount) and gets no caching. On the other requests, where caching applies, the cached prefix (input tokens × prefix share) pays hit rate × cache read $/1M + (1 − hit rate) × cache write $/1M; explicit caching is skipped if that costs more than list. Hit rate = 1 − e^(−real-time requests per month ÷ 2,592,000 × cache lifetime in seconds).",
+            "inputs": {
+              "requestsPerMonth": 300000,
+              "inputTokens": 1500,
+              "outputTokens": 300,
+              "batch": "off",
+              "batchableShare": 0,
+              "explicitCaching": "off",
+              "cachedPrefixShare": 0.6,
+              "deepseek-v4-pro.share": 0.75,
+              "deepseek-v4-pro.inputPerM": 1.32,
+              "deepseek-v4-pro.outputPerM": 3.96,
+              "deepseek-v4-pro.batchDiscount": "none",
+              "deepseek-v4-pro.caching": "automatic",
+              "deepseek-v4-pro.cacheReadPerM": 0.044,
+              "deepseek-v4-pro.cacheWritePerM": 1.32,
+              "deepseek-v4-pro.cacheTtlSeconds": 300,
+              "deepseek-v4-pro.cacheHitRate": 0.9999999999950994,
+              "gpt-6-luna.share": 0.25,
+              "gpt-6-luna.inputPerM": 0.1,
+              "gpt-6-luna.outputPerM": 0.5,
+              "gpt-6-luna.batchDiscount": 0.5,
+              "gpt-6-luna.caching": "automatic",
+              "gpt-6-luna.cacheReadPerM": 0.01,
+              "gpt-6-luna.cacheWritePerM": 0.125,
+              "gpt-6-luna.cacheTtlSeconds": 1800,
+              "gpt-6-luna.cacheHitRate": 1,
+              "costBefore": 605.8800000000002,
+              "costIfApplied": 470.8350000012663,
+              "applied": "yes",
+              "cost": 470.8350000012663,
+              "finalCostWithRouting": 470.8350000012663,
+              "finalCostWithoutRouting": 605.8800000000002
+            },
+            "sourceUrls": [
+              "https://api-docs.deepseek.com/quick_start/pricing",
+              "https://api-docs.deepseek.com/guides/kv_cache/",
+              "https://developers.openai.com/api/docs/pricing",
+              "https://developers.openai.com/api/docs/guides/prompt-caching",
+              "https://developers.openai.com/api/docs/models/gpt-6-luna",
+              "https://arxiv.org/abs/2406.18665"
+            ],
+            "checkedOn": "2026-12-20"
+          },
+          {
+            "step": "caching",
+            "formula": "Explicit caching turned on; kept only if it lowers the cost. Weighed before batch because batched requests give up caching. Cost = Σ over models of requests × share × per-request cost. Per-request list cost = (input tokens × input $/1M + output tokens × output $/1M) ÷ 1M. With batch on, the batchable share pays list × (1 − batch discount) and gets no caching. On the other requests, where caching applies, the cached prefix (input tokens × prefix share) pays hit rate × cache read $/1M + (1 − hit rate) × cache write $/1M; explicit caching is skipped if that costs more than list. Hit rate = 1 − e^(−real-time requests per month ÷ 2,592,000 × cache lifetime in seconds).",
+            "inputs": {
+              "requestsPerMonth": 300000,
+              "inputTokens": 1500,
+              "outputTokens": 300,
+              "batch": "off",
+              "batchableShare": 0,
+              "explicitCaching": "on",
+              "cachedPrefixShare": 0.6,
+              "deepseek-v4-pro.share": 0.75,
+              "deepseek-v4-pro.inputPerM": 1.32,
+              "deepseek-v4-pro.outputPerM": 3.96,
+              "deepseek-v4-pro.batchDiscount": "none",
+              "deepseek-v4-pro.caching": "automatic",
+              "deepseek-v4-pro.cacheReadPerM": 0.044,
+              "deepseek-v4-pro.cacheWritePerM": 1.32,
+              "deepseek-v4-pro.cacheTtlSeconds": 300,
+              "deepseek-v4-pro.cacheHitRate": 0.9999999999950994,
+              "gpt-6-luna.share": 0.25,
+              "gpt-6-luna.inputPerM": 0.1,
+              "gpt-6-luna.outputPerM": 0.5,
+              "gpt-6-luna.batchDiscount": 0.5,
+              "gpt-6-luna.caching": "automatic",
+              "gpt-6-luna.cacheReadPerM": 0.01,
+              "gpt-6-luna.cacheWritePerM": 0.125,
+              "gpt-6-luna.cacheTtlSeconds": 1800,
+              "gpt-6-luna.cacheHitRate": 1,
+              "costBefore": 470.8350000012663,
+              "costIfApplied": 470.8350000012663,
+              "applied": "no",
+              "cost": 470.8350000012663
+            },
+            "sourceUrls": [
+              "https://api-docs.deepseek.com/quick_start/pricing",
+              "https://api-docs.deepseek.com/guides/kv_cache/",
+              "https://developers.openai.com/api/docs/pricing",
+              "https://developers.openai.com/api/docs/guides/prompt-caching",
+              "https://developers.openai.com/api/docs/models/gpt-6-luna"
+            ],
+            "checkedOn": "2026-12-20"
+          },
+          {
+            "step": "batch",
+            "formula": "The batchable share goes through the batch API; kept only if it lowers the cost that already includes caching. Cost = Σ over models of requests × share × per-request cost. Per-request list cost = (input tokens × input $/1M + output tokens × output $/1M) ÷ 1M. With batch on, the batchable share pays list × (1 − batch discount) and gets no caching. On the other requests, where caching applies, the cached prefix (input tokens × prefix share) pays hit rate × cache read $/1M + (1 − hit rate) × cache write $/1M; explicit caching is skipped if that costs more than list. Hit rate = 1 − e^(−real-time requests per month ÷ 2,592,000 × cache lifetime in seconds).",
+            "inputs": {
+              "requestsPerMonth": 300000,
+              "inputTokens": 1500,
+              "outputTokens": 300,
+              "batch": "on",
+              "batchableShare": 0,
+              "explicitCaching": "off",
+              "cachedPrefixShare": 0.6,
+              "deepseek-v4-pro.share": 0.75,
+              "deepseek-v4-pro.inputPerM": 1.32,
+              "deepseek-v4-pro.outputPerM": 3.96,
+              "deepseek-v4-pro.batchDiscount": "none",
+              "deepseek-v4-pro.caching": "automatic",
+              "deepseek-v4-pro.cacheReadPerM": 0.044,
+              "deepseek-v4-pro.cacheWritePerM": 1.32,
+              "deepseek-v4-pro.cacheTtlSeconds": 300,
+              "deepseek-v4-pro.cacheHitRate": 0.9999999999950994,
+              "gpt-6-luna.share": 0.25,
+              "gpt-6-luna.inputPerM": 0.1,
+              "gpt-6-luna.outputPerM": 0.5,
+              "gpt-6-luna.batchDiscount": 0.5,
+              "gpt-6-luna.caching": "automatic",
+              "gpt-6-luna.cacheReadPerM": 0.01,
+              "gpt-6-luna.cacheWritePerM": 0.125,
+              "gpt-6-luna.cacheTtlSeconds": 1800,
+              "gpt-6-luna.cacheHitRate": 1,
+              "costBefore": 470.8350000012663,
+              "costIfApplied": 470.8350000012663,
+              "applied": "no",
+              "cost": 470.8350000012663
+            },
+            "sourceUrls": [
+              "https://api-docs.deepseek.com/quick_start/pricing",
+              "https://api-docs.deepseek.com/guides/kv_cache/",
+              "https://developers.openai.com/api/docs/pricing",
+              "https://developers.openai.com/api/docs/guides/prompt-caching",
+              "https://developers.openai.com/api/docs/models/gpt-6-luna"
+            ],
+            "checkedOn": "2026-12-20"
+          },
+          {
+            "step": "meterline",
+            "formula": "Meterline saving = optimised cost × committed-capacity discount; cost = optimised cost − Meterline saving.",
+            "inputs": {
+              "requestsPerMonth": 300000,
+              "inputTokens": 1500,
+              "outputTokens": 300,
+              "batch": "off",
+              "batchableShare": 0,
+              "explicitCaching": "off",
+              "cachedPrefixShare": 0.6,
+              "deepseek-v4-pro.share": 0.75,
+              "deepseek-v4-pro.inputPerM": 1.32,
+              "deepseek-v4-pro.outputPerM": 3.96,
+              "deepseek-v4-pro.batchDiscount": "none",
+              "deepseek-v4-pro.caching": "automatic",
+              "deepseek-v4-pro.cacheReadPerM": 0.044,
+              "deepseek-v4-pro.cacheWritePerM": 1.32,
+              "deepseek-v4-pro.cacheTtlSeconds": 300,
+              "deepseek-v4-pro.cacheHitRate": 0.9999999999950994,
+              "gpt-6-luna.share": 0.25,
+              "gpt-6-luna.inputPerM": 0.1,
+              "gpt-6-luna.outputPerM": 0.5,
+              "gpt-6-luna.batchDiscount": 0.5,
+              "gpt-6-luna.caching": "automatic",
+              "gpt-6-luna.cacheReadPerM": 0.01,
+              "gpt-6-luna.cacheWritePerM": 0.125,
+              "gpt-6-luna.cacheTtlSeconds": 1800,
+              "gpt-6-luna.cacheHitRate": 1,
+              "optimisedCost": 470.8350000012663,
+              "meterlineDiscount": 0.2,
+              "meterlineSaving": 94.16700000025327,
+              "cost": 376.668000001013
+            },
+            "sourceUrls": [
+              "https://api-docs.deepseek.com/quick_start/pricing",
+              "https://api-docs.deepseek.com/guides/kv_cache/",
+              "https://developers.openai.com/api/docs/pricing",
+              "https://developers.openai.com/api/docs/guides/prompt-caching",
+              "https://developers.openai.com/api/docs/models/gpt-6-luna"
+            ],
+            "checkedOn": "2026-12-20"
+          }
+        ],
+        "savings": {
+          "downgrade": 1081.62,
+          "routing": 135.04499999873394,
+          "caching": 0,
+          "batch": 0
+        },
+        "reason": "Switch from GPT-4o to DeepSeek-V4-Pro, rated tier B for chat tasks, which meets the requirement; with the model switch and routing, this line costs 72% less.",
+        "notes": [
+          "GPT-4o has a provider-published shutdown date: 2027-01-14.",
+          "The docs give the cache lifetime only as typically 5 to 10 minutes of inactivity; 300 s is the lower bound.",
+          "Peak-hour rates (off-peak is half); cache lifetime not published, 300 s assumed (the shortest any provider documents)."
+        ],
+        "options": [
+          {
+            "modelId": "deepseek-v4-pro",
+            "monthlyCost": 470.8350000012663,
+            "tier": "B",
+            "tradeOff": "Different provider: a new SDK, API key, and rate limits to set up."
+          },
+          {
+            "modelId": "gpt-6.1-terra",
+            "monthlyCost": 499.05000000000007,
+            "tier": "B",
+            "tradeOff": "Same provider and SDK: only the model ID changes, so test quality on your own prompts first."
+          },
+          {
+            "modelId": "gemini-helium",
+            "monthlyCost": 740.3625000014141,
+            "tier": "B",
+            "tradeOff": "Different provider: a new SDK, API key, and rate limits to set up."
+          }
+        ]
+      },
+      {
+        "lineId": "c9f0f895-fb98-4b91-9d2c-7a1e5b3f6c02",
+        "currentModelId": "claude-sonnet-4-6",
+        "recommendedModelId": "gemini-helium",
+        "routedModelId": "claude-haiku-5-5",
+        "routedShare": 0.2,
+        "currentCost": 1275,
+        "optimisedCost": 259.25,
+        "meterlineSaving": 51.85,
+        "costEntering": {
+          "downgrade": 1275,
+          "routing": 552.2622333137238,
+          "caching": 450.7674726889329,
+          "batch": 450.12120665760483
+        },
+        "math": [
+          {
+            "step": "baseline",
+            "formula": "Today: the current model with the batch and caching used today. Cost = Σ over models of requests × share × per-request cost. Per-request list cost = (input tokens × input $/1M + output tokens × output $/1M) ÷ 1M. With batch on, the batchable share pays list × (1 − batch discount) and gets no caching. On the other requests, where caching applies, the cached prefix (input tokens × prefix share) pays hit rate × cache read $/1M + (1 − hit rate) × cache write $/1M; explicit caching is skipped if that costs more than list. Hit rate = 1 − e^(−real-time requests per month ÷ 2,592,000 × cache lifetime in seconds).",
+            "inputs": {
+              "requestsPerMonth": 50000,
+              "inputTokens": 6000,
+              "outputTokens": 500,
+              "batch": "off",
+              "batchableShare": 1,
+              "explicitCaching": "off",
+              "cachedPrefixShare": 0.2,
+              "claude-sonnet-4-6.share": 1,
+              "claude-sonnet-4-6.inputPerM": 3,
+              "claude-sonnet-4-6.outputPerM": 15,
+              "claude-sonnet-4-6.batchDiscount": 0.5,
+              "claude-sonnet-4-6.caching": "explicit",
+              "cost": 1275
+            },
+            "sourceUrls": [
+              "https://platform.claude.com/docs/en/about-claude/pricing#model-pricing",
+              "https://platform.claude.com/docs/en/build-with-claude/prompt-caching",
+              "https://platform.claude.com/docs/en/about-claude/pricing#batch-processing"
+            ],
+            "checkedOn": "2026-12-20"
+          },
+          {
+            "step": "downgrade",
+            "formula": "Every request moves to the recommended model, batch and caching unchanged; always applied. Cost = Σ over models of requests × share × per-request cost. Per-request list cost = (input tokens × input $/1M + output tokens × output $/1M) ÷ 1M. With batch on, the batchable share pays list × (1 − batch discount) and gets no caching. On the other requests, where caching applies, the cached prefix (input tokens × prefix share) pays hit rate × cache read $/1M + (1 − hit rate) × cache write $/1M; explicit caching is skipped if that costs more than list. Hit rate = 1 − e^(−real-time requests per month ÷ 2,592,000 × cache lifetime in seconds).",
+            "inputs": {
+              "requestsPerMonth": 50000,
+              "inputTokens": 6000,
+              "outputTokens": 500,
+              "batch": "off",
+              "batchableShare": 1,
+              "explicitCaching": "off",
+              "cachedPrefixShare": 0.2,
+              "gemini-helium.share": 1,
+              "gemini-helium.inputPerM": 1.5,
+              "gemini-helium.outputPerM": 7.5,
+              "gemini-helium.batchDiscount": 0.5,
+              "gemini-helium.caching": "automatic",
+              "gemini-helium.cacheReadPerM": 0.075,
+              "gemini-helium.cacheWritePerM": 1.5,
+              "gemini-helium.cacheTtlSeconds": 300,
+              "gemini-helium.cacheHitRate": 0.9969329436991379,
+              "costBefore": 1275,
+              "costIfApplied": 552.2622333137238,
+              "applied": "yes",
+              "cost": 552.2622333137238
+            },
+            "sourceUrls": [
+              "https://platform.claude.com/docs/en/about-claude/pricing#model-pricing",
+              "https://platform.claude.com/docs/en/build-with-claude/prompt-caching",
+              "https://platform.claude.com/docs/en/about-claude/pricing#batch-processing",
+              "https://aistudio.google.com/docs/pricing#gemini-helium",
+              "https://aistudio.google.com/docs/caching#implicit-caching",
+              "https://aistudio.google.com/docs/batch-api",
+              "https://artificialanalysis.ai/leaderboards/models"
+            ],
+            "checkedOn": "2026-12-20"
+          },
+          {
+            "step": "routing",
+            "formula": "The routed share of requests moves to the routed model: the model rated tier A, B or C for the task that costs least on its own after every lever. Routing is kept only if the line ends cheaper with it, after caching and batch, than without it. Cost = Σ over models of requests × share × per-request cost. Per-request list cost = (input tokens × input $/1M + output tokens × output $/1M) ÷ 1M. With batch on, the batchable share pays list × (1 − batch discount) and gets no caching. On the other requests, where caching applies, the cached prefix (input tokens × prefix share) pays hit rate × cache read $/1M + (1 − hit rate) × cache write $/1M; explicit caching is skipped if that costs more than list. Hit rate = 1 − e^(−real-time requests per month ÷ 2,592,000 × cache lifetime in seconds).",
+            "inputs": {
+              "requestsPerMonth": 50000,
+              "inputTokens": 6000,
+              "outputTokens": 500,
+              "batch": "off",
+              "batchableShare": 1,
+              "explicitCaching": "off",
+              "cachedPrefixShare": 0.2,
+              "gemini-helium.share": 0.8,
+              "gemini-helium.inputPerM": 1.5,
+              "gemini-helium.outputPerM": 7.5,
+              "gemini-helium.batchDiscount": 0.5,
+              "gemini-helium.caching": "automatic",
+              "gemini-helium.cacheReadPerM": 0.075,
+              "gemini-helium.cacheWritePerM": 1.5,
+              "gemini-helium.cacheTtlSeconds": 300,
+              "gemini-helium.cacheHitRate": 0.9902416273547822,
+              "claude-haiku-5-5.share": 0.2,
+              "claude-haiku-5-5.inputPerM": 0.1,
+              "claude-haiku-5-5.outputPerM": 0.5,
+              "claude-haiku-5-5.batchDiscount": 0.5,
+              "claude-haiku-5-5.caching": "explicit",
+              "costBefore": 552.2622333137238,
+              "costIfApplied": 450.7674726889329,
+              "applied": "yes",
+              "cost": 450.7674726889329,
+              "finalCostWithRouting": 259.25,
+              "finalCostWithoutRouting": 318.75
+            },
+            "sourceUrls": [
+              "https://aistudio.google.com/docs/pricing#gemini-helium",
+              "https://aistudio.google.com/docs/caching#implicit-caching",
+              "https://aistudio.google.com/docs/batch-api",
+              "https://platform.claude.com/docs/en/about-claude/pricing#model-pricing",
+              "https://platform.claude.com/docs/en/build-with-claude/prompt-caching",
+              "https://platform.claude.com/docs/en/about-claude/pricing#batch-processing",
+              "https://arxiv.org/abs/2406.18665"
+            ],
+            "checkedOn": "2026-12-20"
+          },
+          {
+            "step": "caching",
+            "formula": "Explicit caching turned on; kept only if it lowers the cost. Weighed before batch because batched requests give up caching. Cost = Σ over models of requests × share × per-request cost. Per-request list cost = (input tokens × input $/1M + output tokens × output $/1M) ÷ 1M. With batch on, the batchable share pays list × (1 − batch discount) and gets no caching. On the other requests, where caching applies, the cached prefix (input tokens × prefix share) pays hit rate × cache read $/1M + (1 − hit rate) × cache write $/1M; explicit caching is skipped if that costs more than list. Hit rate = 1 − e^(−real-time requests per month ÷ 2,592,000 × cache lifetime in seconds).",
+            "inputs": {
+              "requestsPerMonth": 50000,
+              "inputTokens": 6000,
+              "outputTokens": 500,
+              "batch": "off",
+              "batchableShare": 1,
+              "explicitCaching": "on",
+              "cachedPrefixShare": 0.2,
+              "gemini-helium.share": 0.8,
+              "gemini-helium.inputPerM": 1.5,
+              "gemini-helium.outputPerM": 7.5,
+              "gemini-helium.batchDiscount": 0.5,
+              "gemini-helium.caching": "automatic",
+              "gemini-helium.cacheReadPerM": 0.075,
+              "gemini-helium.cacheWritePerM": 1.5,
+              "gemini-helium.cacheTtlSeconds": 300,
+              "gemini-helium.cacheHitRate": 0.9902416273547822,
+              "claude-haiku-5-5.share": 0.2,
+              "claude-haiku-5-5.inputPerM": 0.1,
+              "claude-haiku-5-5.outputPerM": 0.5,
+              "claude-haiku-5-5.batchDiscount": 0.5,
+              "claude-haiku-5-5.caching": "explicit",
+              "claude-haiku-5-5.cacheReadPerM": 0.01,
+              "claude-haiku-5-5.cacheWritePerM": 0.125,
+              "claude-haiku-5-5.cacheTtlSeconds": 300,
+              "claude-haiku-5-5.cacheHitRate": 0.6857000227015086,
+              "costBefore": 450.7674726889329,
+              "costIfApplied": 450.12120665760483,
+              "applied": "yes",
+              "cost": 450.12120665760483
+            },
+            "sourceUrls": [
+              "https://aistudio.google.com/docs/pricing#gemini-helium",
+              "https://aistudio.google.com/docs/caching#implicit-caching",
+              "https://aistudio.google.com/docs/batch-api",
+              "https://platform.claude.com/docs/en/about-claude/pricing#model-pricing",
+              "https://platform.claude.com/docs/en/build-with-claude/prompt-caching",
+              "https://platform.claude.com/docs/en/about-claude/pricing#batch-processing"
+            ],
+            "checkedOn": "2026-12-20"
+          },
+          {
+            "step": "batch",
+            "formula": "The batchable share goes through the batch API; kept only if it lowers the cost that already includes caching. Cost = Σ over models of requests × share × per-request cost. Per-request list cost = (input tokens × input $/1M + output tokens × output $/1M) ÷ 1M. With batch on, the batchable share pays list × (1 − batch discount) and gets no caching. On the other requests, where caching applies, the cached prefix (input tokens × prefix share) pays hit rate × cache read $/1M + (1 − hit rate) × cache write $/1M; explicit caching is skipped if that costs more than list. Hit rate = 1 − e^(−real-time requests per month ÷ 2,592,000 × cache lifetime in seconds).",
+            "inputs": {
+              "requestsPerMonth": 50000,
+              "inputTokens": 6000,
+              "outputTokens": 500,
+              "batch": "on",
+              "batchableShare": 1,
+              "explicitCaching": "on",
+              "cachedPrefixShare": 0.2,
+              "gemini-helium.share": 0.8,
+              "gemini-helium.inputPerM": 1.5,
+              "gemini-helium.outputPerM": 7.5,
+              "gemini-helium.batchDiscount": 0.5,
+              "gemini-helium.caching": "automatic",
+              "gemini-helium.cacheReadPerM": 0.075,
+              "gemini-helium.cacheWritePerM": 1.5,
+              "gemini-helium.cacheTtlSeconds": 300,
+              "gemini-helium.cacheHitRate": 0,
+              "claude-haiku-5-5.share": 0.2,
+              "claude-haiku-5-5.inputPerM": 0.1,
+              "claude-haiku-5-5.outputPerM": 0.5,
+              "claude-haiku-5-5.batchDiscount": 0.5,
+              "claude-haiku-5-5.caching": "explicit",
+              "claude-haiku-5-5.cacheReadPerM": 0.01,
+              "claude-haiku-5-5.cacheWritePerM": 0.125,
+              "claude-haiku-5-5.cacheTtlSeconds": 300,
+              "claude-haiku-5-5.cacheHitRate": 0,
+              "costBefore": 450.12120665760483,
+              "costIfApplied": 259.25,
+              "applied": "yes",
+              "cost": 259.25
+            },
+            "sourceUrls": [
+              "https://aistudio.google.com/docs/pricing#gemini-helium",
+              "https://aistudio.google.com/docs/caching#implicit-caching",
+              "https://aistudio.google.com/docs/batch-api",
+              "https://platform.claude.com/docs/en/about-claude/pricing#model-pricing",
+              "https://platform.claude.com/docs/en/build-with-claude/prompt-caching",
+              "https://platform.claude.com/docs/en/about-claude/pricing#batch-processing"
+            ],
+            "checkedOn": "2026-12-20"
+          },
+          {
+            "step": "meterline",
+            "formula": "Meterline saving = optimised cost × committed-capacity discount; cost = optimised cost − Meterline saving.",
+            "inputs": {
+              "requestsPerMonth": 50000,
+              "inputTokens": 6000,
+              "outputTokens": 500,
+              "batch": "on",
+              "batchableShare": 1,
+              "explicitCaching": "on",
+              "cachedPrefixShare": 0.2,
+              "gemini-helium.share": 0.8,
+              "gemini-helium.inputPerM": 1.5,
+              "gemini-helium.outputPerM": 7.5,
+              "gemini-helium.batchDiscount": 0.5,
+              "gemini-helium.caching": "automatic",
+              "gemini-helium.cacheReadPerM": 0.075,
+              "gemini-helium.cacheWritePerM": 1.5,
+              "gemini-helium.cacheTtlSeconds": 300,
+              "gemini-helium.cacheHitRate": 0,
+              "claude-haiku-5-5.share": 0.2,
+              "claude-haiku-5-5.inputPerM": 0.1,
+              "claude-haiku-5-5.outputPerM": 0.5,
+              "claude-haiku-5-5.batchDiscount": 0.5,
+              "claude-haiku-5-5.caching": "explicit",
+              "claude-haiku-5-5.cacheReadPerM": 0.01,
+              "claude-haiku-5-5.cacheWritePerM": 0.125,
+              "claude-haiku-5-5.cacheTtlSeconds": 300,
+              "claude-haiku-5-5.cacheHitRate": 0,
+              "optimisedCost": 259.25,
+              "meterlineDiscount": 0.2,
+              "meterlineSaving": 51.85,
+              "cost": 207.4
+            },
+            "sourceUrls": [
+              "https://aistudio.google.com/docs/pricing#gemini-helium",
+              "https://aistudio.google.com/docs/caching#implicit-caching",
+              "https://aistudio.google.com/docs/batch-api",
+              "https://platform.claude.com/docs/en/about-claude/pricing#model-pricing",
+              "https://platform.claude.com/docs/en/build-with-claude/prompt-caching",
+              "https://platform.claude.com/docs/en/about-claude/pricing#batch-processing"
+            ],
+            "checkedOn": "2026-12-20"
+          }
+        ],
+        "savings": {
+          "downgrade": 722.7377666862762,
+          "routing": 101.49476062479084,
+          "caching": 0.6462660313280821,
+          "batch": 190.87120665760483
+        },
+        "reason": "Switch from Claude Sonnet 4.6 to Gemini Helium, rated tier B for summarisation tasks, which meets the requirement; with the model switch, routing, caching, and batch, this line costs 80% less.",
+        "notes": [
+          "Cache lifetime not published; 300 s assumed (the shortest any provider documents)."
+        ],
+        "options": [
+          {
+            "modelId": "gemini-helium",
+            "monthlyCost": 259.25,
+            "tier": "B",
+            "tradeOff": "Different provider: a new SDK, API key, and rate limits to set up."
+          },
+          {
+            "modelId": "gemini-4-neon",
+            "monthlyCost": 514.25,
+            "tier": "A",
+            "tradeOff": "Different provider: a new SDK, API key, and rate limits to set up."
+          },
+          {
+            "modelId": "gemini-4-carbon",
+            "monthlyCost": 684.25,
+            "tier": "A",
+            "tradeOff": "Different provider: a new SDK, API key, and rate limits to set up."
+          }
+        ]
+      }
+    ],
+    "totals": {
+      "current": 2962.5,
+      "optimised": 730.0850000012663,
+      "monthlySavings": 2232.414999998734,
+      "annualSavings": 26788.979999984807,
+      "meterlineSaving": 146.01700000025326,
+      "savings": {
+        "downgrade": 1804.3577666862761,
+        "routing": 236.53976062352478,
+        "caching": 0.6462660313280821,
+        "batch": 190.87120665760483
+      }
+    },
+    "grade": {
+      "score": 25,
+      "letter": "F",
+      "gauges": {
+        "downgrade": 0.39093408719450595,
+        "routing": 0.7957593171032822,
+        "caching": 0.9992987583578833,
+        "batch": 0.7927467068710413
+      }
+    },
+    "flags": {
+      "efficient": false,
+      "meterlineProminent": true
+    }
+  }
+}

@@ -61,34 +61,32 @@ function storeError(op: "read" | "save", e: unknown): Error {
 }
 
 export const reportStore: ReportStore = {
+  // db() is inside the try too: creating the client can throw with
+  // connection-string values in the message (channel_binding, sslrootcert).
   async save(id, workload, result) {
-    const query = db() // outside the try: its errors carry no data
-      .insert(reports)
-      .values({
+    try {
+      await db().insert(reports).values({
         id,
         workload,
         result,
         priceSnapshot: result.snapshotId,
         engineVersion: result.engineVersion,
       });
-    try {
-      await query;
     } catch (e) {
       throw storeError("save", e);
     }
   },
   async get(id) {
-    const query = db()
-      .select({
-        workload: reports.workload,
-        result: reports.result,
-        createdAt: reports.createdAt,
-      })
-      .from(reports)
-      .where(eq(reports.id, id))
-      .limit(1);
     try {
-      const [row] = await query;
+      const [row] = await db()
+        .select({
+          workload: reports.workload,
+          result: reports.result,
+          createdAt: reports.createdAt,
+        })
+        .from(reports)
+        .where(eq(reports.id, id))
+        .limit(1);
       return row ?? null;
     } catch (e) {
       throw storeError("read", e);

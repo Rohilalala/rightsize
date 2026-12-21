@@ -47,11 +47,13 @@ const line = z.looseObject({
   notes: z.array(z.string()),
   options: z.array(option),
   math: z.array(mathStep),
-  // Being added by another task; rows saved before it have none.
-  priceNotes: z.array(z.string()).optional(),
+  // Added after engine v1: rows saved before it have none and parse as [].
+  // A new field always gets a default, or old report URLs would 404.
+  priceNotes: z.array(z.string()).default([]),
 });
 
-// `satisfies` fails the build if the engine's type and this schema drift apart.
+// `satisfies` checks the parsed OUTPUT against the engine's type, so the build
+// fails if they drift apart; defaults make old rows fit a newer type.
 export const resultSchema = z.looseObject({
   snapshotId: z.string(),
   engineVersion: z.string(),

@@ -52,12 +52,43 @@ export function sslFor(
   // postgres.js connects to a `host` query parameter instead of the URL's host.
   if (LOCAL_URL.test(url) && !query.has("host")) return undefined;
   if (env.DATABASE_CA_CERT) return { ca: env.DATABASE_CA_CERT };
+  // Any occurrence of a repeated parameter counts (postgres.js keeps the
+  // last, src/index.js:513), and PGSSL is postgres.js's alias (:562).
   const configVerifies =
-    asksToVerify(query.get("sslmode")) ||
-    asksToVerify(query.get("ssl")) ||
+    query.getAll("sslmode").some(asksToVerify) ||
+    query.getAll("ssl").some(asksToVerify) ||
     asksToVerify(env.PGSSLMODE) ||
+    asksToVerify(env.PGSSL) ||
     query.has("sslrootcert");
   if (env.DATABASE_TLS_ALLOW_UNVERIFIED === "true" && !configVerifies)
     return "require";
   return "verify-full";
+}
+
+// drizzle-kit takes `ssl` only with separate fields, not with `url`
+// (dbCredentials in node_modules/drizzle-kit/index.d.ts), so a remote URL is
+// split here to apply the same TLS rule as the app; a local one goes whole.
+// ponytail: query parameters of a remote URL are dropped; add fields if one is needed.
+export function drizzleCredentials(
+  url: string,
+  env: Record<string, string | undefined>,
+) {
+  const ssl = sslFor(url, env); // rejects a bad URL first
+  if (ssl === undefined) return { url };
+  const u = new URL(url);
+  const decode = (s: string) => {
+    try {
+      return decodeURIComponent(s);
+    } catch {
+      throw new Error(INVALID); // a stray %: not chained, it holds the value
+    }
+  };
+  return {
+    host: u.hostname,
+    port: u.port ? Number(u.port) : undefined,
+    user: decode(u.username) || undefined,
+    password: decode(u.password) || undefined,
+    database: decode(u.pathname.slice(1)),
+    ssl,
+  };
 }
