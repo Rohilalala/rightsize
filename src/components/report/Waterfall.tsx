@@ -2,16 +2,7 @@ import type { Lever, Totals } from "@/engine";
 import { CostRibbon } from "./CostRibbon";
 import { Money } from "./Money";
 import { Swatch } from "./Swatch";
-import { hasLeverSavings, isLever, LEVERS, waterfallBars } from "./view";
-
-// The ribbon's points: today, then the monthly cost after each lever in
-// turn. A lever that saves nothing keeps its point, level with the last.
-const AFTER: Record<Lever, string> = {
-  downgrade: "After model switch",
-  routing: "After routing",
-  caching: "After caching",
-  batch: "After batch",
-};
+import { costPoints, hasLeverSavings, isLever, waterfallBars } from "./view";
 
 // The cost ribbon; with no lever saving, one sentence and the table instead.
 // The lever gauges are in the summary's lever tiles (Summary.tsx).
@@ -19,13 +10,7 @@ export function Waterfall(props: { totals: Totals; idPrefix: string }) {
   const { totals } = props;
   const bars = waterfallBars(totals);
   const saves = hasLeverSavings(totals);
-  const points = [
-    { label: "Today", value: totals.current },
-    ...LEVERS.map((lever) => ({
-      label: AFTER[lever],
-      value: bars.find((b) => b.key === lever)?.to ?? totals.current,
-    })),
-  ];
+  const points = costPoints(totals);
   return (
     <section
       aria-labelledby={`${props.idPrefix}-waterfall`}

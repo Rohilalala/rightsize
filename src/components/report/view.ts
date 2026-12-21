@@ -163,6 +163,26 @@ export function waterfallBars(totals: Totals): Bar[] {
 
 export const isLever = (b: Bar) => b.key !== "current" && b.key !== "optimised";
 
+// The cost ribbon's points: today, then the monthly cost after each lever in
+// turn (the waterfall's running total). A lever that saves nothing keeps its
+// point, level with the one before.
+const AFTER: Record<Lever, string> = {
+  downgrade: "After model switch",
+  routing: "After routing",
+  caching: "After caching",
+  batch: "After batch",
+};
+export function costPoints(totals: Totals): { label: string; value: number }[] {
+  const bars = waterfallBars(totals);
+  return [
+    { label: "Today", value: totals.current },
+    ...LEVERS.map((lever) => ({
+      label: AFTER[lever],
+      value: bars.find((b) => b.key === lever)?.to ?? totals.current,
+    })),
+  ];
+}
+
 // Whether any lever shows a saving; if none does, there is nothing to chart.
 export const hasLeverSavings = (totals: Totals): boolean =>
   LEVERS.some((l) => !isZeroUsd(totals.savings[l]));

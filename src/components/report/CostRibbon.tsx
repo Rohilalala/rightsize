@@ -17,8 +17,10 @@ export function CostRibbon({ points }: { points: ActivityPoint[] }) {
   return (
     <ActivityRibbon
       data={points}
-      label="Monthly cost"
-      unit="per month"
+      // "per month" is in the label, not the unit: the unit sits after the
+      // widest value's width, far from a shorter figure.
+      label="Cost per month"
+      unit=""
       formatValue={formatUsd}
       color="var(--color-accent)"
       showDelta={false}

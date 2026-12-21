@@ -9,9 +9,11 @@ import { Waterfall } from "./Waterfall";
 
 const REPO = "https://github.com/Rohilalala/rightsize/blob/main";
 
-// The whole report, server-rendered with no client JavaScript. The page
-// supplies the <h1>; headings here start at <h2>. Every element ID starts
-// with `idPrefix`, unique per report: Next can keep two report pages alive.
+// The whole report, server-rendered into the page's HTML. Its client parts
+// hydrate on top: the summary's MagicBento tiles (Summary.tsx) and the cost
+// ribbon (CostRibbon.tsx), which take plain props. The page supplies the
+// <h1>; headings here start at <h2>. Every element ID starts with
+// `idPrefix`, unique per report: Next can keep two report pages alive.
 export function Report(props: {
   result: EngineResult;
   workload: Workload;
