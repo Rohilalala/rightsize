@@ -34,11 +34,16 @@ vi.mock("ai", async (importOriginal) => {
 });
 
 const {
+  callCostOf,
   callIntake,
   classifyIntakeError,
+  dailyOf,
   intakeConfig,
+  loggable,
+  MAX_DAILY_SPEND,
   MAX_INPUT_TOKENS,
   MAX_OUTPUT_TOKENS,
+  withinDailyCap,
 } = await import("./call");
 const openaiFactory = vi.mocked(createOpenAI);
 const gatewayFactory = vi.mocked(createGateway);
@@ -506,6 +511,47 @@ describe("which provider runIntake builds", () => {
       expect(intakeConfig()).toBe(null);
       expect(warn).toHaveBeenCalledExactlyOnceWith(why, model);
     }
+  });
+
+  it("prints INTAKE_MODEL in that line only when it looks like a model ID", () => {
+    vi.stubEnv("OPENAI_API_KEY", "sk-test-not-real");
+    for (const [model, shown] of [
+      // Each differs from the last model logged (once per model per process).
+      ["gpt-5o-unknown", "gpt-5o-unknown"],
+      ["openai/gpt-5o-unknown", "openai/gpt-5o-unknown"],
+      ["sk-proj-abc def", "(not a model ID)"],
+      ["https://example.com/?token=x&y=z", "(not a model ID)"],
+      ["line one\nline two", "(not a model ID)"],
+      ["x".repeat(81), "(not a model ID)"],
+    ]) {
+      warn.mockClear();
+      vi.stubEnv("INTAKE_MODEL", model);
+      expect(intakeConfig()).toBe(null);
+      expect(warn).toHaveBeenCalledExactlyOnceWith(
+        "Intake is off: INTAKE_MODEL has no price in the snapshot",
+        shown,
+      );
+    }
+    expect(loggable("gpt-6-luna")).toBe("gpt-6-luna");
+  });
+
+  it("allows a model whose day of worst-case calls costs exactly $0.45, and none above", () => {
+    expect(withinDailyCap(0.45)).toBe(true);
+    expect(withinDailyCap(0.450_000_001)).toBe(false);
+    expect(withinDailyCap(undefined)).toBe(false);
+    // A priced fixture model on each side of the boundary: output-only
+    // prices, so a call costs MAX_OUTPUT_TOKENS × outputPerM.
+    const priced = (outputPerM: number) => ({
+      inputPerM: 0,
+      outputPerM,
+      caching: { kind: "none" as const },
+    });
+    const atCap = MAX_DAILY_SPEND / dailyOf(1) / (MAX_OUTPUT_TOKENS / 1e6);
+    const under = callCostOf(priced(atCap * (1 - 1e-9)));
+    const over = callCostOf(priced(atCap * (1 + 1e-9)));
+    expect(dailyOf(under)).toBeCloseTo(0.45, 9);
+    expect(withinDailyCap(dailyOf(under))).toBe(true);
+    expect(withinDailyCap(dailyOf(over))).toBe(false);
   });
 
   it("builds nothing and sends nothing for a model the cap cannot afford", async () => {

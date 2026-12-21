@@ -40,6 +40,7 @@ import {
   TypeValidationError,
 } from "ai";
 import { snapshot } from "@/data/snapshots/2026-12-20";
+import type { ModelPrice } from "@/data/types";
 import { LIMITS_BY_KIND } from "@/server/ratelimit";
 import { buildPrompt, catalogueFor } from "./prompt";
 import { intakeOutputSchema } from "./schema";
@@ -85,20 +86,30 @@ export function intakeConfig() {
       : null;
   if (!key) return null;
   const daily = worstCaseDailySpend(model);
-  if (daily === undefined || daily > MAX_DAILY_SPEND) {
+  if (!withinDailyCap(daily)) {
     if (offLogged !== model) {
       offLogged = model;
       console.warn(
         daily === undefined
           ? "Intake is off: INTAKE_MODEL has no price in the snapshot"
           : "Intake is off: INTAKE_MODEL costs more than the daily cap allows",
-        model,
+        loggable(model),
       );
     }
     return null;
   }
   return { ...key, model };
 }
+
+// Whether a day of worst-case calls fits the cap: exactly $0.45 does.
+export const withinDailyCap = (daily: number | undefined): boolean =>
+  daily !== undefined && daily <= MAX_DAILY_SPEND;
+
+// INTAKE_MODEL as the "Intake is off" log may print it: a short model ID,
+// or a fixed placeholder for anything else (a pasted key, a URL with a
+// token, a multi-line value) so the log never carries a secret by mistake.
+export const loggable = (model: string): string =>
+  /^[\w.:/-]{1,80}$/.test(model) ? model : "(not a model ID)";
 
 // The price snapshot's entry for an intake model ID; a gateway ID
 // ("openai/gpt-6-luna") is looked up by the part after the slash. Undefined
@@ -113,7 +124,13 @@ export function modelPrice(modelId: string) {
 // can cost more than plain input), plus MAX_OUTPUT_TOKENS.
 export function worstCaseCallCost(modelId: string): number | undefined {
   const m = modelPrice(modelId);
-  if (!m) return undefined;
+  return m && callCostOf(m);
+}
+
+// The same for a priced model entry (tests pass their own).
+export function callCostOf(
+  m: Pick<ModelPrice, "inputPerM" | "outputPerM" | "caching">,
+): number {
   const inputPerM = Math.max(m.inputPerM, m.caching.writePerM ?? 0);
   return (
     (MAX_INPUT_TOKENS * inputPerM + MAX_OUTPUT_TOKENS * m.outputPerM) / 1e6
@@ -123,8 +140,13 @@ export function worstCaseCallCost(modelId: string): number | undefined {
 // A day of worst-case calls on `modelId`: every call intake_all allows.
 export function worstCaseDailySpend(modelId: string): number | undefined {
   const perCall = worstCaseCallCost(modelId);
+  return perCall === undefined ? undefined : dailyOf(perCall);
+}
+
+// A day of calls at `perCall` each: every call intake_all allows.
+export function dailyOf(perCall: number): number {
   const [{ requests }] = LIMITS_BY_KIND.intake_all.windows;
-  return perCall === undefined ? undefined : requests * perCall;
+  return requests * perCall;
 }
 
 // One model call; returns the parsed object and the token usage the SDK
