@@ -28,6 +28,16 @@ Under it: Free. No sign-up, no API key.
 
 The button jumps to the form directly below the hero; there is no second page. The form's own submit button stays **Calculate**, because by then the reader is doing the work, not being invited to.
 
+## Workload step
+
+The form sits in one card, the first of two steps (the report is the second, reached by **Calculate**). Above the form's rows:
+
+- Step label: Step 1 of 2
+- Heading: Add your workloads
+- Help line: One row per model you call. Fill in what you know, check the values marked •, then press Calculate.
+
+The rows themselves (the plain-English helper, one row per workload, the add control) use the form's own words, which live with the form, not here.
+
 ## How it works
 
 Section heading: How it works
@@ -108,6 +118,10 @@ Older and retired models can be entered as what you run today, but they are neve
 - Accuracy: prices and dates in `PRICING_SOURCES.md`; tiers and judgment marks in `MODEL_TIERS.md`. The engine (`src/engine/cost.ts`) uses the same token counts for every model. The 5-minute lifetime is entered for each model whose provider publishes none (the notes in `src/data/snapshots/2026-12-20.ts`, and "Assumptions" in `PRICING_SOURCES.md`); batched requests get no caching in `costOf`; the routing shares are set low on purpose (`src/data/defaults.ts`). All three make the caching, batch and routing savings smaller. The first two also price today's model: `costOf` applies automatic caching (OpenAI, Google, DeepSeek and the hosted Muse models) on every line, and explicit caching and batch when the line says it already uses them (`src/engine/run.ts`). So on such a line today's cost can come out high, and a model switch's saving with it. The cache hit rate treats a line's requests as sharing one prefix, which overstates caching when prefixes differ per user. Long prompts and context windows: `candidates()` in `src/engine/select.ts` leaves out a model whose long-prompt threshold (the snapshot's `longPromptAbove`) the line's input passes, and a model whose context window the request would not fit; today's model is never left out, since every line keeps it as a run (`runLine` in `src/engine/run.ts`). Its base-rate pricing past either limit and the line's note saying so come from the engine's explanation step (`src/engine/explain.ts`) on the engine branch. The cache minimum: `costOf` in `src/engine/cost.ts` gives no caching to a repeated prefix shorter than the model's `minPrefixTokens` in the snapshot ("Assumptions" in `PRICING_SOURCES.md`).
 - The catch: Meterline is prominent, with the call button, when do-it-yourself savings or the committed-capacity line exceed $1,000 a month (`src/engine/index.ts`, `leadFormFor` in `src/components/report/view.ts`); the grade and headline exclude Meterline's 20%.
 - Coverage: `role: "legacy"` models are never candidates (`src/engine/select.ts`); that covers older models still priced, two Mistral models no longer on Mistral's pricing table, and a retired DeepSeek model.
+
+## Section menu
+
+The sticky header's in-page links, in page order: Grade (the form) · How it works · FAQ · Sources (the footer's links). Beside them, the site name Rightsize links home.
 
 ## Footer
 
