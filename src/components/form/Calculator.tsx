@@ -17,6 +17,9 @@ export function Calculator({ models }: { models: ModelChoice[] }) {
   const saved = useRef<DraftWorkload | null>(null);
 
   useEffect(() => {
+    // Load once per mount. A new `models` array, or StrictMode's second run,
+    // must not replace the draft being edited; this effect never writes.
+    if (saved.current) return;
     let raw: string | null = null;
     try {
       raw = localStorage.getItem(STORAGE_KEY);

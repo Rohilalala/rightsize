@@ -40,9 +40,17 @@ export function modelChoices(snapshot: PriceSnapshot): ModelChoice[] {
   }));
 }
 
+// crypto.randomUUID exists only in secure contexts (HTTPS, localhost); a phone
+// testing over a LAN IP gets plain HTTP, where getRandomValues still works.
+export function newId(): string {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 // `id` is a parameter so the server can render a placeholder line without
-// generating a random ID; every real line gets a UUID on the client.
-export function emptyLine(id: string = crypto.randomUUID()): DraftLine {
+// generating a random ID; every real line gets a random ID on the client.
+export function emptyLine(id: string = newId()): DraftLine {
   return {
     id,
     label: "",

@@ -68,10 +68,14 @@ export function WorkloadForm(props: {
           <button
             ref={addButton}
             type="button"
-            disabled={full}
+            // aria-disabled, not disabled: the button keeps focus at the limit,
+            // so a keyboard user hears why it stopped working.
+            aria-disabled={full || undefined}
             aria-describedby={full ? "line-limit" : undefined}
-            onClick={() => onChange({ lines: [...draft.lines, emptyLine()] })}
-            className={`${button} border border-accent bg-surface text-accent hover:bg-accent-tint`}
+            onClick={() => {
+              if (!full) onChange({ lines: [...draft.lines, emptyLine()] });
+            }}
+            className={`${button} border border-accent bg-surface text-accent hover:bg-accent-tint aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:bg-surface`}
           >
             Add another line
           </button>

@@ -47,17 +47,23 @@ export function Field(props: {
   readout?: string; // a number restated for reading, in the mono face
   error?: string;
   wide?: boolean;
+  // The control carries its own whitespace (a 44 px range), so drop the
+  // spacing around it instead of pulling it into its neighbours.
+  flush?: boolean;
   aside?: ReactNode;
   children: ReactNode;
 }) {
-  const { id, label, inferred, help, readout, error, wide, aside } = props;
+  const { id, label, inferred, help, readout, error, wide, flush, aside } =
+    props;
   // Label, control, and messages sit on the parent grid's rows (subgrid), so
   // two fields side by side keep their controls level when one label wraps.
   return (
     <div
       className={`row-span-3 grid grid-rows-subgrid gap-y-0 ${wide ? "sm:col-span-2" : ""}`}
     >
-      <div className="mb-1.5 flex items-start justify-between gap-2">
+      <div
+        className={`flex items-start justify-between gap-2 ${flush ? "" : "mb-1.5"}`}
+      >
         <label
           htmlFor={id}
           className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium"
@@ -68,7 +74,9 @@ export function Field(props: {
         {aside}
       </div>
       {props.children}
-      <div className="flex flex-col gap-1 pt-1.5 text-[13px] empty:hidden">
+      <div
+        className={`flex flex-col gap-1 text-[13px] empty:hidden ${flush ? "" : "pt-1.5"}`}
+      >
         {readout && (
           <p id={readoutId(id)} className="font-mono tabular-nums text-muted">
             {readout}
@@ -153,13 +161,13 @@ export function ShareSlider(props: {
       id={id}
       {...rest}
       wide
+      flush
       aside={
         <output htmlFor={id} className="font-mono text-sm tabular-nums">
           {pct}%
         </output>
       }
     >
-      {/* 44 px tall to touch, but the negative margins keep the visual rhythm. */}
       <input
         {...aria(id, undefined, [rest.help && helpId(id)])}
         type="range"
@@ -169,7 +177,7 @@ export function ShareSlider(props: {
         value={pct}
         aria-valuetext={`${pct} percent`}
         onChange={(e) => onChange(Number(e.target.value) / 100)}
-        className="-mt-1.5 -mb-3 h-11 w-full"
+        className="h-11 w-full"
       />
     </Field>
   );

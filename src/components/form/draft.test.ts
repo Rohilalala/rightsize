@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { snapshot } from "@/data/snapshots/2026-12-20";
 import { type DraftWorkload, workloadSchema } from "@/schema/workload";
 import {
@@ -6,6 +6,7 @@ import {
   emptyDraft,
   emptyLine,
   modelChoices,
+  newId,
   setField,
   setTask,
   toWorkload,
@@ -180,5 +181,26 @@ describe("clearUnknownModels", () => {
       { ...unknown, modelId: null, inferred: ["inputTokens"] },
       none,
     ]);
+  });
+});
+
+describe("newId", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("returns distinct, non-empty IDs", () => {
+    const ids = new Set(Array.from({ length: 100 }, () => newId()));
+    expect(ids.size).toBe(100);
+    for (const id of ids) expect(id).not.toBe("");
+  });
+
+  it("works without crypto.randomUUID, as on a plain-HTTP LAN address", () => {
+    const real = globalThis.crypto;
+    vi.stubGlobal("crypto", {
+      getRandomValues: (bytes: Uint8Array) => real.getRandomValues(bytes),
+    });
+    expect(globalThis.crypto.randomUUID).toBeUndefined();
+    const ids = new Set(Array.from({ length: 100 }, () => newId()));
+    expect(ids.size).toBe(100);
+    for (const id of ids) expect(id).toMatch(/^[0-9a-f]{32}$/);
   });
 });
