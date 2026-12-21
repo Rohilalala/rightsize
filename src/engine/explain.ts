@@ -1,5 +1,10 @@
 import type { EngineData } from "@/data/types";
-import { type Allocation, caches, prefixTokens } from "@/engine/cost";
+import {
+  type Allocation,
+  caches,
+  cachingOn,
+  prefixTokens,
+} from "@/engine/cost";
 import type { Config, Lever, LineResult, MathStep } from "@/engine/run";
 import {
   ALLOWED_TIERS,
@@ -86,6 +91,10 @@ function configInputs(
     put("outputPerM", m.outputPerM);
     put("batchDiscount", m.batchDiscount ?? "none");
     put("caching", kind);
+    // The minimum decides whether a prefix is cached: shown wherever caching
+    // was considered, with the cache prices only where it applies.
+    if (cachingOn(m, opts.explicitCaching) && line.cachedPrefixShare > 0)
+      put("cacheMinPrefixTokens", m.caching.minPrefixTokens ?? 0);
     if (caches(m, line, opts.explicitCaching)) {
       put("cacheReadPerM", readPerM ?? m.inputPerM);
       put("cacheWritePerM", writePerM ?? m.inputPerM);

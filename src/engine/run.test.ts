@@ -402,12 +402,13 @@ test("a prefix under the recommended model's cache minimum gets no caching and a
   expect(r.notes).toContain(
     "Mid caches only prefixes of at least 400 tokens, and this line's repeated prefix is 300, so no caching is counted for it.",
   );
-  // The math trail shows no cache prices or hit rate for mid.
+  // The math trail shows mid's minimum, and no cache prices or hit rate.
   const last = r.math[r.math.length - 1].inputs;
   expect(last["mid.caching"]).toBe("automatic");
-  expect(Object.keys(last).filter((k) => k.startsWith("mid.cache"))).toEqual(
-    [],
-  );
+  expect(Object.keys(last).filter((k) => k.startsWith("mid.cache"))).toEqual([
+    "mid.cacheMinPrefixTokens",
+  ]);
+  expect(last["mid.cacheMinPrefixTokens"]).toBe(400);
   // No prefix, or a model with no caching: nothing to say.
   const quiet: WorkloadLine[] = [
     { ...line, cachedPrefixShare: 0 },
@@ -415,6 +416,15 @@ test("a prefix under the recommended model's cache minimum gets no caching and a
   ];
   for (const l of quiet)
     expect(runLine(l, fixtureData).notes.join(" ")).not.toMatch(/prefix/);
+  // With no prefix, caching is not considered: no minimum in the trail.
+  const none = runLine(quiet[0], fixtureData).math.at(-1)?.inputs ?? {};
+  expect(none).not.toHaveProperty("mid.cacheMinPrefixTokens");
+  // A 600-token prefix clears it: the minimum and the cache prices both show.
+  const cached = runLine({ ...line, cachedPrefixShare: 0.6 }, fixtureData);
+  expect(cached.math.at(-1)?.inputs).toMatchObject({
+    "mid.cacheMinPrefixTokens": 400,
+    "mid.cacheReadPerM": 0.5,
+  });
 });
 
 test("an assumed cache minimum is named as assumed", () => {

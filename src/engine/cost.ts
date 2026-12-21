@@ -27,16 +27,23 @@ export function cacheHitRate(
 export const prefixTokens = (line: WorkloadLine) =>
   line.inputTokens * line.cachedPrefixShare;
 
-// Whether `m` caches this line's prefix: automatic caching always, explicit
-// only when switched on, and neither for a prefix under the model's minimum.
+// Whether `m` would cache at all: automatic caching always, explicit only
+// when switched on.
+export const cachingOn = (m: ModelPrice, explicitCaching: boolean) =>
+  m.caching.kind === "automatic" ||
+  (m.caching.kind === "explicit" && explicitCaching);
+
+// Whether `m` caches this line's prefix: caching is on and the prefix is at
+// least the model's minimum.
 export function caches(
   m: ModelPrice,
   line: WorkloadLine,
   explicitCaching: boolean,
 ): boolean {
-  const { kind, minPrefixTokens = 0 } = m.caching;
-  const on = kind === "automatic" || (kind === "explicit" && explicitCaching);
-  return on && prefixTokens(line) >= minPrefixTokens;
+  return (
+    cachingOn(m, explicitCaching) &&
+    prefixTokens(line) >= (m.caching.minPrefixTokens ?? 0)
+  );
 }
 
 // Monthly USD for one line split across models. The only pricing math.
