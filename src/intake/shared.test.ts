@@ -25,6 +25,15 @@ describe("INTAKE_MESSAGES", () => {
     );
   });
 
+  // budget_reached is both the app's daily total (back the next UTC day) and
+  // a spent prepaid OpenAI balance (back only once someone tops it up), so it
+  // promises no time.
+  it("names a spending limit without promising when the helper is back", () => {
+    expect(INTAKE_MESSAGES.budget_reached).toBe(
+      "The AI helper has reached its spending limit for now. Fill in the form below instead; it works the same.",
+    );
+  });
+
   it("states the length limit from MAX_DESCRIPTION", () => {
     expect(INTAKE_MESSAGES.too_long).toContain(
       `over ${MAX_DESCRIPTION.toLocaleString("en-US")} characters`,

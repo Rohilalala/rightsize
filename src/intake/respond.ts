@@ -54,7 +54,7 @@ export async function respond(
   if (!deps.enabled) return fail("disabled");
   if (!(await deps.allow())) return fail("rate_limited", 429);
   // The total's refusal (or its limiter failing) is "the AI helper has
-  // reached its daily limit": true of the total, whoever is asking.
+  // reached its spending limit": true of the total, whoever is asking.
   if (!(await deps.allowTotal())) return fail("budget_reached", 429);
 
   // The timer both aborts the request and settles the race, so a call that
