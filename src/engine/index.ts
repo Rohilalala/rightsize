@@ -31,7 +31,17 @@ export interface EngineResult {
   lines: LineResult[];
   totals: Totals;
   grade: Grade;
-  flags: { efficient: boolean; meterlineProminent: boolean };
+  // nothingAssessed: set only when no line could be priced (every line is
+  // `unassessed`). Check it before reading `grade` or `totals`: both are
+  // then empty, the grade is a placeholder, F with a score of 0 and every
+  // gauge 0 (nothing captured, nothing claimed), and efficient is false.
+  // Stored reports never carry it: the server refuses to store a workload
+  // with an unassessed line. It guards direct callers of the engine.
+  flags: {
+    efficient: boolean;
+    meterlineProminent: boolean;
+    nothingAssessed?: true;
+  };
 }
 
 // The two honest-result flags, from the totals and the grade letter.
@@ -65,13 +75,24 @@ export function runEngine(workload: Workload, data: EngineData): EngineResult {
     meterlineSaving: sum((l) => l.meterlineSaving),
     savings,
   };
-  const grade = gradeFor(lines, totals);
+  const none = lines.every((l) => l.unassessed);
+  // With nothing assessed the empty totals would score 100, an A: a reader
+  // that looks at the letter first must not see a good grade.
+  const grade: Grade = none
+    ? {
+        score: 0,
+        letter: "F",
+        gauges: { downgrade: 0, routing: 0, caching: 0, batch: 0 },
+      }
+    : gradeFor(lines, totals);
+  const flags: EngineResult["flags"] = flagsFor(totals, grade.letter);
+  if (none) Object.assign(flags, { efficient: false, nothingAssessed: true });
   return {
     snapshotId: data.snapshot.id,
     engineVersion: ENGINE_VERSION,
     lines,
     totals,
     grade,
-    flags: flagsFor(totals, grade.letter),
+    flags,
   };
 }

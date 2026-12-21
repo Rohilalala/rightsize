@@ -60,6 +60,86 @@ test("each model with caching has one caching line in the fixed shape, in its ow
   }
 });
 
+test("each model's block shows its cache minimum, long-prompt band and context window with their source and date", () => {
+  const blocks = pricing.split("\n### ");
+  const n = (x: number) => x.toLocaleString("en");
+  for (const m of engineData.snapshot.models) {
+    const block = blocks.find((b) => b.includes(`(\`${m.id}\`): input`)) ?? "";
+    const date = `checked ${m.limitsCheckedOn}`;
+    const c = m.caching;
+    const min = linesOf(block, /^- Minimum cacheable prefix: /);
+    expect(min, m.id).toEqual(
+      c.minPrefixTokens === undefined
+        ? []
+        : [
+            `- Minimum cacheable prefix: ${n(c.minPrefixTokens)} tokens${c.minPrefixAssumed ? ", assumed (none is published)" : c.minPrefixOf === "unclear" ? ", worded both per request and per prefix" : ""} — ${c.minPrefixSourceUrl} — ${date}`,
+          ],
+    );
+    expect(linesOf(block, /^- Long-prompt price band: /), m.id).toEqual(
+      m.longPromptAbove === undefined
+        ? []
+        : [
+            `- Long-prompt price band: above ${n(m.longPromptAbove)} input tokens a request — ${m.longPromptSourceUrl} — ${date}`,
+          ],
+    );
+    const label = m.contextIsInputLimit
+      ? " (published as the input token limit)"
+      : m.contextPublishedAs
+        ? ` (published as "${m.contextPublishedAs}", rounded)`
+        : "";
+    expect(linesOf(block, /^- Context window: /), m.id).toEqual(
+      m.contextWindow === undefined
+        ? []
+        : [
+            `- Context window: ${n(m.contextWindow)} tokens${label} — ${m.contextSourceUrl} — ${date}`,
+          ],
+    );
+    expect(linesOf(block, /^- Maximum input: /), m.id).toEqual(
+      m.maxInputTokens === undefined
+        ? []
+        : [
+            `- Maximum input: ${n(m.maxInputTokens)} tokens — ${m.maxInputSourceUrl} — ${date}`,
+          ],
+    );
+    expect(linesOf(block, /^- Caching on batched requests: /), m.id).toEqual(
+      c.withBatch === undefined
+        ? []
+        : [
+            `- Caching on batched requests: ${{ combines: "the two discounts combine", unstated: "not stated", separate: "the two discounts do not combine" }[c.withBatch]} — ${c.withBatchSourceUrl} — ${date}`,
+          ],
+    );
+  }
+});
+
+test("Assumptions names every model whose cache minimum or lifetime is assumed, and states the rule", () => {
+  const assumptions = pricing.slice(pricing.indexOf("## Assumptions"));
+  const { models } = engineData.snapshot;
+  for (const assumed of [
+    models.filter((m) => m.caching.minPrefixAssumed),
+    models.filter((m) => m.caching.ttlAssumed),
+  ]) {
+    expect(assumed.length).toBeGreaterThan(0);
+    for (const m of assumed) expect(assumptions, m.id).toContain(m.name);
+  }
+  expect(assumptions).toContain("1,024 tokens");
+  expect(assumptions).toContain(
+    "So an open value never makes today's bill look higher than its lowest reading, but an alternative can still turn out dearer than shown",
+  );
+  expect(assumptions).not.toMatch(/never raise/);
+  expect(assumptions).not.toMatch(/keep today's price/);
+  expect(assumptions).toContain(
+    "the saving shown for that line can be high by up to about 5% of the caching discount today's bill gets on that line, a bound that holds because the engine routes at most 40% of a line away",
+  );
+  expect(assumptions).toContain(
+    "about two to three requests in one real cache lifetime",
+  );
+  expect(assumptions).toContain("by up to about 7% of the same discount");
+  expect(assumptions).not.toMatch(/what caching could save/);
+  // The 5% bound is s(1 − s)^(2/s − 1) at the largest routed share s.
+  expect(Math.max(...Object.values(engineData.routingEasyShare))).toBe(0.4);
+  expect(assumptions).not.toMatch(/understates caching savings/);
+});
+
 test("PRICING_SOURCES.md has the six provider headings in order, then Assumptions", () => {
   expect(pricing.match(/^## .+$/gm)).toEqual([
     "## OpenAI",

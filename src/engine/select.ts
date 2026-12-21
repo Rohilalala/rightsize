@@ -25,16 +25,51 @@ export function tierOf(
   return data.tiers.find((t) => t.modelId === modelId && t.task === task)?.tier;
 }
 
-// Model IDs meeting the requirement. Legacy and unknown-tier models never do.
+// True when the line's prompts are in a higher price band than `m`'s base rate.
+export const pastBand = (m: ModelPrice, line: WorkloadLine) =>
+  line.inputTokens > (m.longPromptAbove ?? Number.POSITIVE_INFINITY);
+
+// The limit one request of the line exceeds on `m`, or null when it fits:
+// the model page's input cap, then its window (input plus output, or input
+// alone where the page gives the window as an input limit).
+export function overLimit(
+  m: ModelPrice,
+  line: WorkloadLine,
+): { tokens: number; limit: number; of: string; inputOnly: boolean } | null {
+  if (line.inputTokens > (m.maxInputTokens ?? Number.POSITIVE_INFINITY))
+    return {
+      tokens: line.inputTokens,
+      limit: m.maxInputTokens ?? 0,
+      of: "maximum input",
+      inputOnly: true,
+    };
+  const inputOnly = m.contextIsInputLimit === true;
+  const tokens = line.inputTokens + (inputOnly ? 0 : line.outputTokens);
+  if (tokens <= (m.contextWindow ?? Number.POSITIVE_INFINITY)) return null;
+  const of = inputOnly ? "input limit" : "context window";
+  return { tokens, limit: m.contextWindow ?? 0, of, inputOnly };
+}
+
+// A current model rated for the requirement. Legacy and unknown-tier models
+// never are.
+export const meetsTier = (
+  m: ModelPrice,
+  line: WorkloadLine,
+  data: EngineData,
+) =>
+  m.role !== "legacy" &&
+  ALLOWED_TIERS[line.quality].includes(tierOf(m.id, line.task, data) ?? "none");
+
+// Whether a model can take the line at the prices the engine knows: not past
+// its higher price band (only base rates are priced, so it would look cheaper
+// than it is) and within its limits.
+export const takes = (m: ModelPrice, line: WorkloadLine) =>
+  !pastBand(m, line) && overLimit(m, line) === null;
+
+// Model IDs meeting the requirement that can take the line.
 export function candidates(line: WorkloadLine, data: EngineData): string[] {
   return data.snapshot.models
-    .filter(
-      (m) =>
-        m.role !== "legacy" &&
-        ALLOWED_TIERS[line.quality].includes(
-          tierOf(m.id, line.task, data) ?? "none",
-        ),
-    )
+    .filter((m) => meetsTier(m, line, data) && takes(m, line))
     .map((m) => m.id);
 }
 

@@ -42,6 +42,11 @@ const percent = (share: number) => `${Number((share * 100).toFixed(1))}%`;
 const code = (id: string) => `\`${id}\``;
 const cite = (url: string, m: ModelPrice) =>
   `— ${url} — checked ${m.checkedOn}`;
+// The long-prompt band, cache minimum and context window were read on their
+// own date, after the prices.
+const citeLimits = (url: string | undefined, m: ModelPrice) =>
+  `— ${url ?? m.sourceUrl} — checked ${m.limitsCheckedOn ?? m.checkedOn}`;
+const tokens = (n: number) => n.toLocaleString("en");
 
 // The caching line keeps the grading brief's exact shape; kind, lifetime and
 // a missing write premium go on a separate details line.
@@ -53,10 +58,56 @@ function cachingLines(m: ModelPrice): string[] {
   const read = c.readPerM ?? m.inputPerM;
   const how = c.kind === "automatic" ? "automatic" : "needs a code change";
   const premium = write === m.inputPerM ? "; no write premium" : "";
-  return [
+  const lines = [
     `- Prompt caching: write ${money(write)} / read ${money(read)} per 1M tokens ${cite(c.sourceUrl ?? m.sourceUrl, m)}`,
     `- Caching details: ${how}; cache lifetime ${c.ttlSeconds ?? 0} s${premium}`,
   ];
+  if (c.minPrefixTokens !== undefined) {
+    const how = c.minPrefixAssumed
+      ? ", assumed (none is published)"
+      : c.minPrefixOf === "unclear"
+        ? ", worded both per request and per prefix"
+        : c.minPrefixOf === "request"
+          ? ", counted on the whole request"
+          : "";
+    lines.push(
+      `- Minimum cacheable prefix: ${tokens(c.minPrefixTokens)} tokens${how} ${citeLimits(c.minPrefixSourceUrl, m)}`,
+    );
+  }
+  if (c.withBatch !== undefined)
+    lines.push(
+      `- Caching on batched requests: ${WITH_BATCH[c.withBatch]} ${citeLimits(c.withBatchSourceUrl, m)}`,
+    );
+  return lines;
+}
+
+const WITH_BATCH = {
+  combines: "the two discounts combine",
+  unstated: "not stated",
+  separate: "the two discounts do not combine",
+};
+
+function limitLines(m: ModelPrice): string[] {
+  const lines: string[] = [];
+  if (m.longPromptAbove !== undefined)
+    lines.push(
+      `- Long-prompt price band: above ${tokens(m.longPromptAbove)} input tokens a request ${citeLimits(m.longPromptSourceUrl, m)}`,
+    );
+  if (m.contextWindow !== undefined) {
+    const label = m.contextIsInputLimit
+      ? " (published as the input token limit)"
+      : m.contextPublishedAs
+        ? ` (published as "${m.contextPublishedAs}", rounded)`
+        : "";
+    lines.push(
+      `- Context window: ${tokens(m.contextWindow)} tokens${label} ${citeLimits(m.contextSourceUrl, m)}`,
+    );
+  }
+  if (m.maxInputTokens !== undefined)
+    lines.push(
+      `- Maximum input: ${tokens(m.maxInputTokens)} tokens ${citeLimits(m.maxInputSourceUrl, m)}`,
+    );
+  return lines;
 }
 
 function batchLine(m: ModelPrice): string {
@@ -70,6 +121,7 @@ function modelBlock(m: ModelPrice): string {
     `- ${m.name} (${code(m.id)}): input ${money(m.inputPerM)} / output ${money(m.outputPerM)} per 1M tokens ${cite(m.sourceUrl, m)}`,
     ...cachingLines(m),
     batchLine(m),
+    ...limitLines(m),
   ];
   if (m.retiresOn) lines.push(`- Shutdown date: ${m.retiresOn}`);
   if (m.note) lines.push(`- Note: ${m.note}`);
@@ -78,6 +130,18 @@ function modelBlock(m: ModelPrice): string {
 
 export function pricingSourcesMd(data: EngineData): string {
   const { id, models } = data.snapshot;
+  const list = (xs: string[]) => new Intl.ListFormat("en").format(xs);
+  const names = (f: (m: ModelPrice) => boolean | undefined) =>
+    list(models.filter(f).map((m) => m.name));
+  const providers = (f: (m: ModelPrice) => boolean) =>
+    list(
+      PROVIDERS.filter(([p]) =>
+        models.some((m) => m.provider === p && f(m)),
+      ).map(([, heading]) => heading),
+    );
+  const published = models
+    .filter((m) => !m.caching.minPrefixAssumed)
+    .flatMap((m) => m.caching.minPrefixTokens ?? []);
   const sections = PROVIDERS.map(([provider, heading]) =>
     [
       `## ${heading}`,
@@ -91,8 +155,12 @@ export function pricingSourcesMd(data: EngineData): string {
     [
       "## Assumptions\n",
       `- Meterline committed-capacity discount: a flat ${percent(data.meterlineDiscount)}. This is an assumption stated in the project brief, not a published price.`,
-      "- Prices are each provider's standard real-time rate at the base prompt-size band. Some providers charge more above a prompt-size threshold; where the data records this, the model's Note says so. The engine always uses the base rate.",
-      "- Where a provider does not publish a cache lifetime, the engine takes it as 300 s, the shortest lifetime any provider documents. A shorter lifetime means fewer cache hits, so this understates caching savings rather than overstating them.",
+      "- Prices are each provider's standard real-time rate at the base prompt-size band. Where a provider charges more above a prompt length, the model's Long-prompt price band line gives the threshold. The engine never recommends a model, routes to it or lists it as an option for a line whose prompts are past its threshold. A current model past its threshold is priced at its base rate, and the report says that line's cost and savings are understated.",
+      "- A line whose requests do not fit today's model (its context window, or its maximum input where the page gives one) gets no recommendation and is left out of the totals and the grade. No model is recommended, routed to or listed for requests it does not fit.",
+      "- Where a provider does not publish a value or words it two ways, today's bill is priced at its lowest reading and every alternative at a cautious reading, not a worst case. So an open value never makes today's bill look higher than its lowest reading, but an alternative can still turn out dearer than shown if a provider's real cache minimum is above 1,024 tokens or its cache lives under five minutes. Requests that stay on today's model with today's switches are priced at today's reading at their own, smaller volume, so where a cache lifetime is published they can cost more a request than today. Where none is published they keep a hit rate of 1 at any volume, although fewer requests may really hit the cache less often. So when part of such a line is routed away, the saving shown for that line can be high by up to about 5% of the caching discount today's bill gets on that line, a bound that holds because the engine routes at most 40% of a line away (the routing shares are in `src/data/defaults.ts`). The error is largest when the line sends about two to three requests in one real cache lifetime, and below about 1.1 to 1.3 requests the saving is understated instead. An option listed for such a line that routes the easy share to today's model can overstate its saving over today's bill by up to about 7% of the same discount. The readings are below.",
+      `- Minimum cacheable prefix. A prefix shorter than the minimum gets no caching. Where none is published (${names((m) => m.caching.minPrefixAssumed)}), today's setup has no minimum and an alternative takes 1,024 tokens, OpenAI's published minimum for its current models and within the ${tokens(Math.min(...published))} to ${tokens(Math.max(...published))} tokens the other providers publish. Where the page words it both per request and per prefix (${providers((m) => m.caching.minPrefixOf === "unclear")}), today's setup counts the whole request's input tokens and an alternative counts only the prefix.`,
+      `- Cache lifetime. Where no fixed lifetime is published (${names((m) => m.caching.ttlAssumed)}), today's setup counts every request as a cache hit and an alternative takes 300 s, the shortest lifetime any provider documents.`,
+      "- Caching on batched requests. Today's setup gets cache prices on its batched requests where the provider documents that the two discounts combine or does not say, never where it says they do not; each model's line above gives which. An alternative never gets cache prices on batched requests.",
     ].join("\n"),
   ].join("\n\n")}\n`;
 }
