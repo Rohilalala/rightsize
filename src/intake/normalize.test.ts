@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { snapshot } from "@/data/snapshots/2026-12-20";
-import { type DraftLine, draftWorkloadSchema } from "@/schema/workload";
+import { type DraftLine, draftWorkloadSchema, LIMITS } from "@/schema/workload";
+import text from "./fixtures/descriptions.json";
 import filledFromTable from "./fixtures/filled-from-table.json";
 import fullyStated from "./fixtures/fully-stated.json";
 import smuggledKeys from "./fixtures/smuggled-keys.json";
@@ -13,8 +14,8 @@ const modelIds = snapshot.models.map((m) => m.id);
 const invalid = { ok: false, reason: "invalid_output" };
 
 // Every ok result must load into the form as it is.
-function draftLines(raw: unknown): DraftLine[] {
-  const result = normalize(raw, modelIds);
+function draftLines(raw: unknown, description: string): DraftLine[] {
+  const result = normalize(raw, modelIds, description);
   if (!result.ok) throw new Error(`expected ok, got ${result.reason}`);
   expect(draftWorkloadSchema.safeParse({ lines: result.lines }).success).toBe(
     true,
@@ -25,6 +26,7 @@ function draftLines(raw: unknown): DraftLine[] {
 }
 
 const stated = fullyStated.lines[0];
+const statedText = text["fully-stated"];
 
 describe("share defaults", () => {
   it("are the documented values", () => {
@@ -35,7 +37,7 @@ describe("share defaults", () => {
 
 describe("normalize: valid output", () => {
   it("turns the support-bot description into two draft lines, marking every unstated value", () => {
-    const [bot, tagging] = draftLines(supportBot);
+    const [bot, tagging] = draftLines(supportBot, text["support-bot"]);
     expect(bot).toEqual({
       id: bot.id,
       label: "Support bot",
@@ -84,7 +86,7 @@ describe("normalize: valid output", () => {
   });
 
   it("marks nothing when every value was stated", () => {
-    const [line] = draftLines(fullyStated);
+    const [line] = draftLines(fullyStated, text["fully-stated"]);
     expect(line).toEqual({
       id: line.id,
       label: "Contract review",
@@ -103,7 +105,7 @@ describe("normalize: valid output", () => {
   });
 
   it("clears a model ID that is not in the catalogue without failing or marking it", () => {
-    const lines = draftLines(unknownModel);
+    const lines = draftLines(unknownModel, text["unknown-model"]);
     expect(lines.map((l) => [l.modelId, l.inferred])).toEqual([
       [null, []],
       [null, []],
@@ -111,13 +113,16 @@ describe("normalize: valid output", () => {
   });
 
   it("keeps a known model the user did not name exactly, and marks it", () => {
-    const [line] = draftLines(vagueModel);
+    const [line] = draftLines(vagueModel, text["vague-model"]);
     expect(line.modelId).toBe("claude-sonnet-5-5");
     expect(line.inferred).toEqual(["modelId"]);
   });
 
   it("fills missing token counts from the table for the line's task and length hint", () => {
-    const [noTask, summary] = draftLines(filledFromTable);
+    const [noTask, summary] = draftLines(
+      filledFromTable,
+      text["filled-from-table"],
+    );
     // task null → chat; promptLength "long" → chat's long input default
     expect(noTask).toMatchObject({
       task: "chat",
@@ -135,7 +140,7 @@ describe("normalize: valid output", () => {
   });
 
   it("ignores keys the model was not asked for", () => {
-    const [line] = draftLines(smuggledKeys);
+    const [line] = draftLines(smuggledKeys, text["smuggled-keys"]);
     expect(Object.keys(line).sort()).toEqual(
       [
         "id",
@@ -181,15 +186,70 @@ describe("normalize: valid output", () => {
         { ...stated, requestsPerMonth: requests, volumeAssumed: assumed },
       ],
     };
-    const [line] = draftLines(raw);
+    const [line] = draftLines(
+      raw,
+      "40k requests a month, 12k tokens in, 900 out",
+    );
     expect(line.requestsPerMonth).toBe(requests);
     expect(line.inferred).toEqual(inferred);
   });
 });
 
+describe("normalize: numbers checked against the description", () => {
+  const noTokens = "We review 25,000 contracts a month with Claude Sonnet 5.5.";
+  const noVolume =
+    "Contract review on Claude Sonnet 5.5, 12k tokens in, 900 out.";
+
+  it("keeps but marks token counts the description does not contain", () => {
+    const [line] = draftLines(fullyStated, noTokens);
+    expect(line).toMatchObject({ inputTokens: 12_000, outputTokens: 900 });
+    expect(line.inferred).toEqual(["inputTokens", "outputTokens"]);
+  });
+
+  it("does not mark token counts the description contains", () => {
+    expect(draftLines(fullyStated, statedText)[0].inferred).toEqual([]);
+  });
+
+  it("marks a volume flagged as not assumed that the description does not contain", () => {
+    const [line] = draftLines(fullyStated, noVolume);
+    expect(line.requestsPerMonth).toBe(25_000);
+    expect(line.inferred).toEqual(["requestsPerMonth"]);
+  });
+});
+
+describe("normalize: models and limits", () => {
+  it("matches a model ID regardless of case and stores the catalogue's ID", () => {
+    const raw = { lines: [{ ...stated, modelId: "qwen/qwen3.5-9b" }] };
+    const [line] = draftLines(raw, statedText);
+    expect(line.modelId).toBe("Qwen/Qwen3.5-9B");
+    expect(line.inferred).toEqual([]);
+  });
+
+  it("accepts token counts exactly at their limits", () => {
+    const raw = {
+      lines: [
+        {
+          ...stated,
+          inputTokens: LIMITS.inputTokens,
+          outputTokens: LIMITS.outputTokens,
+        },
+      ],
+    };
+    expect(draftLines(raw, statedText)[0]).toMatchObject({
+      inputTokens: LIMITS.inputTokens,
+      outputTokens: LIMITS.outputTokens,
+    });
+  });
+
+  it("accepts exactly 10 lines", () => {
+    const raw = { lines: Array.from({ length: 10 }, () => stated) };
+    expect(draftLines(raw, statedText)).toHaveLength(10);
+  });
+});
+
 describe("normalize: labels", () => {
   const labelled = (label: string | null) =>
-    draftLines({ lines: [{ ...stated, label }] })[0];
+    draftLines({ lines: [{ ...stated, label }] }, statedText)[0];
 
   it("uses an empty label when the model gave none", () => {
     expect(labelled(null).label).toBe("");
@@ -198,6 +258,11 @@ describe("normalize: labels", () => {
 
   it("trims whitespace", () => {
     expect(labelled("  Support bot \n").label).toBe("Support bot");
+  });
+
+  it("never splits an emoji at the cut", () => {
+    const label = `${"a".repeat(59)}😀`; // 61 UTF-16 units
+    expect(labelled(label).label).toBe("a".repeat(59));
   });
 
   it.each([61, 250])("cuts a %i-character label to 60", (n) => {
@@ -209,27 +274,35 @@ describe("normalize: labels", () => {
 describe("normalize: rejected output", () => {
   it.each([1e30, -5, 1.5])("rejects requestsPerMonth %s", (n) => {
     const raw = { lines: [{ ...stated, requestsPerMonth: n }] };
-    expect(normalize(raw, modelIds)).toEqual(invalid);
+    expect(normalize(raw, modelIds, "")).toEqual(invalid);
+  });
+
+  it.each([
+    ["inputTokens", LIMITS.inputTokens + 1],
+    ["outputTokens", LIMITS.outputTokens + 1],
+  ])("rejects %s one above its limit", (field, n) => {
+    const raw = { lines: [{ ...stated, [field]: n }] };
+    expect(normalize(raw, modelIds, "")).toEqual(invalid);
   });
 
   it("rejects a label over 300 characters", () => {
     const raw = { lines: [{ ...stated, label: "a".repeat(301) }] };
-    expect(normalize(raw, modelIds)).toEqual(invalid);
+    expect(normalize(raw, modelIds, "")).toEqual(invalid);
   });
 
   it("rejects a task outside the six task types", () => {
     const raw = { lines: [{ ...stated, task: "translation" }] };
-    expect(normalize(raw, modelIds)).toEqual(invalid);
+    expect(normalize(raw, modelIds, "")).toEqual(invalid);
   });
 
   it("rejects a line with a missing field", () => {
     const { modelStated: _, ...missing } = stated;
-    expect(normalize({ lines: [missing] }, modelIds)).toEqual(invalid);
+    expect(normalize({ lines: [missing] }, modelIds, "")).toEqual(invalid);
   });
 
   it("rejects more than 10 lines", () => {
     const raw = { lines: Array.from({ length: 11 }, () => stated) };
-    expect(normalize(raw, modelIds)).toEqual(invalid);
+    expect(normalize(raw, modelIds, "")).toEqual(invalid);
   });
 
   it.each([
@@ -237,11 +310,11 @@ describe("normalize: rejected output", () => {
     ["null", null],
     ["an array", [stated]],
   ])("rejects %s", (_, raw) => {
-    expect(normalize(raw, modelIds)).toEqual(invalid);
+    expect(normalize(raw, modelIds, "")).toEqual(invalid);
   });
 
   it("reports no workload when the model found none", () => {
-    expect(normalize({ lines: [] }, modelIds)).toEqual({
+    expect(normalize({ lines: [] }, modelIds, "")).toEqual({
       ok: false,
       reason: "no_workload",
     });
