@@ -806,7 +806,28 @@ describe("callIntake against OpenAI, with fetch replaced", () => {
 
 describe("model SDK imports", () => {
   // The repo rule: one file calls a model. A source file (not a test) that
-  // imports `ai` or any `@ai-sdk/` package anywhere else fails this.
+  // imports `ai`, an `ai/…` subpath or any `@ai-sdk/` package anywhere else,
+  // by import, dynamic import, export … from or require, fails this.
+  const sdk =
+    /(?:\bfrom|\bimport|\brequire)\s*\(?\s*["'](?:ai(?:\/[^"']*)?|@ai-sdk\/[^"']+)["']/;
+
+  it.each([
+    ['import { generateText } from "ai";', true],
+    ["import 'ai';", true],
+    ['const m = await import("ai");', true],
+    ['import { useChat } from "ai/react";', true],
+    ['export { streamText } from "ai/rsc";', true],
+    ['const { generateText } = require("ai");', true],
+    ["const openai = require('@ai-sdk/openai');", true],
+    ['import { createOpenAI } from "@ai-sdk/openai";', true],
+    ['import { aim } from "aim";', false],
+    ['import { callIntake } from "@/intake/call";', false],
+    ['import x from "ai-sdk-lookalike";', false],
+    ['const label = "ai";', false],
+  ])("the scan reads %s as an SDK import: %s", (line, imports) => {
+    expect(sdk.test(line)).toBe(imports);
+  });
+
   it("come from src/intake/call.ts alone", () => {
     const root = process.cwd();
     const files = ["src", "scripts"].flatMap((dir) =>
@@ -814,7 +835,6 @@ describe("model SDK imports", () => {
         (file) => join(dir, file),
       ),
     );
-    const sdk = /(?:\bfrom|\bimport)\s*\(?\s*["'](?:ai|@ai-sdk\/[^"']+)["']/;
     const importers = files.filter(
       (file) =>
         /\.tsx?$/.test(file) &&
