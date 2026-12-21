@@ -1,11 +1,11 @@
 # components
 
 ## Purpose
-Client UI. `form/` is the workload form: `Calculator` owns the draft and local storage, `WorkloadForm` and `LineEditor` render it, and `draft.ts` / `saved.ts` hold the pure logic.
+UI. `form/` is the workload form (client): `Calculator` owns the draft and local storage, `WorkloadForm` and `LineEditor` render it, and `draft.ts` / `saved.ts` hold the pure logic. `report/` is the report view (server components only): `Report` renders an `EngineResult`, and `format.ts` / `view.ts` hold the pure logic.
 
 ## Run / test
 - `npx vitest run src/components` — pure helper tests (no DOM library; test helpers, not components)
-- `npm run dev` — check the form in a browser at `/`
+- `npm run dev` — check the form in a browser at `/`; the report needs a server page that renders `<Report result workload modelNames />` (build the result with `runEngine(workload, engineData)`, the names with `modelNamesFrom(snapshot)`)
 
 ## Debug
 - Saved form lives in local storage under `workload:v1`; delete that key to start empty.
@@ -19,6 +19,12 @@ Client UI. `form/` is the workload form: `Calculator` owns the draft and local s
 - Whole-number fields round and clamp on input (`wholeNumber` in `draft.ts`, bounds from `LIMITS` in `schema/workload.ts`), so the draft never holds a fraction, a negative, or an over-limit value.
 - A saved model that is no longer in the catalogue is cleared on load (`clearUnknownModels`), so the user chooses again instead of carrying an unknown ID.
 - Theme colours are the names in `app/globals.css` `@theme`; no raw hex in components.
+- `report/` has no `"use client"` and must keep none: it imports `@/engine` and `@/data` directly, which is fine only on the server. Interactivity is native `<details>`; the chart is static SVG.
+- The waterfall is drawn twice (`Waterfall.tsx`): upright bars from `sm` up, a sideways chart below `sm` so names and values get a full row at 375 px. A change to one usually needs the other; the hidden one is `display:none`, so screen readers get one.
+- `verdict` reads "low letter" as C, D or F: a B with under $50 at stake is "Already efficient", not "inefficient".
+- A line's notes can repeat (two models with the same note); `LineBreakdown` dedupes them before rendering.
+- Source links show only the host; the path is in an `sr-only` span so links to one host stay distinguishable.
+- The form's task and quality wording is copied into `LineBreakdown.tsx` (the form does not export it); change both together.
 
 ## Last updated
 2026-12-21
