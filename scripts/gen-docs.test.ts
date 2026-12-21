@@ -60,6 +60,48 @@ test("each model with caching has one caching line in the fixed shape, in its ow
   }
 });
 
+test("each model's block shows its cache minimum, long-prompt band and context window with their source and date", () => {
+  const blocks = pricing.split("\n### ");
+  const n = (x: number) => x.toLocaleString("en");
+  for (const m of engineData.snapshot.models) {
+    const block = blocks.find((b) => b.includes(`(\`${m.id}\`): input`)) ?? "";
+    const date = `checked ${m.limitsCheckedOn}`;
+    const c = m.caching;
+    const min = linesOf(block, /^- Minimum cacheable prefix: /);
+    expect(min, m.id).toEqual(
+      c.minPrefixTokens === undefined
+        ? []
+        : [
+            `- Minimum cacheable prefix: ${n(c.minPrefixTokens)} tokens${c.minPrefixAssumed ? ", assumed (none is published)" : ""} — ${c.minPrefixSourceUrl} — ${date}`,
+          ],
+    );
+    expect(linesOf(block, /^- Long-prompt price band: /), m.id).toEqual(
+      m.longPromptAbove === undefined
+        ? []
+        : [
+            `- Long-prompt price band: above ${n(m.longPromptAbove)} input tokens a request — ${m.longPromptSourceUrl} — ${date}`,
+          ],
+    );
+    expect(linesOf(block, /^- Context window: /), m.id).toEqual(
+      m.contextWindow === undefined
+        ? []
+        : [
+            `- Context window: ${n(m.contextWindow)} tokens — ${m.contextSourceUrl} — ${date}`,
+          ],
+    );
+  }
+});
+
+test("Assumptions names every model whose cache minimum is assumed", () => {
+  const assumptions = pricing.slice(pricing.indexOf("## Assumptions"));
+  const assumed = engineData.snapshot.models.filter(
+    (m) => m.caching.minPrefixAssumed,
+  );
+  expect(assumed.length).toBeGreaterThan(0);
+  for (const m of assumed) expect(assumptions, m.id).toContain(m.name);
+  expect(assumptions).toContain("1,024 tokens");
+});
+
 test("PRICING_SOURCES.md has the six provider headings in order, then Assumptions", () => {
   expect(pricing.match(/^## .+$/gm)).toEqual([
     "## OpenAI",

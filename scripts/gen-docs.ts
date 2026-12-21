@@ -42,6 +42,11 @@ const percent = (share: number) => `${Number((share * 100).toFixed(1))}%`;
 const code = (id: string) => `\`${id}\``;
 const cite = (url: string, m: ModelPrice) =>
   `— ${url} — checked ${m.checkedOn}`;
+// The long-prompt band, cache minimum and context window were read on their
+// own date, after the prices.
+const citeLimits = (url: string | undefined, m: ModelPrice) =>
+  `— ${url ?? m.sourceUrl} — checked ${m.limitsCheckedOn ?? m.checkedOn}`;
+const tokens = (n: number) => n.toLocaleString("en");
 
 // The caching line keeps the grading brief's exact shape; kind, lifetime and
 // a missing write premium go on a separate details line.
@@ -53,10 +58,30 @@ function cachingLines(m: ModelPrice): string[] {
   const read = c.readPerM ?? m.inputPerM;
   const how = c.kind === "automatic" ? "automatic" : "needs a code change";
   const premium = write === m.inputPerM ? "; no write premium" : "";
-  return [
+  const lines = [
     `- Prompt caching: write ${money(write)} / read ${money(read)} per 1M tokens ${cite(c.sourceUrl ?? m.sourceUrl, m)}`,
     `- Caching details: ${how}; cache lifetime ${c.ttlSeconds ?? 0} s${premium}`,
   ];
+  if (c.minPrefixTokens !== undefined) {
+    const assumed = c.minPrefixAssumed ? ", assumed (none is published)" : "";
+    lines.push(
+      `- Minimum cacheable prefix: ${tokens(c.minPrefixTokens)} tokens${assumed} ${citeLimits(c.minPrefixSourceUrl, m)}`,
+    );
+  }
+  return lines;
+}
+
+function limitLines(m: ModelPrice): string[] {
+  const lines: string[] = [];
+  if (m.longPromptAbove !== undefined)
+    lines.push(
+      `- Long-prompt price band: above ${tokens(m.longPromptAbove)} input tokens a request ${citeLimits(m.longPromptSourceUrl, m)}`,
+    );
+  if (m.contextWindow !== undefined)
+    lines.push(
+      `- Context window: ${tokens(m.contextWindow)} tokens ${citeLimits(m.contextSourceUrl, m)}`,
+    );
+  return lines;
 }
 
 function batchLine(m: ModelPrice): string {
@@ -70,6 +95,7 @@ function modelBlock(m: ModelPrice): string {
     `- ${m.name} (${code(m.id)}): input ${money(m.inputPerM)} / output ${money(m.outputPerM)} per 1M tokens ${cite(m.sourceUrl, m)}`,
     ...cachingLines(m),
     batchLine(m),
+    ...limitLines(m),
   ];
   if (m.retiresOn) lines.push(`- Shutdown date: ${m.retiresOn}`);
   if (m.note) lines.push(`- Note: ${m.note}`);
@@ -78,6 +104,12 @@ function modelBlock(m: ModelPrice): string {
 
 export function pricingSourcesMd(data: EngineData): string {
   const { id, models } = data.snapshot;
+  const assumedMin = new Intl.ListFormat("en").format(
+    models.filter((m) => m.caching.minPrefixAssumed).map((m) => m.name),
+  );
+  const published = models
+    .filter((m) => !m.caching.minPrefixAssumed)
+    .flatMap((m) => m.caching.minPrefixTokens ?? []);
   const sections = PROVIDERS.map(([provider, heading]) =>
     [
       `## ${heading}`,
@@ -91,8 +123,9 @@ export function pricingSourcesMd(data: EngineData): string {
     [
       "## Assumptions\n",
       `- Meterline committed-capacity discount: a flat ${percent(data.meterlineDiscount)}. This is an assumption stated in the project brief, not a published price.`,
-      "- Prices are each provider's standard real-time rate at the base prompt-size band. Some providers charge more above a prompt-size threshold; where the data records this, the model's Note says so. The engine always uses the base rate.",
+      "- Prices are each provider's standard real-time rate at the base prompt-size band. Where a provider charges more above a prompt length, the model's Long-prompt price band line gives the threshold. The engine never recommends a model, routes to it or lists it as an option for a line whose prompts are past its threshold. A current model past its threshold is priced at its base rate, and the report says that line's cost and savings are understated.",
       "- Where a provider does not publish a cache lifetime, the engine takes it as 300 s, the shortest lifetime any provider documents. A shorter lifetime means fewer cache hits, so this understates caching savings rather than overstating them.",
+      `- A prefix shorter than a model's minimum cacheable prefix gets no caching. Where a provider publishes no minimum (${assumedMin}), the engine takes it as 1,024 tokens, OpenAI's published minimum for its current models and within the ${tokens(Math.min(...published))} to ${tokens(Math.max(...published))} tokens the other providers publish. Assuming a minimum understates caching savings rather than overstating them.`,
     ].join("\n"),
   ].join("\n\n")}\n`;
 }
