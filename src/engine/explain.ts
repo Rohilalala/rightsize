@@ -167,7 +167,7 @@ export function notesFor(
   else if (kept && tier !== undefined && !allowed.includes(tier)) {
     const rated = tier === "none" ? "not recommended" : `tier ${tier}`;
     notes.push(
-      `${cur.name} is rated ${rated} for ${line.task} tasks, below the tier ${or(allowed)} this line asks for, and was kept.`,
+      `${cur.name} is rated ${rated} for ${line.task} tasks, below the tier ${or(allowed)} this line asks for. It was kept because every model that meets the requirement costs more; the options listed for this line show the cheapest one.`,
     );
   }
   const by = and(paid.by.map((l) => LEVER_WORDS[l]));

@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { engineData } from "@/data";
 import type { Tier } from "@/data/types";
-import { type EngineResult, runEngine } from "@/engine";
+import { type EngineResult, flagsFor, runEngine } from "@/engine";
 import { fixtureData } from "@/engine/fixture";
 import { letterFor } from "@/engine/grade";
 import { tolerance } from "@/engine/select";
@@ -75,6 +75,12 @@ test("zero volume: score 100, A, every number finite", () => {
   const r = run({ ...base, requestsPerMonth: 0 });
   expect(r.grade.score).toBe(100);
   expect(r.grade.letter).toBe("A");
+  expect(r.grade.gauges).toEqual({
+    downgrade: 1,
+    routing: 1,
+    caching: 1,
+    batch: 1,
+  });
   expect(numbers(r).filter((n) => !Number.isFinite(n))).toEqual([]);
 });
 
@@ -106,6 +112,7 @@ test("two lines: totals are the sums of the lines", () => {
   const [a, b] = r.lines;
   expect(r.totals.current).toBeCloseTo(a.currentCost + b.currentCost, 6);
   expect(r.totals.current).toBeCloseTo(1_632, 6);
+  expect(r.totals.optimised).toBeCloseTo(a.optimisedCost + b.optimisedCost, 6);
   for (const lever of ["downgrade", "routing", "caching", "batch"] as const)
     expect(r.totals.savings[lever]).toBeCloseTo(
       a.savings[lever] + b.savings[lever],
@@ -133,6 +140,26 @@ test("grade A is efficient even with $50 or more to save", () => {
   expect(r.totals.monthlySavings).toBeCloseTo(80, 6);
   expect(r.grade.score).toBe(95);
   expect(r.flags).toEqual({ efficient: true, meterlineProminent: false });
+});
+
+test("score rounds to the nearest whole number", () => {
+  // Batching a share b of big's traffic at half price: score = 100 × (1 − b/2).
+  // b 0.088: 1,529.6 / 1,600 = 95.6 → 96 (floor and trunc give 95).
+  expect(run({ ...base, batchableShare: 0.088 }).grade.score).toBe(96);
+  // b 0.096: 1,523.2 / 1,600 = 95.2 → 95 (ceil gives 96).
+  expect(run({ ...base, batchableShare: 0.096 }).grade.score).toBe(95);
+});
+
+test("thresholds: exactly $50 is not efficient, exactly $1,000 is not prominent", () => {
+  const flags = (
+    monthlySavings: number,
+    meterlineSaving: number,
+    letter: "A" | "B",
+  ) => flagsFor({ monthlySavings, meterlineSaving }, letter);
+  expect(flags(50, 0, "B").efficient).toBe(false);
+  expect(flags(50, 0, "A").efficient).toBe(true);
+  expect(flags(1_000, 0, "B").meterlineProminent).toBe(false);
+  expect(flags(0, 1_000, "B").meterlineProminent).toBe(false);
 });
 
 test("real data: every model × task × quality runs cleanly", () => {

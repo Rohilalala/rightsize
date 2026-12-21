@@ -145,6 +145,9 @@ test("never recommends a pricier model", () => {
   expect(r.recommendedModelId).toBe("small");
   expect(r.optimisedCost).toBeLessThanOrEqual(r.currentCost);
   expect(r.notes.join(" ")).toMatch(/below/i);
+  expect(r.notes).toContain(
+    "Small is rated not recommended for agentic tasks, below the tier A this line asks for. It was kept because every model that meets the requirement costs more; the options listed for this line show the cheapest one.",
+  );
 });
 
 test("top three options are sorted by cost and meet the requirement", () => {
@@ -644,4 +647,39 @@ test("routing that costs more before batch is named, not blamed on the switch", 
   );
   expect(r.notes.join(" ")).not.toMatch(/costs more than Big/);
   expect(r.reason).toContain("with the model switch, routing, and batch");
+});
+
+test("a routed run that only ties the run without routing is not kept", () => {
+  // twinB (B) and twinC (C) both cost $0.000175 a request with no caching or
+  // batch: 17.5 a month alone, and 8.75 + 8.75 = 17.5 routed half to twinC.
+  // twinC is the target: cheapest alone, winning the tie with twinB on the
+  // current model's provider. Then a tie within tolerance (6.25e-12 cheaper).
+  for (const twinCInput of [0.125, 0.125 * (1 - 1e-12)]) {
+    const data = withModels(
+      [],
+      [
+        model("twinB", {
+          provider: "anthropic",
+          inputPerM: 0.125,
+          outputPerM: 0.25,
+        }),
+        model("twinC", {
+          provider: "openai",
+          inputPerM: twinCInput,
+          outputPerM: 0.25,
+        }),
+      ],
+      [...tiersFor("twinB", "B"), ...tiersFor("twinC", "C")],
+    );
+    const r = runLine({ ...base, quality: "good_enough" }, data);
+    expect(r.recommendedModelId).toBe("twinB");
+    expect(r.routedModelId).toBeNull();
+    expect(r.optimisedCost).toBeCloseTo(17.5, 6);
+    expect(r.math[2].inputs).toMatchObject({
+      "twinC.share": 0.5,
+      applied: "no",
+      finalCostWithRouting: expect.closeTo(17.5, 6),
+      finalCostWithoutRouting: expect.closeTo(17.5, 6),
+    });
+  }
 });

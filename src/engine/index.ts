@@ -1,5 +1,5 @@
 import type { EngineData } from "@/data/types";
-import { type Grade, gradeFor } from "@/engine/grade";
+import { type Grade, gradeFor, type Letter } from "@/engine/grade";
 import {
   type Lever,
   type LineResult,
@@ -34,6 +34,19 @@ export interface EngineResult {
   flags: { efficient: boolean; meterlineProminent: boolean };
 }
 
+// The two honest-result flags, from the totals and the grade letter.
+export function flagsFor(
+  totals: Pick<Totals, "monthlySavings" | "meterlineSaving">,
+  letter: Letter,
+): EngineResult["flags"] {
+  return {
+    efficient: totals.monthlySavings < EFFICIENT_BELOW || letter === "A",
+    meterlineProminent:
+      totals.monthlySavings > PROMINENT_SAVINGS_ABOVE ||
+      totals.meterlineSaving > PROMINENT_METERLINE_ABOVE,
+  };
+}
+
 export function runEngine(workload: Workload, data: EngineData): EngineResult {
   const lines = workload.lines.map((line) => runLine(line, data));
   const sum = (f: (l: LineResult) => number) =>
@@ -59,11 +72,6 @@ export function runEngine(workload: Workload, data: EngineData): EngineResult {
     lines,
     totals,
     grade,
-    flags: {
-      efficient: monthlySavings < EFFICIENT_BELOW || grade.letter === "A",
-      meterlineProminent:
-        monthlySavings > PROMINENT_SAVINGS_ABOVE ||
-        totals.meterlineSaving > PROMINENT_METERLINE_ABOVE,
-    },
+    flags: flagsFor(totals, grade.letter),
   };
 }
