@@ -1,27 +1,12 @@
 import { Fragment } from "react";
+import { QUALITY_TEXT, TASK_LABELS } from "@/components/labels";
 import type { LineResult } from "@/engine";
-import type { QualityReq, TaskType, WorkloadLine } from "@/schema/workload";
+import type { WorkloadLine } from "@/schema/workload";
 import { formatPct, formatUsd } from "./format";
 import { MathDetails } from "./MathDetails";
 import { Money } from "./Money";
 import { OptionsTable } from "./OptionsTable";
 import { LEVER_NAMES, LEVERS } from "./view";
-
-// The form's wording for these (components/form/Field.tsx), which it does not
-// export.
-const TASK_WORDS: Record<TaskType, string> = {
-  chat: "Chat",
-  classification: "Classification or extraction",
-  summarisation: "Summarisation",
-  code: "Code generation",
-  rag: "RAG or Q&A",
-  agentic: "Agentic or multi-step",
-};
-const QUALITY_WORDS: Record<QualityReq, string> = {
-  frontier: "Must stay frontier",
-  good_enough: "Good enough is fine",
-  cheapest: "Cheapest that works",
-};
 
 const label = "text-xs font-medium uppercase tracking-wider text-muted";
 const count = (n: number) => n.toLocaleString("en-US");
@@ -38,8 +23,6 @@ export function LineBreakdown(props: {
   const title = input.label || `Line ${props.index + 1}`;
   const id = `report-line-${props.index}`;
   const saving = line.currentCost - line.optimisedCost;
-  // Two models can carry the same note (a switch within one provider).
-  const notes = [...new Set(line.notes)];
   return (
     <section
       aria-labelledby={id}
@@ -49,7 +32,7 @@ export function LineBreakdown(props: {
         {title}
       </h3>
       <p className="mt-1 text-sm text-muted">
-        {TASK_WORDS[input.task]} · {QUALITY_WORDS[input.quality]}
+        {TASK_LABELS[input.task]} · {QUALITY_TEXT[input.quality][0]}
       </p>
       <p className="mt-0.5 font-mono text-[13px] tabular-nums text-muted">
         {[
@@ -110,11 +93,11 @@ export function LineBreakdown(props: {
       )}
       <p className="mt-4">{line.reason}</p>
 
-      {notes.length > 0 && (
+      {line.notes.length > 0 && (
         <div className="mt-5">
           <h4 className={label}>Cautions</h4>
           <ul className="mt-2 flex flex-col gap-2">
-            {notes.map((note) => (
+            {line.notes.map((note) => (
               <li
                 key={note}
                 className="rounded-lg bg-warning-tint px-3 py-2 text-sm"
@@ -160,7 +143,11 @@ export function LineBreakdown(props: {
         />
       </div>
 
-      <MathDetails steps={line.math} title={title} />
+      <MathDetails
+        steps={line.math}
+        priceNotes={line.priceNotes}
+        title={title}
+      />
     </section>
   );
 }

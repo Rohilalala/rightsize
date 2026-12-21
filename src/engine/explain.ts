@@ -185,13 +185,11 @@ export function notesFor(
     notes.push(
       "Prompts are over 100,000 tokens: some providers charge more for long prompts, and this estimate uses base rates, so it may be low.",
     );
-  for (const m of new Set([cur, rec])) {
+  for (const m of new Set([cur, rec]))
     if (m.retiresOn)
       notes.push(
         `${m.name} has a provider-published shutdown date: ${m.retiresOn}.`,
       );
-    if (m.note) notes.push(m.note);
-  }
   return notes;
 }
 

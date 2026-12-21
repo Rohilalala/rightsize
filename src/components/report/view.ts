@@ -1,9 +1,8 @@
 import type { PriceSnapshot } from "@/data/types";
 import {
-  EFFICIENT_BELOW,
   type EngineResult,
-  type Letter,
   type Lever,
+  PROMINENT_SAVINGS_ABOVE,
   type Totals,
 } from "@/engine";
 import { formatPct, formatUsd } from "./format";
@@ -16,17 +15,37 @@ export const LEVER_NAMES: Record<Lever, string> = {
   caching: "Caching",
   batch: "Batch",
 };
-// Grades below B: shown in warning or danger colours.
-const LOW: Letter[] = ["C", "D", "F"];
+// Where the result stands; the verdict and the honest block both read it.
+// "small-stakes" is efficient below an A, which only happens under $50/month.
+export type Standing = "efficient" | "small-stakes" | "savings";
+export function standing({ grade, flags }: EngineResult): Standing {
+  if (!flags.efficient) return "savings";
+  return grade.letter === "A" ? "efficient" : "small-stakes";
+}
 
 // One honest sentence under the grade.
-export function verdict({ grade, flags, totals }: EngineResult): string {
-  const small = flags.efficient && totals.monthlySavings < EFFICIENT_BELOW;
-  if (small && LOW.includes(grade.letter))
-    return `This setup is inefficient, but only ${formatUsd(totals.monthlySavings)}/month is at stake, so it is not worth your time yet.`;
-  if (grade.letter === "A" || small)
-    return "Already efficient: there is nothing meaningful left to fix yourself.";
-  return `About ${100 - grade.score}% of this spend can go without lowering your quality bar.`;
+export function verdict(result: EngineResult): string {
+  const cut = 100 - result.grade.score;
+  switch (standing(result)) {
+    case "efficient":
+      return "Already efficient: there is nothing meaningful left to fix yourself.";
+    case "small-stakes":
+      return `This setup could cost about ${cut}% less, but only ${formatUsd(result.totals.monthlySavings)}/month is at stake, so it is not worth your time yet.`;
+    case "savings":
+      return `About ${cut}% of this spend can go without lowering your quality bar.`;
+  }
+}
+
+// Why Meterline is shown prominently, if it is: large do-it-yourself savings,
+// or only the committed-capacity line is large. "quiet" is one muted line.
+export function meterlineCase({
+  flags,
+  totals,
+}: EngineResult): "savings" | "capacity" | "quiet" {
+  if (!flags.meterlineProminent) return "quiet";
+  return totals.monthlySavings > PROMINENT_SAVINGS_ABOVE
+    ? "savings"
+    : "capacity";
 }
 
 export interface Bar {

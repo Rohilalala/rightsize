@@ -1,10 +1,6 @@
 import type { ReactNode } from "react";
-import {
-  QUALITIES,
-  type QualityReq,
-  TASKS,
-  type TaskType,
-} from "@/schema/workload";
+import { QUALITY_TEXT, TASK_LABELS } from "@/components/labels";
+import { QUALITIES, type QualityReq, TASKS } from "@/schema/workload";
 import { type ModelChoice, wholeNumber } from "./draft";
 
 // Presentational pieces shared by every field of a line.
@@ -219,12 +215,6 @@ export function Check(props: {
   );
 }
 
-const QUALITY_TEXT: Record<QualityReq, [string, string]> = {
-  frontier: ["Must stay frontier", "Only top-rated models"],
-  good_enough: ["Good enough is fine", "Top-rated or strong models"],
-  cheapest: ["Cheapest that works", "Anything rated adequate or better"],
-};
-
 export function QualityField(props: {
   name: string;
   value: QualityReq;
@@ -282,15 +272,6 @@ export function ModelOptions({ models }: { models: ModelChoice[] }) {
     </>
   );
 }
-
-const TASK_LABELS: Record<TaskType, string> = {
-  chat: "Chat",
-  classification: "Classification or extraction",
-  summarisation: "Summarisation",
-  code: "Code generation",
-  rag: "RAG or Q&A",
-  agentic: "Agentic or multi-step",
-};
 
 export function TaskOptions() {
   return TASKS.map((t) => (

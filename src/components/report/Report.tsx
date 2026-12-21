@@ -5,7 +5,7 @@ import { GradeBadge } from "./GradeBadge";
 import { Headline } from "./Headline";
 import { EfficientBlock, MeterlineBlock } from "./HonestBlocks";
 import { LineBreakdown } from "./LineBreakdown";
-import { verdict } from "./view";
+import { meterlineCase, standing, verdict } from "./view";
 import { Waterfall } from "./Waterfall";
 
 const REPO = "https://github.com/Rohilalala/rightsize/blob/main";
@@ -18,7 +18,8 @@ export function Report(props: {
   modelNames: Record<string, string>;
 }) {
   const { result } = props;
-  const { totals, grade, flags } = result;
+  const { totals, grade } = result;
+  const stands = standing(result);
   return (
     <div className="flex flex-col gap-6">
       <section
@@ -36,12 +37,12 @@ export function Report(props: {
 
       <Waterfall totals={totals} />
 
-      {flags.efficient && (
-        <EfficientBlock letter={grade.letter} savings={totals.monthlySavings} />
+      {stands !== "savings" && (
+        <EfficientBlock standing={stands} savings={totals.monthlySavings} />
       )}
       <MeterlineBlock
+        why={meterlineCase(result)}
         saving={totals.meterlineSaving}
-        prominent={flags.meterlineProminent}
       />
 
       <section aria-labelledby="report-lines" className="flex flex-col gap-4">

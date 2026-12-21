@@ -1,8 +1,15 @@
 import { expect, test } from "vitest";
 import { engineData } from "@/data";
-import { type EngineResult, runEngine } from "@/engine";
+import { type EngineResult, flagsFor, runEngine } from "@/engine";
 import type { WorkloadLine } from "@/schema/workload";
-import { capturedPct, modelNamesFrom, verdict, waterfallBars } from "./view";
+import {
+  capturedPct,
+  meterlineCase,
+  modelNamesFrom,
+  standing,
+  verdict,
+  waterfallBars,
+} from "./view";
 
 const line = (o: Partial<WorkloadLine>): WorkloadLine => ({
   id: "a",
@@ -51,26 +58,36 @@ const graded = (
   totals: { ...mixed.totals, monthlySavings },
 });
 
-test("verdict: grade A, or a good grade with little at stake, is already efficient", () => {
-  const sentence =
-    "Already efficient: there is nothing meaningful left to fix yourself.";
-  expect(verdict(graded("A", 96, true, 400))).toBe(sentence);
-  expect(verdict(graded("B", 80, true, 12))).toBe(sentence);
+test("standing: efficient is A or small stakes; otherwise savings", () => {
+  expect(standing(graded("A", 96, true, 400))).toBe("efficient");
+  expect(standing(graded("B", 80, true, 30))).toBe("small-stakes");
+  expect(standing(graded("F", 9, true, 12))).toBe("small-stakes");
+  expect(standing(graded("B", 80, false, 400))).toBe("savings");
 });
 
-test("verdict: a low grade with little at stake is not worth the time yet", () => {
-  expect(verdict(graded("D", 42, true, 17.34))).toBe(
-    "This setup is inefficient, but only $17.34/month is at stake, so it is not worth your time yet.",
+test("verdict: one sentence per standing", () => {
+  expect(verdict(graded("A", 96, true, 400))).toBe(
+    "Already efficient: there is nothing meaningful left to fix yourself.",
   );
-});
-
-test("verdict: otherwise, the share of spend that can go", () => {
+  expect(verdict(graded("B", 80, true, 30))).toBe(
+    "This setup could cost about 20% less, but only $30.00/month is at stake, so it is not worth your time yet.",
+  );
   expect(verdict(graded("F", 9, false, 1589.48))).toBe(
     "About 91% of this spend can go without lowering your quality bar.",
   );
-  expect(verdict(graded("B", 80, false, 400))).toBe(
-    "About 20% of this spend can go without lowering your quality bar.",
-  );
+});
+
+test("meterlineCase: why Meterline is prominent, from the engine's flags", () => {
+  const withTotals = (monthlySavings: number, meterlineSaving: number) => {
+    const totals = { ...mixed.totals, monthlySavings, meterlineSaving };
+    return { ...mixed, totals, flags: flagsFor(totals, "C") };
+  };
+  expect(meterlineCase(withTotals(1000.01, 30))).toBe("savings");
+  expect(meterlineCase(withTotals(4000, 1236))).toBe("savings");
+  expect(meterlineCase(withTotals(1000, 1236))).toBe("capacity");
+  expect(meterlineCase(withTotals(0, 1000.01))).toBe("capacity");
+  expect(meterlineCase(withTotals(1000, 1000))).toBe("quiet");
+  expect(meterlineCase(withTotals(12, 2.47))).toBe("quiet");
 });
 
 test("waterfallBars: six bars, each lever starting where the last one ended", () => {

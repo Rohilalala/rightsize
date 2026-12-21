@@ -197,7 +197,7 @@ test("a legacy current model with no tiers is moved and never offered", () => {
   expect(r.options.map((o) => o.modelId)).not.toContain("old");
 });
 
-test("a published shutdown date and a model note reach the notes", () => {
+test("a shutdown date reaches the notes; a model's own note is a price note", () => {
   const data: EngineData = {
     ...fixtureData,
     snapshot: {
@@ -209,9 +209,36 @@ test("a published shutdown date and a model note reach the notes", () => {
       ),
     },
   };
-  const notes = runLine(base, data).notes;
-  expect(notes.join(" ")).toContain("2027-01-14");
-  expect(notes).toContain("Fixture caveat.");
+  const r = runLine(base, data);
+  expect(r.notes.join(" ")).toContain("2027-01-14");
+  expect(r.notes).not.toContain("Fixture caveat.");
+  expect(r.priceNotes).toEqual(["Fixture caveat."]);
+});
+
+test("price notes: current then recommended, each text once, never in notes", () => {
+  const withNotes = (notes: Record<string, string>): EngineData => ({
+    ...fixtureData,
+    snapshot: {
+      ...fixtureData.snapshot,
+      models: fixtureData.snapshot.models.map((m) =>
+        notes[m.id] ? { ...m, note: notes[m.id] } : m,
+      ),
+    },
+  });
+  const line = { ...base, quality: "cheapest" } as const;
+  const distinct = runLine(
+    line,
+    withNotes({ big: "Big caveat.", small: "Small caveat." }),
+  );
+  expect(distinct.recommendedModelId).toBe("small");
+  expect(distinct.priceNotes).toEqual(["Big caveat.", "Small caveat."]);
+  const shared = runLine(
+    line,
+    withNotes({ big: "Shared caveat.", small: "Shared caveat." }),
+  );
+  expect(shared.priceNotes).toEqual(["Shared caveat."]);
+  for (const r of [distinct, shared])
+    expect(r.notes.filter((n) => /caveat/.test(n))).toEqual([]);
 });
 
 test("long prompts get the base-rate note", () => {

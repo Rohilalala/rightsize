@@ -43,7 +43,8 @@ export interface LineResult {
   savings: Record<Lever, number>;
   costEntering: Record<Lever, number>;
   reason: string;
-  notes: string[];
+  notes: string[]; // about this line
+  priceNotes: string[]; // the models' own pricing notes, each text once
   options: ModelOption[];
   math: MathStep[];
 }
@@ -62,7 +63,10 @@ export interface Config {
 }
 
 // A run keeps raw step deltas; runLine settles them for the chosen run only.
-type Run = Omit<LineResult, "reason" | "notes" | "options" | "savings"> & {
+type Run = Omit<
+  LineResult,
+  "reason" | "notes" | "priceNotes" | "options" | "savings"
+> & {
   raw: Record<Lever, number>;
 };
 
@@ -293,6 +297,14 @@ export function runLine(line: WorkloadLine, data: EngineData): LineResult {
       options.length > 0,
       data,
     ),
+    // Each model's own note: current, recommended, then routed, once per text.
+    priceNotes: [
+      ...new Set(
+        [line.modelId, chosen.recommendedModelId, chosen.routedModelId].flatMap(
+          (id) => (id === null ? [] : (modelOf(id, data).note ?? [])),
+        ),
+      ),
+    ],
     options,
   };
 }

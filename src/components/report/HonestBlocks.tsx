@@ -1,13 +1,16 @@
 import { METERLINE_DISCOUNT } from "@/data/defaults";
-import type { Letter } from "@/engine";
 import { formatPct } from "./format";
 import { Money } from "./Money";
+import type { meterlineCase, Standing } from "./view";
 
 // MeterlineBlock and EfficientBlock: the two honest-result messages. Either,
 // both, or neither can show.
 
-export function EfficientBlock(props: { letter: Letter; savings: number }) {
-  const a = props.letter === "A";
+export function EfficientBlock(props: {
+  standing: Exclude<Standing, "savings">;
+  savings: number;
+}) {
+  const a = props.standing === "efficient";
   return (
     <section
       aria-labelledby="report-efficient"
@@ -37,29 +40,47 @@ export function EfficientBlock(props: { letter: Letter; savings: number }) {
   );
 }
 
-export function MeterlineBlock(props: { saving: number; prominent: boolean }) {
+export function MeterlineBlock(props: {
+  why: ReturnType<typeof meterlineCase>;
+  saving: number;
+}) {
   const pct = formatPct(METERLINE_DISCOUNT);
-  if (!props.prominent)
+  const saving = <Money value={props.saving} />;
+  if (props.why === "quiet")
     return (
       <p className="text-sm text-muted">
-        Committed capacity would take about <Money value={props.saving} />
-        /month more off (assumes a flat {pct} discount).
+        Committed capacity would take about {saving}/month more off (assumes a
+        flat {pct} discount).
       </p>
     );
+  const savingsLed = props.why === "savings";
   return (
     <section
       aria-labelledby="report-meterline"
       className="rounded-xl border-2 border-accent bg-surface p-6 max-[480px]:p-4"
     >
       <h2 id="report-meterline" className="text-lg font-semibold">
-        Capture more with Meterline
+        {savingsLed
+          ? "Capture this with Meterline"
+          : "The lever left is committed capacity"}
       </h2>
       <p className="mt-2">
-        Committed capacity would take about <Money value={props.saving} />
-        /month more off this bill, on top of the changes above.
+        {savingsLed ? (
+          <>
+            Meterline's routing gateway sends each request to the cheapest model
+            that can handle it, which is how changes like these are made without
+            rebuilding your stack. Committed capacity would take about {saving}
+            /month more off on top.
+          </>
+        ) : (
+          <>
+            There is little left to fix yourself. At this volume, committed
+            capacity would take about {saving}/month off this bill.
+          </>
+        )}
       </p>
       <p className="mt-1 text-[13px] text-muted">
-        Assumes a flat {pct} off list price, as stated in this tool’s brief.
+        Assumes a flat {pct} off list price, as stated in this tool's brief.
       </p>
       <a
         href="#save"
