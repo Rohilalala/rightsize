@@ -20,6 +20,9 @@ const result = runEngine(workload, engineData);
 
 // The report (with its Meterline block) plus the efficient block, which this
 // fixture does not show, and the lead form below them, as on the page.
+// The cost chart (a client component) takes its one ID from React's useId,
+// which is unique per mounted report in the browser; each render here gets
+// the report's prefix as React's identifierPrefix to stand for that.
 function markup(idPrefix: string): string {
   return [
     createElement(Report, {
@@ -37,7 +40,7 @@ function markup(idPrefix: string): string {
       idPrefix,
     }),
   ]
-    .map((el) => renderToStaticMarkup(el))
+    .map((el) => renderToStaticMarkup(el, { identifierPrefix: `${idPrefix}-` }))
     .join("");
 }
 
@@ -70,7 +73,8 @@ describe("report element IDs", () => {
       "lead-email",
     ])
       expect(all).toContain(`report-AAAAAAAAAAAA-${part}`);
-    for (const id of all) expect(id).toMatch(/^report-AAAAAAAAAAAA-/);
+    // React wraps a useId ID in underscores: "_report-AAAAAAAAAAAA-R_3k_".
+    for (const id of all) expect(id).toMatch(/^_?report-AAAAAAAAAAAA-/);
     expect(new Set(all).size).toBe(all.length);
   });
 

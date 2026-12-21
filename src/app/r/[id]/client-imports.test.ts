@@ -177,6 +177,7 @@ describe("what the report page sends to the browser", () => {
     expect(roots).toEqual(
       expect.arrayContaining([
         "src/app/r/[id]/error.tsx",
+        "src/components/report/CostRibbon.tsx",
         "src/components/report/LeadForm.tsx",
         "src/components/share/CopyLink.tsx",
       ]),
