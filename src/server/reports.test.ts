@@ -1,23 +1,29 @@
 import { inspect } from "node:util";
+import { DrizzleQueryError } from "drizzle-orm";
+import { PostgresError } from "postgres";
 import { afterEach, expect, test, vi } from "vitest";
 import { engineData } from "@/data";
 import { runEngine } from "@/engine";
 import type { Workload } from "@/schema/workload";
+import { db } from "@/server/db/client";
 import {
   getReport,
   isReportId,
   newReportId,
+  ReportIdTaken,
   type ReportStore,
+  reportStore,
   type StoredReport,
 } from "@/server/reports";
 
 // Next resolves `server-only` itself; Vitest cannot, so it is stubbed here.
 vi.mock("server-only", () => ({}));
-// The real database client never loads in tests: any query fails loudly.
+// The real database client never loads in tests: any query fails loudly
+// unless a test hands in a fake for one call.
 vi.mock("@/server/db/client", () => ({
-  db: () => {
+  db: vi.fn(() => {
     throw new Error("tests must not touch the database");
-  },
+  }),
 }));
 
 afterEach(() => {
@@ -70,6 +76,17 @@ test("1,000 generated IDs are all distinct", () => {
   expect(ids.size).toBe(1000);
 });
 
+test("an ID is 9 random bytes in canonical base64url over the whole alphabet", () => {
+  const ids = Array.from({ length: 1000 }, newReportId);
+  for (const id of ids) {
+    const bytes = Buffer.from(id, "base64url");
+    expect(bytes.length).toBe(9);
+    expect(bytes.toString("base64url")).toBe(id);
+  }
+  // 12,000 characters drawn from 64 all appear; a hex ID would use only 16.
+  expect(new Set(ids.join("")).size).toBe(64);
+});
+
 test.each([
   "",
   "short",
@@ -94,6 +111,19 @@ test("a valid stored report comes back as it was saved", async () => {
   await expect(getReport(newReportId(), storeOf(stored))).resolves.toEqual(
     stored,
   );
+});
+
+test("getReport returns the parsed row, not the raw one", async () => {
+  const [first] = workload.lines;
+  const row = {
+    ...stored,
+    workload: { lines: [{ ...first, stray: "x" }] },
+    result: { ...stored.result, addedLater: 1 },
+  };
+  const got = await getReport(newReportId(), storeOf(row));
+  expect(got?.workload).toEqual(workload); // unknown workload keys stripped
+  expect(got?.result).not.toBe(row.result);
+  expect(got?.result).toEqual(row.result); // a newer engine's extra key is kept
 });
 
 test("a missing report is null", async () => {
@@ -127,5 +157,87 @@ test("a failed row is logged by key names only, never its content or ID", async 
   expect(log).toHaveBeenCalledWith("A stored report failed validation", {
     validId: true,
     keys: ["workload.lines.0.label", "result.totals"],
+  });
+});
+
+// Drizzle's error carries the SQL and its parameters; the driver's carries the
+// server message. Each holds the secret and the report ID here.
+const SECRET = "s3cret-7f3a";
+const driverError = (code: string, id: string) =>
+  new DrizzleQueryError(
+    `select "workload" from "reports" where "reports"."id" = $1 -- ${SECRET}`,
+    [id, 1],
+    new PostgresError({ code, message: `boom ${SECRET} ${id}` }),
+  );
+interface FakeQuery {
+  insert(): FakeQuery;
+  values(): Promise<never>;
+  select(): FakeQuery;
+  from(): FakeQuery;
+  where(): FakeQuery;
+  limit(): Promise<never>;
+}
+function failingDb(error: Error) {
+  const fail = () => Promise.reject(error);
+  const q: FakeQuery = {
+    insert: () => q,
+    values: fail,
+    select: () => q,
+    from: () => q,
+    where: () => q,
+    limit: fail,
+  };
+  return q as unknown as ReturnType<typeof db>;
+}
+async function thrownBy(run: () => Promise<unknown>) {
+  try {
+    await run();
+  } catch (e) {
+    return e;
+  }
+  throw new Error("expected a rejection");
+}
+
+test("a failing read throws a fixed error and logs only name and SQLSTATE", async () => {
+  const id = newReportId();
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.mocked(db).mockReturnValueOnce(failingDb(driverError("57014", id)));
+  const thrown = await thrownBy(() => getReport(id));
+  expect(thrown).toEqual(new Error("Report store read failed"));
+  expect(thrown).not.toHaveProperty("cause");
+  const seen = inspect([thrown, log.mock.calls], {
+    showHidden: true,
+    depth: null,
+  });
+  expect(seen).not.toContain(SECRET);
+  expect(seen).not.toContain(id);
+  expect(log).toHaveBeenCalledWith("Report store read failed", {
+    name: "Error", // DrizzleQueryError does not set its own name
+    code: "57014",
+  });
+});
+
+test.each([
+  ["23505", ReportIdTaken],
+  ["23514", Error],
+])("a failing save with SQLSTATE %s throws a fixed %o", async (code, kind) => {
+  const id = newReportId();
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.mocked(db).mockReturnValueOnce(failingDb(driverError(code, id)));
+  const thrown = await thrownBy(() =>
+    reportStore.save(id, workload, stored.result),
+  );
+  expect(thrown).toBeInstanceOf(kind);
+  expect(thrown instanceof ReportIdTaken).toBe(code === "23505");
+  expect(thrown).not.toHaveProperty("cause");
+  const seen = inspect([thrown, log.mock.calls], {
+    showHidden: true,
+    depth: null,
+  });
+  expect(seen).not.toContain(SECRET);
+  expect(seen).not.toContain(id);
+  expect(log).toHaveBeenCalledWith("Report store save failed", {
+    name: "Error", // DrizzleQueryError does not set its own name
+    code,
   });
 });

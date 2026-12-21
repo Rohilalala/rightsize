@@ -2,7 +2,7 @@ import "server-only";
 import type { EngineData } from "@/data/types";
 import { runEngine } from "@/engine";
 import { workloadSchema } from "@/schema/workload";
-import type { ReportStore } from "@/server/reports";
+import { ReportIdTaken, type ReportStore } from "@/server/reports";
 
 export type CreateReportResult =
   | { ok: true; id: string }
@@ -13,15 +13,6 @@ export interface CreateReportDeps {
   allow: () => Promise<boolean>;
   newId: () => string;
   data: EngineData;
-}
-
-// The Postgres SQLSTATE, five characters. postgres.js puts it on its
-// PostgresError as `code`; Drizzle wraps that error as `cause`.
-function sqlState(e: unknown): string | undefined {
-  if (!(e instanceof Error)) return undefined;
-  const code = "code" in e ? e.code : undefined;
-  if (typeof code === "string" && /^[0-9A-Z]{5}$/.test(code)) return code;
-  return sqlState(e.cause);
 }
 
 export async function createReportWith(
@@ -45,17 +36,17 @@ export async function createReportWith(
     try {
       await deps.store.save(id, workload, result);
     } catch (e) {
-      if (sqlState(e) !== "23505") throw e; // unique violation
+      // Only a taken ID is retried: after any other error the insert may
+      // have committed, and a retry would store the report twice.
+      if (!(e instanceof ReportIdTaken)) throw e;
       id = deps.newId(); // one retry; a second collision is a server error
       await deps.store.save(id, workload, result);
     }
     return { ok: true, id };
   } catch (e) {
-    // Name and SQLSTATE only: a query error's message, query and params
-    // carry the user's workload.
+    // The name only: an error's message or properties may carry the workload.
     console.error("createReport failed", {
       name: e instanceof Error ? e.name : typeof e,
-      code: sqlState(e),
     });
     return { ok: false, error: "server" };
   }

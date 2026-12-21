@@ -10,10 +10,16 @@ import {
   type CreateReportDeps,
   createReportWith,
 } from "@/server/create-report";
-import type { ReportStore } from "@/server/reports";
+import { ReportIdTaken, type ReportStore } from "@/server/reports";
 
 // Next resolves `server-only` itself; Vitest cannot, so it is stubbed here.
 vi.mock("server-only", () => ({}));
+// `reports.ts` is loaded for ReportIdTaken; its database client never is.
+vi.mock("@/server/db/client", () => ({
+  db: () => {
+    throw new Error("tests must not touch the database");
+  },
+}));
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -38,9 +44,8 @@ const workload: Workload = {
   ],
 };
 
-// What the real store throws on a duplicate primary key: Drizzle wraps the
-// driver's PostgresError (SQLSTATE 23505) as `cause`.
-const uniqueViolation = () =>
+// A raw driver error for a duplicate key, as a store must never pass on.
+const rawUniqueViolation = () =>
   new DrizzleQueryError(
     'insert into "reports" ...',
     [],
@@ -55,7 +60,7 @@ function memoryStore(taken: string[] = []) {
   const rows = new Map<string, { workload: Workload; result: EngineResult }>();
   const store: ReportStore = {
     save: async (id, w, result) => {
-      if (taken.includes(id) || rows.has(id)) throw uniqueViolation();
+      if (taken.includes(id) || rows.has(id)) throw new ReportIdTaken();
       rows.set(id, { workload: w, result });
     },
     get: async () => {
@@ -127,16 +132,30 @@ test("when rate limited, nothing is stored and the engine never runs", async () 
   expect(log).not.toHaveBeenCalled();
 });
 
-test("a failing save is a server error, logged and not shown", async () => {
+test("an invalid input that is also rate limited is rate_limited", async () => {
+  const r = await createReportWith(
+    { lines: [] },
+    deps({ allow: async () => false }),
+  );
+  expect(r).toEqual({ ok: false, error: "rate_limited" });
+});
+
+// A retry after any other error could duplicate an insert that committed but
+// timed out, so only ReportIdTaken is retried.
+test.each([
+  ["a generic error", () => new Error("connection refused at 10.0.0.1")],
+  ["a raw 23505 that is not ReportIdTaken", rawUniqueViolation],
+])("%s from save is a server error with no retry", async (_, error) => {
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
-  const store: ReportStore = {
-    save: async () => {
-      throw new Error("connection refused at 10.0.0.1");
-    },
-    get: async () => null,
-  };
-  const r = await createReportWith(workload, deps({ store }));
+  const save = vi.fn<ReportStore["save"]>(async () => {
+    throw error();
+  });
+  const r = await createReportWith(
+    workload,
+    deps({ store: { save, get: async () => null } }),
+  );
   expect(r).toEqual({ ok: false, error: "server" });
+  expect(save).toHaveBeenCalledOnce();
   expect(log).toHaveBeenCalledOnce();
 });
 
@@ -179,7 +198,6 @@ test.each([
         where: SECRET,
       }),
     ),
-    "22P05",
   ],
   [
     "an error with secret extra properties",
@@ -189,9 +207,8 @@ test.each([
       code: SECRET,
       detail: SECRET,
     }),
-    undefined,
   ],
-])("%s is logged without its message, query, parameters or the input", async (_, error, code) => {
+])("%s is logged without its message, query, parameters or the input", async (_, error) => {
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
   const store: ReportStore = {
     save: async () => {
@@ -205,8 +222,5 @@ test.each([
   expect(log).toHaveBeenCalledOnce();
   const logged = inspect(log.mock.calls, { showHidden: true, depth: null });
   expect(logged).not.toContain(SECRET);
-  expect(log).toHaveBeenCalledWith("createReport failed", {
-    name: error.name,
-    code,
-  });
+  expect(log).toHaveBeenCalledWith("createReport failed", { name: error.name });
 });

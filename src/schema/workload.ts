@@ -25,10 +25,12 @@ const share = z.number().min(0).max(1);
 // No U+0000–U+001F or U+007F: Postgres text and jsonb cannot store U+0000.
 // biome-ignore lint/suspicious/noControlCharactersInRegex: matching them is the point
 const noControl = /^[^\u0000-\u001F\u007F]*$/;
+// No lone surrogate: not valid Unicode, so the database would reject it.
+const wellFormed = (s: string) => s.isWellFormed();
 
 export const lineSchema = z.object({
-  id: z.string().min(1).max(64).regex(noControl), // line IDs are 32–36 characters
-  label: z.string().max(LIMITS.label).regex(noControl),
+  id: z.string().min(1).max(64).regex(noControl).refine(wellFormed), // line IDs are 32–36 characters
+  label: z.string().max(LIMITS.label).regex(noControl).refine(wellFormed),
   modelId: z.string().min(1),
   requestsPerMonth,
   inputTokens: z.int().min(0).max(LIMITS.inputTokens),

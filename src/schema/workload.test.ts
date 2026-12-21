@@ -57,6 +57,25 @@ describe("lineSchema", () => {
     expect(result.error?.issues[0]?.path).toEqual([field]);
   });
 
+  it.each([
+    "Café crème",
+    "Support 🤖",
+    "ग्राहक सहायता",
+    "客服机器人",
+  ])("accepts the label %j", (label) => {
+    expect(lineSchema.safeParse({ ...line, label }).success).toBe(true);
+  });
+
+  // A lone surrogate is not valid Unicode; the database would reject it.
+  it.each([
+    ["label", "a\uD800b"],
+    ["id", "a\uDC00"],
+  ])("rejects a lone surrogate in %s", (field, value) => {
+    const result = lineSchema.safeParse({ ...line, [field]: value });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual([field]);
+  });
+
   it("accepts an id of 64 characters and rejects 65", () => {
     const id = (n: number) => "x".repeat(n);
     expect(lineSchema.safeParse({ ...line, id: id(64) }).success).toBe(true);

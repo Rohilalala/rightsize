@@ -7,6 +7,7 @@ import { sslFor, UNVERIFIED_WARNING } from "./src/server/db/tls";
 // ponytail: URL query parameters are dropped; pass them as fields if one is needed.
 function credentials(url: string) {
   const ssl = sslFor(url, process.env); // rejects a bad URL first
+  if (ssl === undefined) return { url }; // local: the URL decides, as in the app
   if (ssl === "require") console.warn(UNVERIFIED_WARNING);
   const u = new URL(url);
   return {

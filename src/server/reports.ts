@@ -6,15 +6,25 @@ import type { EngineResult } from "@/engine";
 import { type Workload, workloadSchema } from "@/schema/workload";
 import { db } from "@/server/db/client";
 import { reports } from "@/server/db/schema";
+import { resultSchema } from "@/server/result-schema";
 
 export interface StoredReport {
   workload: Workload;
   result: EngineResult;
   createdAt: Date;
 }
+// A store never lets a driver or Drizzle error out: it throws a fixed Error,
+// or ReportIdTaken from `save` when the ID already exists.
 export interface ReportStore {
   save(id: string, workload: Workload, result: EngineResult): Promise<void>;
   get(id: string): Promise<StoredReport | null>;
+}
+
+export class ReportIdTaken extends Error {
+  constructor() {
+    super("Report ID already taken");
+    this.name = "ReportIdTaken";
+  }
 }
 
 // 9 random bytes = 72 bits, exactly 12 base64url characters (no padding).
@@ -26,18 +36,49 @@ export function isReportId(s: string): boolean {
   return /^[A-Za-z0-9_-]{12}$/.test(s);
 }
 
+// The Postgres SQLSTATE, five characters. postgres.js puts it on its
+// PostgresError as `code` (src/errors.js); Drizzle wraps that as `cause`.
+function sqlState(e: unknown): string | undefined {
+  if (!(e instanceof Error)) return undefined;
+  const code = "code" in e ? e.code : undefined;
+  if (typeof code === "string" && /^[0-9A-Z]{5}$/.test(code)) return code;
+  return sqlState(e.cause);
+}
+
+// Drizzle's message is "Failed query: <sql> params: <values>": the report ID
+// and the workload. Log the name and SQLSTATE only; throw a fresh error with
+// no cause.
+function storeError(op: "read" | "save", e: unknown): Error {
+  const code = sqlState(e);
+  const message = `Report store ${op} failed`;
+  console.error(message, {
+    name: e instanceof Error ? e.name : typeof e,
+    code,
+  });
+  return op === "save" && code === "23505"
+    ? new ReportIdTaken()
+    : new Error(message);
+}
+
 export const reportStore: ReportStore = {
   async save(id, workload, result) {
-    await db().insert(reports).values({
-      id,
-      workload,
-      result,
-      priceSnapshot: result.snapshotId,
-      engineVersion: result.engineVersion,
-    });
+    const query = db() // outside the try: its errors carry no data
+      .insert(reports)
+      .values({
+        id,
+        workload,
+        result,
+        priceSnapshot: result.snapshotId,
+        engineVersion: result.engineVersion,
+      });
+    try {
+      await query;
+    } catch (e) {
+      throw storeError("save", e);
+    }
   },
   async get(id) {
-    const [row] = await db()
+    const query = db()
       .select({
         workload: reports.workload,
         result: reports.result,
@@ -46,21 +87,18 @@ export const reportStore: ReportStore = {
       .from(reports)
       .where(eq(reports.id, id))
       .limit(1);
-    return row ?? null;
+    try {
+      const [row] = await query;
+      return row ?? null;
+    } catch (e) {
+      throw storeError("read", e);
+    }
   },
 };
 
-// The checks a stored row must pass before the page trusts it.
 const storedSchema = z.object({
   workload: workloadSchema,
-  result: z.object({
-    snapshotId: z.string(),
-    engineVersion: z.string(),
-    lines: z.array(z.unknown()),
-    totals: z.object({}),
-    grade: z.object({}),
-    flags: z.object({}),
-  }),
+  result: resultSchema,
 });
 
 // `store` is a seam for tests; callers pass only the ID.
@@ -81,5 +119,5 @@ export async function getReport(
     });
     return null;
   }
-  return report;
+  return { ...checked.data, createdAt: report.createdAt };
 }
