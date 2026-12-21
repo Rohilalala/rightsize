@@ -210,58 +210,61 @@ export function sourceLink(
   };
 }
 
-// What a lever's own step removed, over the whole report: on each line the
-// cost entering the step minus the cost after it (the math trail's
-// costBefore and cost, never below 0 on a line), summed, ÷ the cost entering
-// it. The tile's dollars stay the engine's settled saving, which can be
-// smaller where part of the step pays for a costlier model switch
-// (`paysForSwitch`). A switch that raised the cost at its own step, paid back
-// by later levers (the engine recommends no other kind), is
-// "costlier-switch". A stored report whose steps carry no costs falls back to
-// saving ÷ cost entering. A share that rounds to 0% or 100% reads "under 1%"
-// or "over 99%"; null when the step removed nothing.
+// What a lever's step did, over the whole report, by one rule for every
+// lever: E is the cost entering the step and A the cost after it, summed over
+// lines (from the math trail's costBefore and cost; A = E on a line where the
+// step changes nothing or has no step). E − A > 0: the step cuts
+// (E − A) ÷ E, "under 1%" or "over 99%" at the ends, and `paysForEarlier`
+// when that net cut is more than the tile's settled saving (part of it pays
+// back an earlier step that cost more). E − A < 0 on a step applied on some
+// line: "costs-more", paid back by later steps (the engine keeps no other
+// kind). Otherwise null. A stored report whose steps carry no costs falls
+// back to saving ÷ cost entering and none of the new states.
 export type LeverCut =
-  | { kind: "cut"; share: number; pct: string; paysForSwitch: boolean }
-  | { kind: "costlier-switch" }
+  | { kind: "cut"; share: number; pct: string; paysForEarlier: boolean }
+  | { kind: "costs-more" }
   | null;
+const percentOf = (share: number) => {
+  const rounded = Math.round(share * 100);
+  return rounded === 0
+    ? "under 1%"
+    : rounded === 100 && share < 1
+      ? "over 99%"
+      : `${rounded}%`;
+};
 export function leverCut(result: EngineResult, lever: Lever): LeverCut {
   const saving = result.totals.savings[lever];
-  const entering = result.lines.reduce((s, l) => s + l.costEntering[lever], 0);
   const steps = result.lines.map((l) => {
     const step = l.math.find((m) => m.step === lever);
-    const before = step?.inputs.costBefore;
-    const after = step?.inputs.cost;
-    if (!step) return { drop: 0, raised: false, switched: false };
-    if (typeof before !== "number" || typeof after !== "number") return null;
-    return {
-      drop: Math.max(before - after, 0),
-      raised: after > before,
-      switched: l.recommendedModelId !== l.currentModelId,
-    };
+    if (!step) {
+      const entering = l.costEntering[lever];
+      return { entering, after: entering, applied: false };
+    }
+    const { costBefore, cost, applied } = step.inputs;
+    if (typeof costBefore !== "number" || typeof cost !== "number") return null;
+    return { entering: costBefore, after: cost, applied: applied === "yes" };
   });
-  const known = steps.every((s) => s !== null);
-  const drop = known
-    ? steps.reduce((sum, s) => sum + (s?.drop ?? 0), 0)
-    : saving;
-  if (isZeroUsd(drop))
-    return lever === "downgrade" &&
-      isZeroUsd(saving) &&
-      steps.some((s) => s?.raised && s.switched)
-      ? { kind: "costlier-switch" }
-      : null;
-  const share = entering > 0 ? Math.min(Math.max(drop / entering, 0), 1) : 0;
-  const rounded = Math.round(share * 100);
-  const pct =
-    rounded === 0
-      ? "under 1%"
-      : rounded === 100 && share < 1
-        ? "over 99%"
-        : `${rounded}%`;
+  if (steps.some((s) => s === null)) {
+    const entering = result.lines.reduce(
+      (sum, l) => sum + l.costEntering[lever],
+      0,
+    );
+    if (isZeroUsd(saving)) return null;
+    const share = entering > 0 ? Math.min(saving / entering, 1) : 0;
+    return { kind: "cut", share, pct: percentOf(share), paysForEarlier: false };
+  }
+  const known = steps.filter((s) => s !== null);
+  const entering = known.reduce((sum, s) => sum + s.entering, 0);
+  const net = entering - known.reduce((sum, s) => sum + s.after, 0);
+  if (isZeroUsd(net)) return null;
+  if (net < 0)
+    return known.some((s) => s.applied) ? { kind: "costs-more" } : null;
+  const share = entering > 0 ? Math.min(net / entering, 1) : 0;
   return {
     kind: "cut",
     share,
-    pct,
-    paysForSwitch: known && drop - saving > 0.005,
+    pct: percentOf(share),
+    paysForEarlier: net - saving > 0.005,
   };
 }
 

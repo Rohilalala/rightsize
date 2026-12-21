@@ -32,10 +32,10 @@ const tile = (content: ReactNode, wide = false) => (
 // A lever: its name in its colour, what it still saves a month (the engine's
 // settled saving, so the four tiles sum to the total), and a thin track (the
 // meter's) filled to the share of the cost reaching its step that the step
-// removes, with those words (leverCut in view.ts). Where part of that step
-// pays for a costlier model switch, one more line says so; the switch's own
-// tile then says it costs more at its step. A lever that removes nothing
-// shows an empty track and "Nothing left to gain".
+// changes, by one rule for every lever (leverCut in view.ts): "Cuts N% of
+// the cost at this step"; a step that costs more says later steps pay it
+// back, and the step that pays part of it back says so; a step that changes
+// nothing shows an empty track and "Nothing left to gain".
 function LeverTile(props: {
   lever: Lever;
   saving: number;
@@ -74,8 +74,8 @@ function LeverTile(props: {
       <p className="mt-2 text-xs text-muted">
         {cut === null ? (
           "Nothing left to gain"
-        ) : cut.kind === "costlier-switch" ? (
-          "The switch costs more at this step; later steps pay it back."
+        ) : cut.kind === "costs-more" ? (
+          "This step costs more here; later steps pay it back."
         ) : (
           <>
             Cuts <span className="font-mono tabular-nums">{cut.pct}</span> of
@@ -83,9 +83,9 @@ function LeverTile(props: {
           </>
         )}
       </p>
-      {cut?.kind === "cut" && cut.paysForSwitch && (
+      {cut?.kind === "cut" && cut.paysForEarlier && (
         <p className="mt-1 text-xs text-muted">
-          Part of this pays for the model switch.
+          Part of this pays for an earlier step that cost more.
         </p>
       )}
     </>

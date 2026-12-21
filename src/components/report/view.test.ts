@@ -415,7 +415,11 @@ const stepResult = (
           : [
               {
                 step: "downgrade",
-                inputs: { costBefore: steps[i].before, cost: steps[i].after },
+                inputs: {
+                  costBefore: steps[i].before,
+                  cost: steps[i].after,
+                  applied: "yes",
+                },
               },
             ],
     })),
@@ -428,7 +432,7 @@ test("leverCut: the share of the cost entering a lever's step that the step remo
       stepResult(2_450, [{ before: 2_800, after: 350 }], [2_800]),
       "downgrade",
     ),
-  ).toEqual({ kind: "cut", share: 0.875, pct: "88%", paysForSwitch: false });
+  ).toEqual({ kind: "cut", share: 0.875, pct: "88%", paysForEarlier: false });
   // Worked case 2: two lines, $300 off $700 + $300 → 30%.
   const two = stepResult(
     300,
@@ -465,7 +469,7 @@ test("leverCut falls back to saving ÷ cost entering for a stored report without
     kind: "cut",
     share: 0.3,
     pct: "30%",
-    paysForSwitch: false,
+    paysForEarlier: false,
   });
   expect(leverCut(stepResult(0, null, [1_000]), "downgrade")).toBeNull();
 });
@@ -571,19 +575,19 @@ test("on a costlier switch, each tile says what its step did", () => {
     batch: expect.closeTo(88, 6),
   });
   // The switch raised the cost; later steps paid it back.
-  expect(leverCut(r, "downgrade")).toEqual({ kind: "costlier-switch" });
+  expect(leverCut(r, "downgrade")).toEqual({ kind: "costs-more" });
   // Routing's own step cut $160 of $352: 45%, though its settled saving is
   // $128, so part of it pays for the switch.
   expect(leverCut(r, "routing")).toEqual({
     kind: "cut",
     share: expect.closeTo(160 / 352, 9),
     pct: "45%",
-    paysForSwitch: true,
+    paysForEarlier: true,
   });
   expect(leverCut(r, "caching")).toBeNull();
   expect(leverCut(r, "batch")).toMatchObject({
     pct: "46%",
-    paysForSwitch: false,
+    paysForEarlier: false,
   });
 });
 
@@ -628,17 +632,139 @@ test("the lever tiles say what each number is: the default example", () => {
   );
 });
 
-test("the lever tiles say what each number is: a costlier switch paid back later", () => {
+// One rule for every tile: E = the cost entering the step, A = the cost after
+// it, summed over lines (A = E where the step is not applied). E − A > 0:
+// "Cuts (E − A) ÷ E"; E − A < 0 with the step applied: it costs more here;
+// otherwise "Nothing left to gain". "Part of this pays for an earlier step
+// that cost more." only where E − A exceeds the tile's settled saving.
+test("tiles on a costlier switch: the switch costs more here, routing pays part of it back", () => {
+  // Switch: 320 → 352, E − A = −32. Routing: 352 → 192, 160 ÷ 352 = 45.5%,
+  // settled $128 < $160. Batch: 192 → 104, 88 ÷ 192 = 45.8%, settled $88.
   const text = tiles(costlierSwitch.result, costlierSwitch.workload);
   expect(text).toContain(
-    "Model switch Still to save — none The switch costs more at this step; later steps pay it back.",
+    "Model switch Still to save — none This step costs more here; later steps pay it back.",
   );
   expect(text).toContain(
-    "Routing Still to save $128 /month Cuts 45% of the cost at this step Part of this pays for the model switch.",
+    "Routing Still to save $128 /month Cuts 45% of the cost at this step Part of this pays for an earlier step that cost more.",
   );
   expect(text).toContain("Caching Still to save — none Nothing left to gain");
   expect(text).toContain(
     "Batch Still to save $88.00 /month Cuts 46% of the cost at this step",
+  );
+  expect(text.match(/Part of this pays/g)).toHaveLength(1);
+});
+
+// run.test.ts "routing that costs more before batch is named, not blamed on
+// the switch": Big → Lite 1,600 → 50, routing to Bulk 50 → 55, batch 55 → 40.
+const costlierRouting = (() => {
+  const model = (id: string, p: Partial<ModelPrice>): ModelPrice => ({
+    id,
+    provider: "openai",
+    name: id,
+    role: "mid",
+    inputPerM: 1,
+    outputPerM: 1,
+    caching: { kind: "none" },
+    batchDiscount: null,
+    sourceUrl: `https://example.com/${id}`,
+    checkedOn: "2026-01-01",
+    ...p,
+  });
+  const tier = (modelId: string, t: "B" | "C") =>
+    TASKS.map((task) => ({
+      modelId,
+      task,
+      tier: t,
+      sourceUrl: `https://example.com/${modelId}/tier`,
+      judgment: false,
+    }));
+  const data: EngineData = {
+    ...fixtureData,
+    snapshot: {
+      ...fixtureData.snapshot,
+      models: [
+        ...fixtureData.snapshot.models,
+        model("lite", { name: "Lite", inputPerM: 0.2, outputPerM: 1.5 }),
+        model("bulk", {
+          name: "Bulk",
+          inputPerM: 0.3,
+          outputPerM: 1.5,
+          batchDiscount: 0.5,
+        }),
+      ],
+    },
+    tiers: [...fixtureData.tiers, ...tier("lite", "B"), ...tier("bulk", "C")],
+  };
+  const workload: Workload = {
+    lines: [
+      {
+        id: "l",
+        label: "",
+        modelId: "big",
+        requestsPerMonth: 100_000,
+        inputTokens: 1_000,
+        outputTokens: 200,
+        task: "classification",
+        quality: "good_enough",
+        cachedPrefixShare: 0,
+        batchableShare: 1,
+        usesCaching: false,
+        usesBatch: false,
+      },
+    ],
+  };
+  return { workload, result: runEngine(workload, data) };
+})();
+
+test("tiles on a costlier routing step: routing costs more here, batch pays part of it back", () => {
+  // Switch: 1,600 → 50, 1,550 ÷ 1,600 = 96.9%, settled $1,550 (no extra
+  // line). Routing: 50 → 55, E − A = −5, applied. Batch: 55 → 40,
+  // 15 ÷ 55 = 27.3%, settled $10 < $15.
+  const r = costlierRouting.result;
+  expect(r.lines[0].recommendedModelId).toBe("lite");
+  expect(r.lines[0].routedModelId).toBe("bulk");
+  const text = tiles(r, costlierRouting.workload);
+  expect(text).toContain(
+    "Model switch Still to save $1,550 /month Cuts 97% of the cost at this step Routing",
+  );
+  expect(text).toContain(
+    "Routing Still to save — none This step costs more here; later steps pay it back.",
+  );
+  expect(text).toContain("Caching Still to save — none Nothing left to gain");
+  expect(text).toContain(
+    "Batch Still to save $10.00 /month Cuts 27% of the cost at this step Part of this pays for an earlier step that cost more.",
+  );
+  expect(text).not.toMatch(/model switch\./i);
+});
+
+test("tiles on a mixed report: each step's net change over every line", () => {
+  // Line A: Cur → Mid 320 → 352 (routing 352 → 192, batch 192 → 104).
+  // Line B: Big → Cur 1,600 → 320 (routing 320 → 176, no batch).
+  // Switch: E 1,920, A 672: 1,248 ÷ 1,920 = 65.0%; settled $1,280 is more than
+  // the net $1,248, so no extra line. Routing: E 672, A 368: 304 ÷ 672 =
+  // 45.2%; settled $272 < $304, so the extra line. Caching: no change.
+  // Batch: E 368, A 280: 88 ÷ 368 = 23.9%; settled $88, no extra line.
+  const lineA = costlierSwitch.workload.lines[0];
+  const workload: Workload = {
+    lines: [lineA, { ...lineA, id: "b", modelId: "big", batchableShare: 0 }],
+  };
+  const r = runEngine(workload, costlierSwitch.data);
+  expect(r.totals.savings).toEqual({
+    downgrade: expect.closeTo(1_280, 6),
+    routing: expect.closeTo(272, 6),
+    caching: 0,
+    batch: expect.closeTo(88, 6),
+  });
+  const text = tiles(r, workload);
+  expect(text).toContain(
+    "Model switch Still to save $1,280 /month Cuts 65% of the cost at this step Routing",
+  );
+  expect(text).toContain(
+    "Routing Still to save $272 /month Cuts 45% of the cost at this step Part of this pays for an earlier step that cost more.",
+  );
+  expect(text).toContain("Caching Still to save — none Nothing left to gain");
+  expect(text).toContain(
+    "Batch Still to save $88.00 /month Cuts 24% of the cost at this step",
   );
   expect(text.match(/Part of this pays/g)).toHaveLength(1);
 });
