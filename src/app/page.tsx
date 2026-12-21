@@ -17,6 +17,7 @@ import {
   MOCKED_NOTE,
   QUOTES,
   SITE_NAME,
+  STEP,
   STEPS,
   SUBHEADLINE,
   TITLE,
@@ -69,9 +70,32 @@ export default function Home() {
           <p className="text-sm text-muted">{CTA_NOTE}</p>
         </div>
 
-        <div id="workload" data-rise="" className="mt-10">
-          <Calculator models={models} />
-        </div>
+        {/* The workload step: a card holding the form's rows. Step 2 is the
+            report, reached by Calculate; the two segments show where the
+            visitor is (decorative: the label says it). */}
+        <section
+          id="workload"
+          aria-labelledby="workload-step"
+          data-rise=""
+          className={`mt-10 ${card}`}
+        >
+          <div className="flex items-center justify-between gap-4">
+            <p className="text-xs font-medium uppercase tracking-wider text-muted">
+              {STEP.label}
+            </p>
+            <div aria-hidden="true" className="flex w-20 gap-1">
+              <span className="h-1 flex-1 rounded-full bg-accent" />
+              <span className="h-1 flex-1 rounded-full bg-hairline" />
+            </div>
+          </div>
+          <h2 id="workload-step" className={`mt-2 ${h2}`}>
+            {STEP.title}
+          </h2>
+          <p className="mt-1 text-sm text-muted">{STEP.help}</p>
+          <div className="mt-5">
+            <Calculator models={models} />
+          </div>
+        </section>
 
         <section aria-labelledby="how" className="mt-16">
           <h2 id="how" className={h2}>

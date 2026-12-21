@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useState } from "react";
+import { secondary } from "@/components/control";
 import type { Provider } from "@/data/types";
 import {
   type DraftLine,
@@ -9,7 +10,7 @@ import {
   type TaskType,
   type WorkloadLine,
 } from "@/schema/workload";
-import { type ModelChoice, setField, setTask } from "./draft";
+import { lineStatus, type ModelChoice, setField, setTask } from "./draft";
 import {
   aria,
   Check,
@@ -50,6 +51,13 @@ function contextItems(line: DraftLine) {
   ];
 }
 
+// The status pill's colour; the words carry the status.
+const STATUS = {
+  ready: "bg-accent-tint text-accent",
+  check: "bg-warning-tint text-warning-ink",
+  missing: "bg-ink/8 text-muted",
+};
+
 export function LineEditor(props: {
   line: DraftLine;
   index: number;
@@ -57,6 +65,10 @@ export function LineEditor(props: {
   errors: Partial<Record<keyof WorkloadLine, string>>;
   showErrors: boolean;
   canRemove: boolean;
+  // Open shows the fields; closed shows only the summary. `onToggle` is
+  // absent when the row cannot close (the only line).
+  open: boolean;
+  onToggle?: () => void;
   onChange: (line: DraftLine) => void;
   onRemove: () => void;
 }) {
@@ -88,219 +100,269 @@ export function LineEditor(props: {
   const caching = model?.caching ?? "explicit";
   const noBatch = model !== undefined && !model.batch;
 
+  // The row's summary, in text, so nothing is lost when it is closed: the
+  // label, the model, the volume, and the status in words.
+  const status = lineStatus(line, errors);
+  const summary = [
+    line.label,
+    model?.name,
+    line.requestsPerMonth !== null &&
+      `${line.requestsPerMonth.toLocaleString("en-US")} requests a month`,
+  ].filter(Boolean);
+  const { open, onToggle } = props;
+
   return (
     <section
       aria-labelledby={id("heading")}
-      className="rounded-surface bg-surface p-6 shadow-surface max-[480px]:p-4"
+      className={`rounded-row px-[13px] max-[480px]:px-3 ${open ? "bg-surface pb-5 shadow-surface" : "hover:bg-ink/4"}`}
     >
-      <div className="mb-4 flex min-h-11 items-center justify-between gap-4">
-        <h2
-          id={id("heading")}
-          className="text-xs font-medium uppercase tracking-wider text-muted"
+      <div className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 py-1.5">
+        <div className="min-w-0 flex-1">
+          <h3
+            id={id("heading")}
+            className="text-xs font-medium uppercase tracking-wider text-muted"
+          >
+            Workload {index + 1}
+          </h3>
+          {summary.length > 0 && (
+            <p className="truncate text-sm font-name tracking-name">
+              {summary.join(" · ")}
+            </p>
+          )}
+        </div>
+        <p
+          className={`inline-flex min-h-6 items-center justify-center rounded-full px-2.5 text-center text-xs font-medium ${STATUS[status.kind]}`}
         >
-          Line {index + 1}
-        </h2>
-        {props.canRemove && (
+          {status.text}
+        </p>
+        {onToggle && (
           <button
             type="button"
-            onClick={props.onRemove}
-            aria-label={`Remove line ${index + 1}`}
-            className="-mr-2 min-h-11 rounded-full px-3 text-center text-sm font-name tracking-name text-muted underline-offset-4 transition-[color,background-color] duration-150 hover:text-danger hover:underline motion-reduce:transition-none"
+            aria-expanded={open}
+            aria-controls={id("body")}
+            onClick={onToggle}
+            className={`min-h-11 min-w-16 rounded-full px-4 text-center text-sm font-name tracking-name transition-[color,background-color] duration-150 motion-reduce:transition-none ${secondary}`}
           >
-            Remove
+            {open ? (
+              <>
+                Done<span className="sr-only"> with workload {index + 1}</span>
+              </>
+            ) : (
+              <>
+                Edit<span className="sr-only"> workload {index + 1}</span>
+              </>
+            )}
           </button>
         )}
       </div>
-      {toCheck > 0 && (
-        <p className="-mt-2 mb-4 flex flex-wrap items-center gap-x-1.5 text-[13px] text-muted">
-          {toCheck} {toCheck === 1 ? "value" : "values"} to check, marked
-          <Dot />
-          <span className="sr-only">"please check"</span>
-        </p>
-      )}
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field
-          id={id("label")}
-          label="Label (optional)"
-          inferred={inferred("label")}
-        >
-          <input
-            {...aria(id("label"))}
-            type="text"
-            maxLength={LIMITS.label}
-            placeholder="e.g. Support bot"
-            value={line.label}
-            onChange={(e) => set("label", e.target.value)}
-            className={control}
-          />
-        </Field>
-
-        <Field id={id("provider")} label="Provider">
-          <select
-            {...aria(id("provider"))}
-            value={provider}
-            onChange={(e) => {
-              const next = e.target.value as Provider | "";
-              setPickedProvider(next);
-              if (model && model.provider !== next) set("modelId", null);
-            }}
-            className={control}
-          >
-            <option value="">Choose a provider</option>
-            {providers.map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </Field>
-
-        <Field
-          id={id("modelId")}
-          label="Model"
-          inferred={inferred("modelId")}
-          error={error("modelId")}
-        >
-          <select
-            {...aria(id("modelId"), error("modelId"))}
-            value={line.modelId ?? ""}
-            onChange={(e) => set("modelId", e.target.value || null)}
-            onBlur={touch("modelId")}
-            className={control}
-          >
-            <option value="">
-              {provider ? "Choose a model" : "Choose a provider first"}
-            </option>
-            <ModelOptions models={inProvider} />
-          </select>
-        </Field>
-
-        <NumberField
-          id={id("requestsPerMonth")}
-          label="Requests per month"
-          inferred={inferred("requestsPerMonth")}
-          error={error("requestsPerMonth")}
-          value={line.requestsPerMonth}
-          max={LIMITS.requestsPerMonth}
-          unit="requests a month"
-          onChange={(n) => set("requestsPerMonth", n)}
-          onBlur={touch("requestsPerMonth")}
-        />
-        {(["inputTokens", "outputTokens"] as const).map((field) => (
-          <NumberField
-            key={field}
-            id={id(field)}
-            label={`Average ${field === "inputTokens" ? "input" : "output"} tokens per request`}
-            inferred={inferred(field)}
-            error={error(field)}
-            // One helper, under the input-token field, describes both inputs.
-            help={
-              field === "inputTokens"
-                ? "Roughly 750 words is 1,000 tokens."
-                : undefined
-            }
-            describedBy={
-              field === "outputTokens" ? helpId(id("inputTokens")) : undefined
-            }
-            value={line[field]}
-            max={LIMITS[field]}
-            unit="tokens"
-            // An emptied token field is NaN in the draft: an error, never 0.
-            onChange={(n) => set(field, n ?? Number.NaN)}
-            onBlur={touch(field)}
-          />
-        ))}
-
-        {model?.contextWindow !== undefined && model.contextWindow > 0 && (
-          // The owner's configuration; the two colours are the theme's
-          // surface (#19191b) and ink (#fafafa). Left-aligned in the card.
-          <div className="sm:col-span-2">
-            <ContextMeter
-              title="Context window"
-              limit={model.contextWindow}
-              items={contextItems(line)}
-              segments={48}
-              defaultOpen={false}
-              showRemaining={true}
-              surfaceColor="var(--color-surface)"
-              color="var(--color-ink)"
-              duration={360}
-              width={320}
-              radius={22}
-              style={{ justifyContent: "flex-start" }}
-            />
-          </div>
+      {/* Closed, the fields are `hidden`: out of the tab order and away
+          from assistive technology; their values stay in the draft. */}
+      <div id={id("body")} hidden={!open} className="pt-2">
+        {toCheck > 0 && (
+          <p className="mb-4 flex flex-wrap items-center gap-x-1.5 text-[13px] text-muted">
+            {toCheck} {toCheck === 1 ? "value" : "values"} to check, marked
+            <Dot />
+            <span className="sr-only">"please check"</span>
+          </p>
         )}
 
-        <Field
-          id={id("task")}
-          label="Task type"
-          inferred={inferred("task")}
-          wide
-        >
-          <select
-            {...aria(id("task"))}
-            value={line.task}
-            onChange={(e) =>
-              onChange(setTask(line, e.target.value as TaskType))
-            }
-            className={control}
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field
+            id={id("label")}
+            label="Label (optional)"
+            inferred={inferred("label")}
           >
-            <TaskOptions />
-          </select>
-        </Field>
+            <input
+              {...aria(id("label"))}
+              type="text"
+              maxLength={LIMITS.label}
+              placeholder="e.g. Support bot"
+              value={line.label}
+              onChange={(e) => set("label", e.target.value)}
+              className={control}
+            />
+          </Field>
 
-        <QualityField
-          name={`quality-${line.id}`}
-          value={line.quality}
-          inferred={inferred("quality")}
-          onChange={(q) => set("quality", q)}
-        />
+          <Field id={id("provider")} label="Provider">
+            <select
+              {...aria(id("provider"))}
+              value={provider}
+              onChange={(e) => {
+                const next = e.target.value as Provider | "";
+                setPickedProvider(next);
+                if (model && model.provider !== next) set("modelId", null);
+              }}
+              className={control}
+            >
+              <option value="">Choose a provider</option>
+              {providers.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </Field>
 
-        <ShareSlider
-          id={id("cachedPrefixShare")}
-          label="Share of the prompt that repeats"
-          help="A system prompt or shared context sent with every request"
-          value={line.cachedPrefixShare}
-          inferred={inferred("cachedPrefixShare")}
-          onChange={(v) => set("cachedPrefixShare", v)}
-        />
-        <ShareSlider
-          id={id("batchableShare")}
-          label="Share of requests that can wait up to 24 hours"
-          value={line.batchableShare}
-          inferred={inferred("batchableShare")}
-          onChange={(v) => set("batchableShare", v)}
-        />
+          <Field
+            id={id("modelId")}
+            label="Model"
+            inferred={inferred("modelId")}
+            error={error("modelId")}
+          >
+            <select
+              {...aria(id("modelId"), error("modelId"))}
+              value={line.modelId ?? ""}
+              onChange={(e) => set("modelId", e.target.value || null)}
+              onBlur={touch("modelId")}
+              className={control}
+            >
+              <option value="">
+                {provider ? "Choose a model" : "Choose a provider first"}
+              </option>
+              <ModelOptions models={inProvider} />
+            </select>
+          </Field>
 
-        {/* Disabled states show the provider's fact; the stored value is untouched. */}
-        <Check
-          id={id("usesCaching")}
-          label="Already using prompt caching"
-          checked={
-            caching === "explicit" ? line.usesCaching : caching === "automatic"
-          }
-          disabled={caching !== "explicit"}
-          help={
-            caching === "automatic"
-              ? "This provider caches automatically; already counted"
-              : caching === "none"
-                ? "This model has no prompt caching"
-                : undefined
-          }
-          inferred={inferred("usesCaching")}
-          onChange={(v) => set("usesCaching", v)}
-        />
-        <Check
-          id={id("usesBatch")}
-          label="Already using batch pricing"
-          checked={!noBatch && line.usesBatch}
-          disabled={noBatch}
-          help={noBatch ? "No batch pricing for this model" : undefined}
-          inferred={inferred("usesBatch")}
-          onChange={(v) => set("usesBatch", v)}
-        />
+          <NumberField
+            id={id("requestsPerMonth")}
+            label="Requests per month"
+            inferred={inferred("requestsPerMonth")}
+            error={error("requestsPerMonth")}
+            value={line.requestsPerMonth}
+            max={LIMITS.requestsPerMonth}
+            unit="requests a month"
+            onChange={(n) => set("requestsPerMonth", n)}
+            onBlur={touch("requestsPerMonth")}
+          />
+          {(["inputTokens", "outputTokens"] as const).map((field) => (
+            <NumberField
+              key={field}
+              id={id(field)}
+              label={`Average ${field === "inputTokens" ? "input" : "output"} tokens per request`}
+              inferred={inferred(field)}
+              error={error(field)}
+              // One helper, under the input-token field, describes both inputs.
+              help={
+                field === "inputTokens"
+                  ? "Roughly 750 words is 1,000 tokens."
+                  : undefined
+              }
+              describedBy={
+                field === "outputTokens" ? helpId(id("inputTokens")) : undefined
+              }
+              value={line[field]}
+              max={LIMITS[field]}
+              unit="tokens"
+              // An emptied token field is NaN in the draft: an error, never 0.
+              onChange={(n) => set(field, n ?? Number.NaN)}
+              onBlur={touch(field)}
+            />
+          ))}
+
+          {model?.contextWindow !== undefined && model.contextWindow > 0 && (
+            // The owner's configuration; the two colours are the theme's
+            // surface (#19191b) and ink (#fafafa). Left-aligned in the card.
+            <div className="sm:col-span-2">
+              <ContextMeter
+                title="Context window"
+                limit={model.contextWindow}
+                items={contextItems(line)}
+                segments={48}
+                defaultOpen={false}
+                showRemaining={true}
+                surfaceColor="var(--color-surface)"
+                color="var(--color-ink)"
+                duration={360}
+                width={320}
+                radius={22}
+                style={{ justifyContent: "flex-start" }}
+              />
+            </div>
+          )}
+
+          <Field
+            id={id("task")}
+            label="Task type"
+            inferred={inferred("task")}
+            wide
+          >
+            <select
+              {...aria(id("task"))}
+              value={line.task}
+              onChange={(e) =>
+                onChange(setTask(line, e.target.value as TaskType))
+              }
+              className={control}
+            >
+              <TaskOptions />
+            </select>
+          </Field>
+
+          <QualityField
+            name={`quality-${line.id}`}
+            value={line.quality}
+            inferred={inferred("quality")}
+            onChange={(q) => set("quality", q)}
+          />
+
+          <ShareSlider
+            id={id("cachedPrefixShare")}
+            label="Share of the prompt that repeats"
+            help="A system prompt or shared context sent with every request"
+            value={line.cachedPrefixShare}
+            inferred={inferred("cachedPrefixShare")}
+            onChange={(v) => set("cachedPrefixShare", v)}
+          />
+          <ShareSlider
+            id={id("batchableShare")}
+            label="Share of requests that can wait up to 24 hours"
+            value={line.batchableShare}
+            inferred={inferred("batchableShare")}
+            onChange={(v) => set("batchableShare", v)}
+          />
+
+          {/* Disabled states show the provider's fact; the stored value is untouched. */}
+          <Check
+            id={id("usesCaching")}
+            label="Already using prompt caching"
+            checked={
+              caching === "explicit"
+                ? line.usesCaching
+                : caching === "automatic"
+            }
+            disabled={caching !== "explicit"}
+            help={
+              caching === "automatic"
+                ? "This provider caches automatically; already counted"
+                : caching === "none"
+                  ? "This model has no prompt caching"
+                  : undefined
+            }
+            inferred={inferred("usesCaching")}
+            onChange={(v) => set("usesCaching", v)}
+          />
+          <Check
+            id={id("usesBatch")}
+            label="Already using batch pricing"
+            checked={!noBatch && line.usesBatch}
+            disabled={noBatch}
+            help={noBatch ? "No batch pricing for this model" : undefined}
+            inferred={inferred("usesBatch")}
+            onChange={(v) => set("usesBatch", v)}
+          />
+        </div>
+        {props.canRemove && (
+          <div className="mt-4 flex justify-end">
+            <button
+              type="button"
+              onClick={props.onRemove}
+              aria-label={`Remove workload ${index + 1}`}
+              className="-mr-2 min-h-11 rounded-full px-3 text-center text-sm font-name tracking-name text-muted underline-offset-4 transition-[color,background-color] duration-150 hover:text-danger hover:underline motion-reduce:transition-none"
+            >
+              Remove
+            </button>
+          </div>
+        )}
       </div>
     </section>
   );

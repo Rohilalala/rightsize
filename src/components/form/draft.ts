@@ -150,3 +150,78 @@ export function toWorkload(
   }
   return { ok: false, errors };
 }
+
+// A line whose requests are longer than its model's context window, as the
+// meter counts them (input plus output tokens): an error on both token
+// fields. Only for models whose window is known.
+export function contextErrors(
+  draft: DraftWorkload,
+  models: ModelChoice[],
+): Record<string, string> {
+  const errors: Record<string, string> = {};
+  draft.lines.forEach((line, i) => {
+    const model = models.find((m) => m.id === line.modelId);
+    const limit = model?.contextWindow;
+    if (!model || limit === undefined || !(limit > 0)) return;
+    const total = line.inputTokens + line.outputTokens;
+    if (!Number.isFinite(total) || total <= limit) return;
+    const message = `These requests would not fit ${model.name}'s context window of ${limit.toLocaleString("en-US")} tokens.`;
+    errors[`lines.${i}.inputTokens`] = message;
+    errors[`lines.${i}.outputTokens`] = message;
+  });
+  return errors;
+}
+
+// The fields of a line in the order the form shows them, so the first error
+// is the first invalid field on the page.
+const FIELD_ORDER: string[] = [
+  "label",
+  "modelId",
+  "requestsPerMonth",
+  "inputTokens",
+  "outputTokens",
+  "task",
+  "quality",
+  "cachedPrefixShare",
+  "batchableShare",
+  "usesCaching",
+  "usesBatch",
+];
+const place = (key: string) => {
+  const [, line = "0", field = ""] = key.split(".");
+  return Number(line) * 100 + FIELD_ORDER.indexOf(field);
+};
+
+// Every error the form shows: the schema's, then the context-window check
+// where the schema has nothing to say, in page order.
+export function formErrors(
+  draft: DraftWorkload,
+  models: ModelChoice[],
+): Record<string, string> {
+  const result = toWorkload(draft);
+  const merged = {
+    ...contextErrors(draft, models),
+    ...(result.ok ? {} : result.errors),
+  };
+  return Object.fromEntries(
+    Object.entries(merged).sort(([a], [b]) => place(a) - place(b)),
+  );
+}
+
+// A workload row's status, in words: "Ready", "N values to check", or what
+// is missing first ("Needs a model", else the first error's own message).
+export function lineStatus(
+  line: DraftLine,
+  errors: Partial<Record<keyof WorkloadLine, string>>,
+): { kind: "ready" | "check" | "missing"; text: string } {
+  const first = Object.values(errors)[0];
+  if (errors.modelId) return { kind: "missing", text: "Needs a model" };
+  if (first) return { kind: "missing", text: first };
+  const n = line.inferred.length;
+  if (n > 0)
+    return {
+      kind: "check",
+      text: `${n} ${n === 1 ? "value" : "values"} to check`,
+    };
+  return { kind: "ready", text: "Ready" };
+}

@@ -99,6 +99,13 @@ export const FAQ: { q: string; a: string[] }[] = [
   },
 ];
 
+// The workload step around the form: step 1 of 2 (the report is step 2).
+export const STEP = {
+  label: "Step 1 of 2",
+  title: "Add your workloads",
+  help: "One row per model you call. Fill in what you know, check the values marked •, then press Calculate.",
+};
+
 // The section menu in the sticky header (components/SiteHeader.tsx), in page
 // order: the form, How it works, the FAQ, and the footer's sources.
 export const MENU = {

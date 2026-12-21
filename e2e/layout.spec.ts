@@ -44,9 +44,9 @@ test("the home page has no horizontal scroll and every button, link and FAQ ques
 }) => {
   await openForm(page);
   // A second line shows each line's Remove button.
-  await page.getByRole("button", { name: "Add another line" }).click();
+  await page.getByRole("button", { name: "Add another workload" }).click();
   await expect(
-    page.getByRole("button", { name: "Remove line 2" }),
+    page.getByRole("button", { name: "Remove workload 2" }),
   ).toBeVisible();
   expect(await overflow(page)).toBe(0);
   // The whole page: the form, the hero's link, the FAQ's questions (a

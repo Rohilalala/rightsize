@@ -3,8 +3,11 @@ import { snapshot } from "@/data/snapshots/2026-12-20";
 import { type DraftWorkload, workloadSchema } from "@/schema/workload";
 import {
   clearUnknownModels,
+  contextErrors,
   emptyDraft,
   emptyLine,
+  formErrors,
+  lineStatus,
   modelChoices,
   newId,
   setField,
@@ -202,5 +205,72 @@ describe("newId", () => {
     const ids = new Set(Array.from({ length: 100 }, () => newId()));
     expect(ids.size).toBe(100);
     for (const id of ids) expect(id).toMatch(/^[0-9a-f]{32}$/);
+  });
+});
+
+describe("contextErrors and formErrors", () => {
+  const models = modelChoices(snapshot).map((m) =>
+    m.id === "gpt-6.2-sol" ? { ...m, contextWindow: 2_000 } : m,
+  );
+  const name = models.find((m) => m.id === "gpt-6.2-sol")?.name;
+  const at = (input: number, output: number): DraftWorkload => ({
+    lines: [{ ...filled().lines[0], inputTokens: input, outputTokens: output }],
+  });
+
+  it("flags both token fields when input plus output pass the window", () => {
+    const message = `These requests would not fit ${name}'s context window of 2,000 tokens.`;
+    expect(contextErrors(at(1_600, 401), models)).toEqual({
+      "lines.0.inputTokens": message,
+      "lines.0.outputTokens": message,
+    });
+  });
+
+  it("allows a request that exactly fills the window, an unknown window, or an emptied field", () => {
+    expect(contextErrors(at(1_600, 400), models)).toEqual({});
+    expect(contextErrors(at(1_600, 401), modelChoices(snapshot))).toEqual({});
+    expect(contextErrors(at(Number.NaN, 5_000), models)).toEqual({});
+  });
+
+  it("lists every error in page order, the schema's first on a shared field", () => {
+    const draft: DraftWorkload = {
+      lines: [
+        { ...at(1_600, 401).lines[0] },
+        { ...emptyLine(), requestsPerMonth: 5 },
+      ],
+    };
+    expect(Object.keys(formErrors(draft, models))).toEqual([
+      "lines.0.inputTokens",
+      "lines.0.outputTokens",
+      "lines.1.modelId",
+    ]);
+  });
+});
+
+describe("lineStatus", () => {
+  const line = filled().lines[0];
+  it("says what is missing first, a model before anything else", () => {
+    expect(
+      lineStatus(line, {
+        requestsPerMonth: "Enter requests per month",
+        modelId: "Choose a model",
+      }),
+    ).toEqual({ kind: "missing", text: "Needs a model" });
+    expect(
+      lineStatus(line, { requestsPerMonth: "Enter requests per month" }),
+    ).toEqual({ kind: "missing", text: "Enter requests per month" });
+  });
+  it("counts unconfirmed values, then says ready", () => {
+    expect(lineStatus(line, {})).toEqual({
+      kind: "check",
+      text: "2 values to check",
+    });
+    expect(lineStatus({ ...line, inferred: ["label"] }, {})).toEqual({
+      kind: "check",
+      text: "1 value to check",
+    });
+    expect(lineStatus({ ...line, inferred: [] }, {})).toEqual({
+      kind: "ready",
+      text: "Ready",
+    });
   });
 });

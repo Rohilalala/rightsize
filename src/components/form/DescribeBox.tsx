@@ -33,6 +33,8 @@ export function DescribeBox(props: {
   const [failure, setFailure] = useState<{ text: string; seq: number }>();
   // A success is announced by moving focus to it, so it is not a live region.
   const [filled, setFilled] = useState("");
+  // The row is closed until the visitor opens it; view state, never saved.
+  const [open, setOpen] = useState(false);
   const request = useRef<AbortController | null>(null);
   const filledRef = useRef<HTMLParagraphElement>(null);
   // The answer arrives seconds later; fill the form as it is then, not as it
@@ -107,69 +109,85 @@ export function DescribeBox(props: {
   return (
     <div
       aria-busy={pending || undefined}
-      className="rounded-surface bg-surface p-6 shadow-surface max-[480px]:p-4"
+      className={`rounded-row px-[13px] max-[480px]:px-3 ${open ? "bg-surface pb-5 shadow-surface" : "hover:bg-ink/4"}`}
     >
-      <label
-        htmlFor={`${id}-text`}
-        className="block text-sm font-name tracking-name"
-      >
-        Describe your workload in your own words (optional)
-      </label>
-      <textarea
-        id={`${id}-text`}
-        rows={4}
-        value={text ?? ""}
-        onChange={(e) => change(e.target.value)}
-        placeholder="We run a support bot on GPT-4-class models, about 40k chats a month, long system prompt, and a nightly job that tags 200k tickets."
-        aria-invalid={over || undefined}
-        aria-describedby={`${id}-help ${id}-count`}
-        // Four 24 px lines plus padding and border is 114 px; 120 px leaves
-        // room, so the first line is never cut off. Resizable, never below that.
-        className="mt-1.5 block min-h-30 w-full resize-y rounded-row border border-control bg-well px-3 py-2 text-base leading-6 placeholder:text-muted aria-invalid:border-2 aria-invalid:border-danger"
-      />
-      <div className="mt-1.5 flex items-start justify-between gap-4 text-[13px]">
-        <p id={`${id}-help`} className="text-muted">
-          An AI model reads this once to fill in the form below. You check every
-          field before anything is calculated.
-        </p>
-        <p
-          id={`${id}-count`}
-          className={`shrink-0 font-mono tabular-nums ${over ? "font-medium text-danger" : "text-muted"}`}
+      <div className="flex min-h-14 items-center justify-between gap-3 py-1.5">
+        <label
+          htmlFor={`${id}-text`}
+          className="block text-sm font-name tracking-name"
         >
-          {length.toLocaleString("en-US")} /{" "}
-          {MAX_DESCRIPTION.toLocaleString("en-US")}
-        </p>
+          Describe your workload in your own words (optional)
+        </label>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={`${id}-body`}
+          onClick={() => setOpen(!open)}
+          className={`min-h-11 min-w-16 shrink-0 rounded-full px-4 text-center text-sm font-name tracking-name transition-[color,background-color] duration-150 motion-reduce:transition-none ${secondary}`}
+        >
+          {open ? "Close" : "Open"}
+          <span className="sr-only"> the description box</span>
+        </button>
       </div>
-      {/* Changes only when the limit is crossed, so it is read out once. */}
-      <span aria-live="polite" className="sr-only">
-        {over
-          ? `Over the ${MAX_DESCRIPTION.toLocaleString("en-US")} character limit.`
-          : ""}
-      </span>
-      <button
-        type="button"
-        onClick={submit}
-        // aria-disabled, not disabled: the button keeps focus while waiting.
-        aria-disabled={pending || undefined}
-        className={`${button} ${secondary} mt-4`}
-      >
-        {pending ? "Reading…" : "Fill the form from this"}
-      </button>
-      {/* A polite live region (role status), always in the page; empty, it
+      {/* Closed, everything below is `hidden`: out of the tab order and away
+          from assistive technology. Messages only follow the button in here. */}
+      <div id={`${id}-body`} hidden={!open}>
+        <textarea
+          id={`${id}-text`}
+          rows={4}
+          value={text ?? ""}
+          onChange={(e) => change(e.target.value)}
+          placeholder="We run a support bot on GPT-4-class models, about 40k chats a month, long system prompt, and a nightly job that tags 200k tickets."
+          aria-invalid={over || undefined}
+          aria-describedby={`${id}-help ${id}-count`}
+          // Four 24 px lines plus padding and border is 114 px; 120 px leaves
+          // room, so the first line is never cut off. Resizable, never below that.
+          className="mt-1 block min-h-30 w-full resize-y rounded-row border border-control bg-well px-3 py-2 text-base leading-6 placeholder:text-muted aria-invalid:border-2 aria-invalid:border-danger"
+        />
+        <div className="mt-1.5 flex items-start justify-between gap-4 text-[13px]">
+          <p id={`${id}-help`} className="text-muted">
+            An AI model reads this once to fill in the form below. You check
+            every field before anything is calculated.
+          </p>
+          <p
+            id={`${id}-count`}
+            className={`shrink-0 font-mono tabular-nums ${over ? "font-medium text-danger" : "text-muted"}`}
+          >
+            {length.toLocaleString("en-US")} /{" "}
+            {MAX_DESCRIPTION.toLocaleString("en-US")}
+          </p>
+        </div>
+        {/* Changes only when the limit is crossed, so it is read out once. */}
+        <span aria-live="polite" className="sr-only">
+          {over
+            ? `Over the ${MAX_DESCRIPTION.toLocaleString("en-US")} character limit.`
+            : ""}
+        </span>
+        <button
+          type="button"
+          onClick={submit}
+          // aria-disabled, not disabled: the button keeps focus while waiting.
+          aria-disabled={pending || undefined}
+          className={`${button} ${secondary} mt-4`}
+        >
+          {pending ? "Reading…" : "Fill the form from this"}
+        </button>
+        {/* A polite live region (role status), always in the page; empty, it
           takes no space. A new key replaces the text node, which is announced
           even when the words are the same as last time. */}
-      <output className="mt-3 block rounded-row bg-warning-tint px-3 py-2 text-sm text-warning-ink empty:m-0 empty:p-0">
-        {failure && <span key={failure.seq}>{failure.text}</span>}
-      </output>
-      {filled && (
-        <p
-          ref={filledRef}
-          tabIndex={-1}
-          className="mt-3 rounded-row bg-accent-tint px-3 py-2 text-sm text-ink"
-        >
-          {filled}
-        </p>
-      )}
+        <output className="mt-3 block rounded-row bg-warning-tint px-3 py-2 text-sm text-warning-ink empty:m-0 empty:p-0">
+          {failure && <span key={failure.seq}>{failure.text}</span>}
+        </output>
+        {filled && (
+          <p
+            ref={filledRef}
+            tabIndex={-1}
+            className="mt-3 rounded-row bg-accent-tint px-3 py-2 text-sm text-ink"
+          >
+            {filled}
+          </p>
+        )}
+      </div>
     </div>
   );
 }

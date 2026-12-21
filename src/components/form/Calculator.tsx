@@ -22,6 +22,10 @@ export function Calculator({ models }: { models: ModelChoice[] }) {
   // True until createReport answers and, on success, the report has loaded.
   const [pending, startTransition] = useTransition();
   const [formError, setFormError] = useState<string>();
+  // Lines the plain-English helper put in the form: their rows open.
+  const [filledIds, setFilledIds] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
   // What storage holds now; null until it has been read.
   const saved = useRef<DraftWorkload | null>(null);
 
@@ -58,6 +62,12 @@ export function Calculator({ models }: { models: ModelChoice[] }) {
   function fill(lines: DraftLine[]): number {
     if (draft === null) return lines.length;
     const merged = mergeLines(draft, lines, models);
+    const before = new Set(draft.lines.map((l) => l.id));
+    setFilledIds(
+      new Set(
+        merged.draft.lines.filter((l) => !before.has(l.id)).map((l) => l.id),
+      ),
+    );
     change(merged.draft);
     return merged.leftOut;
   }
@@ -81,8 +91,9 @@ export function Calculator({ models }: { models: ModelChoice[] }) {
       aria-busy={pending}
       className="flex flex-col gap-6"
     >
-      <DescribeBox onFill={fill} />
       <WorkloadForm
+        helper={<DescribeBox onFill={fill} />}
+        filled={filledIds}
         draft={draft ?? FIRST_RENDER}
         onChange={change}
         models={models}

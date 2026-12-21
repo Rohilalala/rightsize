@@ -1,15 +1,26 @@
 "use client";
 
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { secondary } from "@/components/control";
-import { type DraftWorkload, LIMITS, type Workload } from "@/schema/workload";
-import { emptyLine, type ModelChoice, toWorkload } from "./draft";
+import {
+  type DraftLine,
+  type DraftWorkload,
+  LIMITS,
+  type Workload,
+} from "@/schema/workload";
+import { emptyLine, formErrors, type ModelChoice, toWorkload } from "./draft";
 import { LineEditor } from "./LineEditor";
 
 export const button =
   "min-h-11 rounded-full px-5 text-center font-name tracking-name transition-[color,background-color] duration-150 motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50";
 
+// The workload step's rows: the plain-English helper (`helper`), one row per
+// line, then the add control; Calculate below. Which rows are open is view
+// state only, never saved: a row opens when it is the only line, when it is
+// first seen with an error or an unconfirmed value (a reload, the helper's
+// lines), when it was just added or filled by the helper, and when
+// Calculate finds an error in it. Only the visitor closes a row.
 export function WorkloadForm(props: {
   draft: DraftWorkload;
   onChange: (d: DraftWorkload) => void;
@@ -17,27 +28,75 @@ export function WorkloadForm(props: {
   onCalculate: (w: Workload) => void;
   pending?: boolean;
   formError?: string;
+  helper?: ReactNode;
+  // Line IDs the plain-English helper filled; they open when first seen.
+  filled?: ReadonlySet<string>;
 }) {
   const { draft, onChange, pending = false } = props;
   const [submitted, setSubmitted] = useState(false);
   const addButton = useRef<HTMLButtonElement>(null);
 
   const full = draft.lines.length >= LIMITS.lines;
-  const result = toWorkload(draft);
-  const errors = result.ok ? {} : result.errors;
+  const errors = formErrors(draft, props.models);
   const lineErrors = (i: number) =>
     Object.fromEntries(
       Object.entries(errors)
         .filter(([key]) => key.startsWith(`lines.${i}.`))
         .map(([key, message]) => [key.split(".")[2], message]),
     );
+  const opensWhenSeen = (line: DraftLine, i: number) =>
+    draft.lines.length === 1 ||
+    Object.keys(lineErrors(i)).length > 0 ||
+    line.inferred.length > 0 ||
+    (props.filled?.has(line.id) ?? false);
+
+  // Rows seen so far and the open ones. A line seen for the first time (the
+  // saved draft arriving, lines the helper added) gets its opening rule here,
+  // during render, so it never shows closed first.
+  const [rows, setRows] = useState(() => ({
+    seen: new Set(draft.lines.map((l) => l.id)) as ReadonlySet<string>,
+    open: new Set(
+      draft.lines.filter(opensWhenSeen).map((l) => l.id),
+    ) as ReadonlySet<string>,
+  }));
+  const unseen = draft.lines.filter((l) => !rows.seen.has(l.id));
+  if (unseen.length > 0)
+    setRows({
+      seen: new Set([...rows.seen, ...unseen.map((l) => l.id)]),
+      open: new Set([
+        ...rows.open,
+        ...draft.lines
+          .filter((l, i) => !rows.seen.has(l.id) && opensWhenSeen(l, i))
+          .map((l) => l.id),
+      ]),
+    });
+  const setOpen = (ids: string[], open: boolean) =>
+    setRows((r) => {
+      const next = new Set(r.open);
+      for (const id of ids) open ? next.add(id) : next.delete(id);
+      return { ...r, open: next };
+    });
+  const isOpen = (line: DraftLine) =>
+    draft.lines.length === 1 || rows.open.has(line.id);
 
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (result.ok) return props.onCalculate(result.workload);
-    // Render the errors first, so the focused field is announced with its error.
-    flushSync(() => setSubmitted(true));
-    document.getElementById(Object.keys(errors)[0])?.focus();
+    const result = toWorkload(draft);
+    const first = Object.keys(errors)[0];
+    if (result.ok && first === undefined)
+      return props.onCalculate(result.workload);
+    // Open every row with an error and render the errors first, so the
+    // focused field is visible and announced with its error.
+    flushSync(() => {
+      setSubmitted(true);
+      setOpen(
+        draft.lines
+          .filter((_, i) => Object.keys(lineErrors(i)).length > 0)
+          .map((l) => l.id),
+        true,
+      );
+    });
+    if (first) document.getElementById(first)?.focus();
   }
 
   function remove(i: number) {
@@ -46,26 +105,37 @@ export function WorkloadForm(props: {
     addButton.current?.focus();
   }
 
+  const row = "rounded-row";
   return (
-    <form noValidate onSubmit={submit} className="flex flex-col gap-6">
-      {draft.lines.map((line, i) => (
-        <LineEditor
-          key={line.id}
-          line={line}
-          index={i}
-          models={props.models}
-          errors={lineErrors(i)}
-          showErrors={submitted}
-          canRemove={draft.lines.length > 1}
-          onChange={(next) =>
-            onChange({ lines: draft.lines.map((l, j) => (j === i ? next : l)) })
-          }
-          onRemove={() => remove(i)}
-        />
-      ))}
-
-      <div className="flex flex-col gap-3 sm:flex-row sm:justify-between">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+    <form noValidate onSubmit={submit} className="flex flex-col gap-5">
+      {/* A well 6 px inside the step card's edge, holding the rows. */}
+      <ul className="-mx-[18px] grid gap-1 rounded-well bg-well p-[5px] max-[480px]:-mx-2.5">
+        {props.helper && <li className={row}>{props.helper}</li>}
+        {draft.lines.map((line, i) => (
+          <li key={line.id} className={row}>
+            <LineEditor
+              line={line}
+              index={i}
+              models={props.models}
+              errors={lineErrors(i)}
+              showErrors={submitted}
+              canRemove={draft.lines.length > 1}
+              open={isOpen(line)}
+              onToggle={
+                draft.lines.length > 1
+                  ? () => setOpen([line.id], !isOpen(line))
+                  : undefined
+              }
+              onChange={(next) =>
+                onChange({
+                  lines: draft.lines.map((l, j) => (j === i ? next : l)),
+                })
+              }
+              onRemove={() => remove(i)}
+            />
+          </li>
+        ))}
+        <li className="flex flex-col gap-2 px-[13px] py-2 sm:flex-row sm:items-center sm:gap-3 max-[480px]:px-3">
           <button
             ref={addButton}
             type="button"
@@ -74,22 +144,28 @@ export function WorkloadForm(props: {
             aria-disabled={full || undefined}
             aria-describedby={full ? "line-limit" : undefined}
             onClick={() => {
-              if (!full) onChange({ lines: [...draft.lines, emptyLine()] });
+              if (full) return;
+              const added = emptyLine();
+              setOpen([added.id], true);
+              onChange({ lines: [...draft.lines, added] });
             }}
-            className={`${button} ${secondary}`}
+            className={`${button} ${secondary} self-start`}
           >
-            Add another line
+            Add another workload
           </button>
           {full && (
             <p id="line-limit" className="text-[13px] text-muted">
               Up to {LIMITS.lines} lines
             </p>
           )}
-        </div>
+        </li>
+      </ul>
+
+      <div className="flex justify-end">
         <button
           type="submit"
           disabled={pending}
-          className={`${button} bg-accent text-on-accent hover:bg-accent-hover`}
+          className={`${button} bg-accent text-on-accent hover:bg-accent-hover max-sm:w-full`}
         >
           {pending ? "Calculating…" : "Calculate"}
         </button>

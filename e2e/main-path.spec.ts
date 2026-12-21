@@ -160,6 +160,8 @@ test("without an AI key the helper says it is switched off, and the manual form 
   marker,
 }) => {
   await openForm(page);
+  // The helper is a closed row until opened.
+  await page.getByRole("button", { name: "Open the description box" }).click();
   await page
     .getByRole("textbox", { name: /describe your workload/i })
     .fill("A support bot on a frontier model, about 40k chats a month.");
