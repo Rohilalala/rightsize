@@ -51,8 +51,12 @@ const read = async (response: Response) => ({
 
 beforeEach(() => {
   vi.stubEnv("INTAKE_ENABLED", "true");
-  vi.stubEnv("INTAKE_MODEL", "test/small-model");
+  // A priced model: an unpriced one, or one the daily cap cannot afford,
+  // switches the intake off.
+  vi.stubEnv("INTAKE_MODEL", "openai/gpt-6-luna");
   vi.stubEnv("AI_GATEWAY_API_KEY", "test-key-not-real");
+  // The gateway key alone, whatever the shell exports.
+  vi.stubEnv("OPENAI_API_KEY", "");
   limit.mockResolvedValue(true);
   total.mockResolvedValue(true);
   call.mockResolvedValue(structuredClone(supportBot));
@@ -175,6 +179,35 @@ describe("POST /api/intake wiring", () => {
     // return a 405 Method Not Allowed response."
     const methods = ["GET", "HEAD", "PUT", "PATCH", "DELETE", "OPTIONS"];
     for (const method of methods) expect(route).not.toHaveProperty(method);
+  });
+});
+
+describe("POST /api/intake with an OpenAI key", () => {
+  it("calls the model with only OPENAI_API_KEY set, and answers disabled once it is blank", async () => {
+    vi.stubEnv("AI_GATEWAY_API_KEY", "");
+    vi.stubEnv("OPENAI_API_KEY", "sk-test-not-real");
+    vi.stubEnv("INTAKE_MODEL", "gpt-6-luna");
+    expect((await read(await describe_(text["support-bot"]))).body.ok).toBe(
+      true,
+    );
+    expect(call).toHaveBeenCalledOnce();
+
+    // A model the daily cap cannot afford switches it off.
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.stubEnv("INTAKE_MODEL", "gpt-6.3-astra");
+    expect((await read(await describe_("a support bot"))).body).toEqual({
+      ok: false,
+      reason: "disabled",
+    });
+    expect(call).toHaveBeenCalledOnce();
+
+    vi.stubEnv("INTAKE_MODEL", "gpt-6-luna");
+    vi.stubEnv("OPENAI_API_KEY", "  ");
+    expect((await read(await describe_("a support bot"))).body).toEqual({
+      ok: false,
+      reason: "disabled",
+    });
+    expect(call).toHaveBeenCalledOnce();
   });
 });
 

@@ -50,6 +50,7 @@ const site = `http://localhost:${PORT}`;
 const env = {
   NEXT_PUBLIC_SITE_URL: site,
   NEXT_TELEMETRY_DISABLED: "1",
+  OPENAI_API_KEY: "",
   AI_GATEWAY_API_KEY: "",
   INTAKE_MODEL: "",
   UPSTASH_REDIS_REST_URL: "",

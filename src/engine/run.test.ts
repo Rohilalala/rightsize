@@ -1,5 +1,7 @@
 import { expect, test } from "vitest";
+import { engineData } from "@/data";
 import type { EngineData, ModelPrice, Tier, TierEntry } from "@/data/types";
+import { costOf } from "@/engine/cost";
 import { TRADE_OFF } from "@/engine/explain";
 import { fixtureData } from "@/engine/fixture";
 import { runLine } from "@/engine/run";
@@ -61,7 +63,7 @@ test("frontier requirement keeps the model", () => {
   expect(r.recommendedModelId).toBe("big");
   expect(r.savings.downgrade).toBe(0);
   expect(r.reason).toBe(
-    "Keep Big: it is the cheapest model rated top tier for classification or extraction; no other lever lowers this line's cost.",
+    "Keep Big: it is the cheapest model rated top tier for classification or extraction; no other lever shows a saving at the cautious prices used for changes.",
   );
 });
 
@@ -299,9 +301,673 @@ test("price notes include the routed model's, after current and recommended", ()
   ]);
 });
 
-test("long prompts get the base-rate note", () => {
-  const r = runLine({ ...base, inputTokens: 150_000 }, fixtureData);
-  expect(r.notes.join(" ")).toContain("100,000");
+// Small's price band ends at 100,000 input tokens. Per request, 150,000 in and
+// 200 out: big (150,000 × 10 + 200 × 30) / 1M = $1.506, mid (150,000 × 2 +
+// 200 × 6) / 1M = $0.3012, small at base (150,000 × 0.2 + 200 × 0.6) / 1M =
+// $0.03012. At 100,000 requests: $150,600, $30,120 and $3,012 a month.
+const long = { ...base, inputTokens: 150_000 } as const;
+
+test("a model is never recommended for prompts longer than its price band", () => {
+  const r = runLine({ ...long, quality: "cheapest" }, fixtureData);
+  expect(r.currentCost).toBeCloseTo(150_600, 6);
+  expect(r.recommendedModelId).toBe("mid");
+  expect(r.optimisedCost).toBeCloseTo(30_120, 6);
+  // Big's own option routes half to mid: 75,300 + 15,060.
+  expect(r.options.map((o) => [o.modelId, o.monthlyCost])).toEqual([
+    ["mid", expect.closeTo(30_120, 6)],
+    ["big", expect.closeTo(90_360, 6)],
+  ]);
+  // At the threshold itself the base band still applies: (100,000 × 0.2 +
+  // 200 × 0.6) / 1M = $0.02012 a request, $2,012 a month.
+  const at = runLine(
+    { ...long, inputTokens: 100_000, quality: "cheapest" },
+    fixtureData,
+  );
+  expect(at.recommendedModelId).toBe("small");
+  expect(at.optimisedCost).toBeCloseTo(2_012, 6);
+});
+
+test("a model is never a routing target for prompts longer than its price band", () => {
+  // Under the band, half goes to small: 15,060 + 1,506 = $16,566. Above it,
+  // the only rated model cheaper than big is mid itself, so nothing routes.
+  const under = runLine(
+    { ...long, inputTokens: 100_000, quality: "good_enough" },
+    fixtureData,
+  );
+  expect(under.routedModelId).toBe("small");
+  const r = runLine({ ...long, quality: "good_enough" }, fixtureData);
+  expect(r.recommendedModelId).toBe("mid");
+  expect(r.routedModelId).toBeNull();
+  expect(r.savings.routing).toBe(0);
+  expect(r.optimisedCost).toBeCloseTo(30_120, 6);
+});
+
+test("a current model above its price band is priced at base, kept, and the line says so", () => {
+  const r = runLine(
+    { ...long, modelId: "small", quality: "cheapest" },
+    fixtureData,
+  );
+  expect(r.currentCost).toBeCloseTo(3_012, 6);
+  expect(r.recommendedModelId).toBe("small");
+  expect(r.optimisedCost).toBeCloseTo(3_012, 6);
+  // Kept, but never offered as an option at its base rate.
+  expect(r.options.map((o) => o.modelId)).toEqual(["mid", "big"]);
+  expect(r.notes).toContain(
+    "Small charges more for prompts over 100,000 input tokens, and this line's are 150,000. The estimate prices them at its base rate, so today's cost for this line is understated, and so are its savings.",
+  );
+});
+
+test("real data: a 150,000-token summary is not moved to Haiku 5.5, whose band ends at 100,000", () => {
+  const r = runLine(
+    {
+      ...base,
+      modelId: "claude-sonnet-5-5",
+      task: "summarisation",
+      quality: "cheapest",
+      requestsPerMonth: 10_000,
+      inputTokens: 150_000,
+      outputTokens: 1_000,
+    },
+    engineData,
+  );
+  // Sonnet 5.5: (150,000 × 2 + 1,000 × 10) / 1M = $0.31 a request, $3,100.
+  expect(r.currentCost).toBeCloseTo(3_100, 6);
+  // Haiku 5.5 at base would tie GPT-6 Luna at $155; its real band is 5×.
+  // Luna's band starts above 272,000: (150,000 × 0.1 + 1,000 × 0.5) / 1M =
+  // $0.0155 a request, $155 a month.
+  expect(r.recommendedModelId).toBe("gpt-6-luna");
+  expect(r.optimisedCost).toBeCloseTo(155, 6);
+  // Qwen3.5 9B ($257.50 alone) and Gemini 3.5 Flash-Lite ($475 alone) each
+  // route 20% of summaries to Luna: 0.8 × 257.5 + 0.2 × 155 = 237 and
+  // 0.8 × 475 + 0.2 × 155 = 411.
+  expect(r.options.map((o) => [o.modelId, o.monthlyCost])).toEqual([
+    ["gpt-6-luna", expect.closeTo(155, 6)],
+    ["Qwen/Qwen3.5-9B", expect.closeTo(237, 6)],
+    ["gemini-3.5-flash-lite", expect.closeTo(411, 6)],
+  ]);
+  expect(r.notes).toEqual([]);
+});
+
+test("a prefix under the recommended model's cache minimum gets no caching and a note", () => {
+  // 1,000 × 0.3 = 300 tokens: under mid's 400. Mid and the half routed to
+  // small (no caching) cost what they cost with no prefix: 160 + 16 = 176.
+  const line: WorkloadLine = {
+    ...base,
+    quality: "good_enough",
+    cachedPrefixShare: 0.3,
+  };
+  const r = runLine(line, fixtureData);
+  expect(r.recommendedModelId).toBe("mid");
+  expect(r.optimisedCost).toBeCloseTo(176, 6);
+  expect(r.savings.caching).toBe(0);
+  expect(r.notes).toContain(
+    "Mid caches only prefixes of at least 400 tokens, and this line's repeated prefix is 300, so no caching is counted on Mid.",
+  );
+  // The math trail shows mid's minimum, and no cache prices or hit rate.
+  const last = r.math[r.math.length - 1].inputs;
+  expect(last["mid.caching"]).toBe("automatic");
+  expect(Object.keys(last).filter((k) => k.startsWith("mid.cache"))).toEqual([
+    "mid.cacheMinPrefixTokens",
+  ]);
+  expect(last["mid.cacheMinPrefixTokens"]).toBe(400);
+  // No prefix, or a model with no caching: nothing to say.
+  const quiet: WorkloadLine[] = [
+    { ...line, cachedPrefixShare: 0 },
+    { ...line, quality: "cheapest" },
+  ];
+  for (const l of quiet)
+    expect(runLine(l, fixtureData).notes.join(" ")).not.toMatch(/prefix/);
+  // With no prefix, caching is not considered: no minimum in the trail.
+  const none = runLine(quiet[0], fixtureData).math.at(-1)?.inputs ?? {};
+  expect(none).not.toHaveProperty("mid.cacheMinPrefixTokens");
+  // A 600-token prefix clears it: the minimum and the cache prices both show.
+  const cached = runLine({ ...line, cachedPrefixShare: 0.6 }, fixtureData);
+  expect(cached.math.at(-1)?.inputs).toMatchObject({
+    "mid.cacheMinPrefixTokens": 400,
+    "mid.cacheReadPerM": 0.5,
+  });
+});
+
+test("an assumed cache minimum is named as assumed", () => {
+  const data: EngineData = {
+    ...fixtureData,
+    snapshot: {
+      ...fixtureData.snapshot,
+      models: fixtureData.snapshot.models.map((m) =>
+        m.id === "mid"
+          ? {
+              ...m,
+              caching: {
+                ...m.caching,
+                minPrefixTokens: 1_024,
+                minPrefixAssumed: true,
+              },
+            }
+          : m,
+      ),
+    },
+  };
+  const r = runLine(
+    { ...base, quality: "good_enough", cachedPrefixShare: 0.6 },
+    data,
+  );
+  expect(r.notes).toContain(
+    "Mid caches only prefixes of at least 1,024 tokens (assumed: none is published), and this line's repeated prefix is 600, so no caching is counted on Mid.",
+  );
+});
+
+test("real data: Gemini Neon gets no caching on a 480-token prefix, under its 4,096", () => {
+  const r = runLine(
+    {
+      ...base,
+      modelId: "gemini-4-neon",
+      requestsPerMonth: 2_000_000,
+      inputTokens: 800,
+      outputTokens: 50,
+      cachedPrefixShare: 0.6,
+    },
+    engineData,
+  );
+  // Uncached: 2,000,000 × (800 × 3 + 50 × 15) / 1M = 2,000,000 × $0.00315.
+  expect(r.currentCost).toBeCloseTo(6_300, 6);
+  expect(r.recommendedModelId).toBe("gemini-4-neon");
+  expect(r.optimisedCost).toBeCloseTo(6_300, 6);
+  expect(r.notes).toContain(
+    "Gemini Neon caches only requests of at least 4,096 input tokens, and this line's are 800, so no caching is counted on Gemini Neon.",
+  );
+});
+
+// Mid's context window is 160,000 tokens, input plus output. Lines here are
+// past small's price band (100,000), so big and mid are the only candidates.
+test("a model is never recommended or listed for requests longer than its context window", () => {
+  // 159,800 + 200 = 160,000 fits: 100,000 × (159,800 × 2 + 200 × 6) / 1M.
+  const fits = runLine(
+    { ...base, quality: "good_enough", inputTokens: 159_800 },
+    fixtureData,
+  );
+  expect(fits.recommendedModelId).toBe("mid");
+  expect(fits.optimisedCost).toBeCloseTo(32_080, 6);
+  // One more input token does not: big stays, at 100,000 × (159,801 × 10 +
+  // 200 × 30) / 1M = 160,401, and is the only option.
+  const r = runLine(
+    { ...base, quality: "good_enough", inputTokens: 159_801 },
+    fixtureData,
+  );
+  expect(r.recommendedModelId).toBe("big");
+  expect(r.optimisedCost).toBeCloseTo(160_401, 6);
+  expect(r.options.map((o) => o.modelId)).toEqual(["big"]);
+});
+
+test("a model is never a routing target for requests longer than its context window", () => {
+  // Small without its band but with a 120,000-token window: at 130,000 + 200
+  // it no longer fits, so mid, the cheapest model left, has nothing to route to.
+  const data: EngineData = {
+    ...fixtureData,
+    snapshot: {
+      ...fixtureData.snapshot,
+      models: fixtureData.snapshot.models.map((m) =>
+        m.id === "small"
+          ? { ...m, longPromptAbove: undefined, contextWindow: 120_000 }
+          : m,
+      ),
+    },
+  };
+  const line: WorkloadLine = {
+    ...base,
+    quality: "good_enough",
+    inputTokens: 130_000,
+  };
+  const r = runLine(line, data);
+  expect(r.recommendedModelId).toBe("mid");
+  expect(r.routedModelId).toBeNull();
+  // Under the window, half goes to small.
+  const under = runLine({ ...line, inputTokens: 119_800 }, data);
+  expect(under.routedModelId).toBe("small");
+});
+
+test("a line whose requests do not fit today's model is not assessed", () => {
+  // 170,000 + 200 = 170,200 tokens against mid's 160,000-token window.
+  const r = runLine(
+    { ...base, modelId: "mid", quality: "good_enough", inputTokens: 170_000 },
+    fixtureData,
+  );
+  expect(r.unassessed).toBe(true);
+  expect(r.reason).toBe(
+    "No recommendation: these requests (170,200 tokens of input plus output) would not fit Mid's context window of 160,000 tokens, so this line cannot be priced.",
+  );
+  expect(r.recommendedModelId).toBe("mid");
+  expect(r.routedModelId).toBeNull();
+  expect([r.currentCost, r.optimisedCost, r.meterlineSaving]).toEqual([
+    0, 0, 0,
+  ]);
+  expect(Object.values(r.savings)).toEqual([0, 0, 0, 0]);
+  expect(r.options).toEqual([]);
+  expect(r.math).toEqual([]);
+  expect(r.notes).toEqual([]);
+  // A line that fits carries no flag at all.
+  expect(runLine(base, fixtureData)).not.toHaveProperty("unassessed");
+});
+
+// Mid with a cache minimum it does not publish: today's bill takes none, an
+// alternative the assumed 1,024. A 600-token prefix at 2,592,000 requests:
+// today (400 × 2 + 600 × 0.5 + 200 × 6) / 1M = $0.0023 a request, 5,961.60;
+// as an alternative it is list, $0.0032 a request, 8,294.40.
+const assumedMid: EngineData = {
+  ...fixtureData,
+  snapshot: {
+    ...fixtureData.snapshot,
+    models: fixtureData.snapshot.models.map((m) =>
+      m.id === "mid"
+        ? {
+            ...m,
+            caching: {
+              ...m.caching,
+              minPrefixTokens: 1_024,
+              minPrefixAssumed: true,
+            },
+          }
+        : m,
+    ),
+  },
+};
+
+test("keeping today's model is priced at today's bill: zero saving, never a negative one", () => {
+  const r = runLine(
+    {
+      ...base,
+      modelId: "mid",
+      requestsPerMonth: 2_592_000,
+      cachedPrefixShare: 0.6,
+    },
+    assumedMid,
+  );
+  // Frontier: big is the only candidate, 2,592,000 × (400 × 10 + 600 × 1 +
+  // 200 × 30) / 1M = 27,475.20 with caching; mid is kept as it is.
+  expect(r.currentCost).toBeCloseTo(5_961.6, 6);
+  expect(r.recommendedModelId).toBe("mid");
+  expect(r.optimisedCost).toBe(r.currentCost);
+  expect(r.savings).toEqual({ downgrade: 0, routing: 0, caching: 0, batch: 0 });
+  expect(r.options.map((o) => [o.modelId, o.monthlyCost])).toEqual([
+    ["big", expect.closeTo(27_475.2, 6)],
+  ]);
+  // The downgrade step reprices nothing: same model, same switches.
+  expect(r.math[1].inputs).toMatchObject({
+    costBefore: r.currentCost,
+    applied: "no",
+    cost: r.currentCost,
+  });
+  expect(r.math[1].inputs).not.toHaveProperty("costIfApplied");
+});
+
+test("a lever no model in the plan offers shows no 'if applied' figure", () => {
+  // Cheapest: small, which has neither caching nor batch.
+  const r = runLine(
+    { ...base, quality: "cheapest", cachedPrefixShare: 0.5, batchableShare: 1 },
+    fixtureData,
+  );
+  expect(r.recommendedModelId).toBe("small");
+  for (const step of r.math.filter((m) =>
+    ["caching", "batch"].includes(m.step),
+  ))
+    expect(step.inputs, step.step).not.toHaveProperty("costIfApplied");
+});
+
+test("a kept model whose plan changes a switch is noted under the plan's reading", () => {
+  // Mid's minimum worded both ways: today, its 1,000-token requests clear 400
+  // and the 300-token prefix is cached, (700 × 2 + 300 × 0.5 + 200 × 6) / 1M =
+  // $0.00275 a request, 7,128. With batch on, the plan is a change, read per
+  // prefix: no caching, 1,296,000 × $0.0032 + 1,296,000 × $0.0032 × 0.5 =
+  // 6,220.80. Big as the alternative ends at 27,604.80.
+  const data: EngineData = {
+    ...fixtureData,
+    snapshot: {
+      ...fixtureData.snapshot,
+      models: fixtureData.snapshot.models.map((m) =>
+        m.id === "mid"
+          ? { ...m, caching: { ...m.caching, minPrefixOf: "unclear" } }
+          : m,
+      ),
+    },
+  };
+  const r = runLine(
+    {
+      ...base,
+      modelId: "mid",
+      requestsPerMonth: 2_592_000,
+      cachedPrefixShare: 0.3,
+      batchableShare: 0.5,
+    },
+    data,
+  );
+  expect(r.currentCost).toBeCloseTo(7_128, 6);
+  expect(r.recommendedModelId).toBe("mid");
+  expect(r.optimisedCost).toBeCloseTo(6_220.8, 6);
+  expect(r.notes).toContain(
+    "Mid caches only prefixes of at least 400 tokens, and this line's repeated prefix is 300, so no caching is counted on Mid.",
+  );
+});
+
+test("real data: Muse Glimmer 30B, with a 131,072-token window, is not offered for 151,000-token requests", () => {
+  const r = runLine(
+    {
+      ...base,
+      modelId: "claude-sonnet-5-5",
+      task: "chat",
+      quality: "cheapest",
+      requestsPerMonth: 10_000,
+      inputTokens: 150_000,
+      outputTokens: 1_000,
+    },
+    engineData,
+  );
+  // Before the rule the options were Luna $155, Gemini 3.5 Flash-Lite $395
+  // and Glimmer $443.75. Per request: Luna (150,000 × 0.1 + 1,000 × 0.5) /
+  // 1M = $0.0155; Flash-Lite (150,000 × 0.3 + 1,000 × 2.5) / 1M = $0.0475;
+  // Mistral Large 4 (150,000 × 0.7 + 1,000 × 2.1) / 1M = $0.1071. The last
+  // two route a quarter of chat to Luna: 0.75 × 475 + 0.25 × 155 = 395 and
+  // 0.75 × 1,071 + 0.25 × 155 = 842.
+  expect(r.recommendedModelId).toBe("gpt-6-luna");
+  expect(r.optimisedCost).toBeCloseTo(155, 6);
+  expect(r.options.map((o) => [o.modelId, o.monthlyCost])).toEqual([
+    ["gpt-6-luna", expect.closeTo(155, 6)],
+    ["gemini-3.5-flash-lite", expect.closeTo(395, 6)],
+    ["mistral-large-4-0", expect.closeTo(842, 6)],
+  ]);
+});
+
+test("real data: Qwen3.5 9B, with a 262,144-token window, is not chosen for 301,000-token requests", () => {
+  const line = {
+    ...base,
+    modelId: "claude-sonnet-5-5",
+    task: "summarisation",
+    requestsPerMonth: 10_000,
+    inputTokens: 300_000,
+    outputTokens: 1_000,
+  } as const;
+  // Before the rule Qwen was recommended at (300,000 × 0.17 + 1,000 × 0.25) /
+  // 1M × 10,000 = $512.50 ("cheapest") and took the routed share ("good
+  // enough"). Now GPT-6.x and Haiku 5.5 are past their price bands and Qwen
+  // past its window. Per request: Gemini 3.5 Flash-Lite (300,000 × 0.3 +
+  // 1,000 × 2.5) / 1M = $0.0925; Helium (300,000 × 1.5 + 1,000 × 7.5) / 1M =
+  // $0.4575; Sonnet 5.5 (300,000 × 2 + 1,000 × 10) / 1M = $0.61. Helium and
+  // Sonnet route a fifth of summaries to Flash-Lite: 0.8 × 4,575 + 0.2 × 925
+  // = 3,845 and 0.8 × 6,100 + 0.2 × 925 = 5,065.
+  const cheapest = runLine({ ...line, quality: "cheapest" }, engineData);
+  expect(cheapest.currentCost).toBeCloseTo(6_100, 6);
+  expect(cheapest.recommendedModelId).toBe("gemini-3.5-flash-lite");
+  expect(cheapest.options.map((o) => [o.modelId, o.monthlyCost])).toEqual([
+    ["gemini-3.5-flash-lite", expect.closeTo(925, 6)],
+    ["gemini-helium", expect.closeTo(3_845, 6)],
+    ["claude-sonnet-5-5", expect.closeTo(5_065, 6)],
+  ]);
+  const good = runLine({ ...line, quality: "good_enough" }, engineData);
+  expect(good.recommendedModelId).toBe("gemini-helium");
+  expect(good.routedModelId).toBe("gemini-3.5-flash-lite");
+  expect(good.optimisedCost).toBeCloseTo(3_845, 6);
+});
+
+// The reviewer's case: DeepSeek publishes no cache minimum and no lifetime.
+const deepseek = {
+  ...base,
+  modelId: "deepseek-v4-pro",
+  task: "chat",
+  quality: "good_enough",
+  requestsPerMonth: 1_000_000,
+  inputTokens: 1_000,
+  outputTokens: 200,
+  cachedPrefixShare: 0.9,
+} as const;
+
+test("real data: DeepSeek-V4-Pro today caches its 900-token prefix, every request a hit", () => {
+  // (100 × 1.32 + 900 × 0.044 + 200 × 3.96) / 1M = $0.0009636 a request.
+  const r = runLine(deepseek, engineData);
+  expect(r.currentCost).toBeCloseTo(963.6, 6);
+  // As an alternative, under the assumed 1,024: (1,000 × 1.32 + 200 × 3.96)
+  // / 1M = $0.002112 a request.
+  expect(
+    costOf(
+      deepseek,
+      [{ modelId: "deepseek-v4-pro", share: 1 }],
+      { batch: false, explicitCaching: false },
+      engineData,
+      "alternative",
+    ),
+  ).toBeCloseTo(2_112, 6);
+  // The share left on DeepSeek is today's own traffic at today's price (every
+  // request a hit, so the volume does not matter): 0.75 × 963.60 = 722.70.
+  // The quarter routed to Haiku 5.5, explicit caching on, 250,000 requests
+  // (hit rate 1 − e^−28.9): (100 × 0.1 + 900 × 0.01 + 200 × 0.5) / 1M =
+  // $0.000119 a request, 29.75. Total 752.45.
+  expect(r.recommendedModelId).toBe("deepseek-v4-pro");
+  expect(r.routedModelId).toBe("claude-haiku-5-5");
+  expect(r.routedShare).toBe(0.25);
+  expect(r.optimisedCost).toBeCloseTo(752.45, 6);
+  for (const v of Object.values(r.savings)) expect(v).toBeGreaterThanOrEqual(0);
+  // No step of the trail shows a cost above today's bill, and the batch step,
+  // unchanged because the line has nothing batchable, shows no "if applied"
+  // figure.
+  for (const step of r.math)
+    for (const [k, v] of Object.entries(step.inputs))
+      if (/cost/i.test(k) && typeof v === "number")
+        expect(v, `${step.step} ${k}`).toBeLessThanOrEqual(
+          r.currentCost + 1e-9,
+        );
+  const batch = r.math.find((m) => m.step === "batch");
+  expect(batch?.inputs).not.toHaveProperty("costIfApplied");
+});
+
+test("real data: Gemini Helium's unpublished lifetime, every request a hit today, 300 s as an alternative", () => {
+  const l = {
+    ...base,
+    modelId: "gemini-helium",
+    task: "chat",
+    requestsPerMonth: 10_000,
+    inputTokens: 10_000,
+    outputTokens: 500,
+    cachedPrefixShare: 0.6,
+  } as const;
+  const alone = [{ modelId: "gemini-helium", share: 1 }];
+  const off = { batch: false, explicitCaching: false };
+  // Today: (4,000 × 1.5 + 6,000 × 0.075 + 500 × 7.5) / 1M = $0.0102.
+  expect(costOf(l, alone, off, engineData, "today")).toBeCloseTo(102, 6);
+  // An alternative: hit rate 1 − e^−(10,000 ÷ 2,592,000 × 300); a miss pays
+  // the input price, as Helium has no write premium.
+  const h = 1 - Math.exp(-(10_000 / 2_592_000) * 300);
+  expect(costOf(l, alone, off, engineData, "alternative")).toBeCloseTo(
+    (10_000 * (6_000 + 6_000 * (h * 0.075 + (1 - h) * 1.5) + 3_750)) / 1e6,
+    6,
+  );
+});
+
+test("real data: Gemini Helium's minimum, worded per request and per prefix", () => {
+  // 5,000 input tokens clear 4,096; the 3,000-token prefix does not.
+  const l = {
+    ...base,
+    modelId: "gemini-helium",
+    task: "chat",
+    requestsPerMonth: 1_000_000,
+    inputTokens: 5_000,
+    outputTokens: 500,
+    cachedPrefixShare: 0.6,
+  } as const;
+  const alone = [{ modelId: "gemini-helium", share: 1 }];
+  const off = { batch: false, explicitCaching: false };
+  // Today: (2,000 × 1.5 + 3,000 × 0.075 + 500 × 7.5) / 1M = $0.006975.
+  expect(costOf(l, alone, off, engineData, "today")).toBeCloseTo(6_975, 6);
+  // An alternative: list, (5,000 × 1.5 + 500 × 7.5) / 1M = $0.01125.
+  expect(costOf(l, alone, off, engineData, "alternative")).toBeCloseTo(
+    11_250,
+    6,
+  );
+});
+
+test("real data: Claude Sonnet 5.5 already batching gets cache prices on the batched half today", () => {
+  const l = {
+    ...base,
+    modelId: "claude-sonnet-5-5",
+    task: "chat",
+    requestsPerMonth: 1_000_000,
+    inputTokens: 2_000,
+    outputTokens: 300,
+    cachedPrefixShare: 0.6,
+    batchableShare: 0.5,
+    usesBatch: true,
+    usesCaching: true,
+  } as const;
+  const alone = [{ modelId: "claude-sonnet-5-5", share: 1 }];
+  const on = { batch: true, explicitCaching: true };
+  // Cached: (800 × 2 + 1,200 × 0.1 + 300 × 10) / 1M = $0.00472; list $0.007.
+  // Real-time half 500,000 × 0.00472 = 2,360. Batched half today 500,000 ×
+  // 0.00472 × 0.5 = 1,180; as an alternative 500,000 × 0.007 × 0.5 = 1,750.
+  expect(costOf(l, alone, on, engineData, "today")).toBeCloseTo(3_540, 6);
+  expect(costOf(l, alone, on, engineData, "alternative")).toBeCloseTo(4_110, 6);
+  expect(runLine(l, engineData).currentCost).toBeCloseTo(3_540, 6);
+});
+
+test("real data: GPT-4o mini at 151,000 tokens a request is not assessed", () => {
+  const r = runLine(
+    {
+      ...base,
+      modelId: "gpt-4o-mini",
+      task: "chat",
+      inputTokens: 150_000,
+      outputTokens: 1_000,
+    },
+    engineData,
+  );
+  expect(r.unassessed).toBe(true);
+  expect(r.reason).toBe(
+    "No recommendation: these requests (151,000 tokens of input plus output) would not fit GPT-4o mini's context window of 128,000 tokens, so this line cannot be priced.",
+  );
+  expect(r.notes.join(" ")).not.toMatch(/kept/);
+});
+
+test("real data: over every model's window, the line is not assessed", () => {
+  const r = runLine(
+    {
+      ...base,
+      modelId: "gpt-6.1-terra",
+      task: "chat",
+      inputTokens: 1_200_000,
+      outputTokens: 1_000,
+    },
+    engineData,
+  );
+  expect(r.unassessed).toBe(true);
+  expect(r.reason).toBe(
+    "No recommendation: these requests (1,201,000 tokens of input plus output) would not fit GPT-6.1 Terra's context window of 1,050,000 tokens, so this line cannot be priced.",
+  );
+});
+
+test("real data: GPT-6.3 Astra's 922,000-token input cap makes 950,000 not fit", () => {
+  const r = runLine(
+    {
+      ...base,
+      modelId: "gpt-6.3-astra",
+      task: "chat",
+      inputTokens: 950_000,
+      outputTokens: 1_000,
+    },
+    engineData,
+  );
+  expect(r.unassessed).toBe(true);
+  expect(r.reason).toBe(
+    "No recommendation: these requests (950,000 input tokens) would not fit GPT-6.3 Astra's maximum input of 922,000 tokens, so this line cannot be priced.",
+  );
+});
+
+test("real data: an input limit counts input alone, so 1,048,000 in and 1,000 out fit Gemini 3.5 Flash-Lite", () => {
+  const line = {
+    ...base,
+    modelId: "gemini-3.5-flash-lite",
+    task: "chat",
+    inputTokens: 1_048_000,
+    outputTokens: 1_000,
+  } as const;
+  expect(runLine(line, engineData).unassessed).toBeUndefined();
+  // 1,048,577 input tokens do not.
+  const over = runLine({ ...line, inputTokens: 1_048_577 }, engineData);
+  expect(over.reason).toBe(
+    "No recommendation: these requests (1,048,577 input tokens) would not fit Gemini 3.5 Flash-Lite's input limit of 1,048,576 tokens, so this line cannot be priced.",
+  );
+});
+
+test("real data: when no other model can take the requests, the reason says so", () => {
+  // 1,049,000 + 1,000 fits Terra's 1,050,000 exactly; every other model's
+  // window is smaller, and the GPT-6.x models are past their price band.
+  const r = runLine(
+    {
+      ...base,
+      modelId: "gpt-6.1-terra",
+      task: "chat",
+      inputTokens: 1_049_000,
+      outputTokens: 1_000,
+    },
+    engineData,
+  );
+  expect(r.unassessed).toBeUndefined();
+  expect(r.recommendedModelId).toBe("gpt-6.1-terra");
+  expect(r.options).toEqual([]);
+  expect(r.reason).toBe(
+    "Keep GPT-6.1 Terra: every model rated top tier for chat is ruled out for requests this long, by its context window or its long-prompt price band; no other lever shows a saving at the cautious prices used for changes.",
+  );
+  // Terra's rating stays, without "kept because no model … costs less",
+  // which the reason contradicts; then Terra's price band.
+  expect(r.notes).toEqual([
+    "GPT-6.1 Terra is rated strong for chat, below the top tier this line asks for.",
+    "GPT-6.1 Terra charges more for prompts over 272,000 input tokens, and this line's are 1,049,000. The estimate prices them at its base rate, so today's cost for this line is understated, and so are its savings.",
+  ]);
+});
+
+test("a share routed to today's model is priced at today's reading", () => {
+  // Mid is today's model, its cache lifetime unpublished; big has no caching
+  // or batch, and small is gone, so mid is the routing target of big's run.
+  // Big's option sends half its 8,640 requests to mid. That half stays on
+  // today's model with today's switches, so it takes today's reading at its
+  // own volume, every request a hit as mid's lifetime is unpublished:
+  // 4,320 × (500 × 2 + 500 × 0.5 + 200 × 6) / 1M = 10.584, today's price a
+  // request. The today reading of a smaller volume never costs less a
+  // request than today (priceOf throws if it would), so this half shows no
+  // saving of its own over today's bill: only the half moved to big can
+  // save. Fewer real requests may hit mid's cache less often; design point
+  // 23 bounds what that can overstate.
+  // Big's half: 4,320 × (1,000 × 10 + 200 × 30) / 1M = 69.12.
+  const data: EngineData = {
+    ...fixtureData,
+    snapshot: {
+      ...fixtureData.snapshot,
+      models: fixtureData.snapshot.models
+        .filter((m) => m.id !== "small")
+        .map(
+          (m): ModelPrice =>
+            m.id === "big"
+              ? { ...m, caching: { kind: "none" }, batchDiscount: null }
+              : { ...m, caching: { ...m.caching, ttlAssumed: true } },
+        ),
+    },
+  };
+  const r = runLine(
+    {
+      ...base,
+      modelId: "mid",
+      quality: "good_enough",
+      requestsPerMonth: 8_640,
+      cachedPrefixShare: 0.5,
+    },
+    data,
+  );
+  // Today, mid: 8,640 × $0.00245 = 21.168, and it is kept.
+  expect(r.currentCost).toBeCloseTo(21.168, 6);
+  expect(r.recommendedModelId).toBe("mid");
+  expect(r.options.map((o) => [o.modelId, o.monthlyCost])).toEqual([
+    ["mid", expect.closeTo(21.168, 6)],
+    ["big", expect.closeTo(69.12 + 10.584, 6)],
+  ]);
+});
+
+test("a long prompt on a model with no price band gets no long-prompt note", () => {
+  const r = runLine(long, fixtureData);
+  expect(r.notes.join(" ")).not.toMatch(/100,000|base rate/);
 });
 
 test("savings are never negative and sum to the total on varied lines", () => {

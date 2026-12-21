@@ -11,7 +11,7 @@ UI. `form/` is the workload form (client): `Calculator` owns the draft and local
 
 ## Debug
 - Saved form lives in local storage under `workload:v1`; delete that key to start empty. The AI helper's text lives under `describe:v1`.
-- The AI helper says "switched off" locally: `/api/intake` answers `disabled` without `INTAKE_MODEL` and `AI_GATEWAY_API_KEY` (see `intake/CLAUDE.md`).
+- The AI helper says "switched off" locally: `/api/intake` answers `disabled` without `INTAKE_MODEL` and a key, `OPENAI_API_KEY` or `AI_GATEWAY_API_KEY` (see `intake/CLAUDE.md`).
 - A saved value that fails `draftWorkloadSchema` as a whole is ignored silently and the form starts empty.
 - Calculate shows "Something went wrong on our side…": `createReport` answered `server` or the call threw (network); the server log has `createReport failed`.
 - Preview image 500 `Cannot read properties of undefined (reading 'trim')`: a style value in `OgCard` is `undefined` (Satori parses shorthands such as `border` as strings). Give every branch a real value.

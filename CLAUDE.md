@@ -12,7 +12,7 @@ Take-home build: a web app that grades an LLM workload's spend and shows sourced
 - `npm test` — Vitest; no secrets, no network
 - `npm run test:e2e` — Playwright against a production build and a local Postgres; needs `DATABASE_URL` exported (see `e2e/CLAUDE.md`)
 - `npm run build` — production build
-- `npm run eval:intake` — real model calls for choosing `INTAKE_MODEL`; spends gateway budget (see `src/intake/CLAUDE.md`)
+- `npm run eval:intake` — real model calls for choosing `INTAKE_MODEL`; prints its plan and worst-case cost, and spends the OpenAI balance or gateway budget only with `INTAKE_EVAL_CONFIRM=yes` and at most $0.25 worst case (see `src/intake/CLAUDE.md`)
 
 ## Debug
 - Dev server says Ready but every request hangs: `rm -rf .next`, restart.

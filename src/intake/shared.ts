@@ -35,8 +35,11 @@ export const INTAKE_MESSAGES: Record<IntakeFailure, string> = {
     "The AI helper cannot take more requests from this network right now. Try again later, or fill the form below.",
   disabled:
     "The AI helper is switched off right now. The form below works without it.",
+  // The daily total for every visitor (back the next UTC day) or the key's
+  // own limit, such as a spent prepaid balance (back only once topped up):
+  // it names no time.
   budget_reached:
-    "The AI helper has reached its daily limit and will be back tomorrow. The form below works without it.",
+    "The AI helper has reached its spending limit for now. Fill in the form below instead; it works the same.",
   timeout: "The AI helper took too long. Try again, or fill the form below.",
   gateway_error:
     "The AI helper is not available right now. The form below works without it.",

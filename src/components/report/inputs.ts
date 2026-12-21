@@ -19,6 +19,7 @@ export const INPUT_LABELS: Record<string, string> = {
   cacheWritePerM: "Cache write price per 1M tokens",
   cacheTtlSeconds: "Cache lifetime in seconds",
   cacheHitRate: "Cache hit rate",
+  cacheMinPrefixTokens: "Minimum cacheable prefix in tokens",
   cost: "Cost after this step",
   costBefore: "Cost before this step",
   costIfApplied: "Cost if applied",

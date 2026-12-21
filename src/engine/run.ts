@@ -1,15 +1,25 @@
-import type { EngineData, Tier } from "@/data/types";
+import type { EngineData, ModelPrice, Tier } from "@/data/types";
 import {
   type Allocation,
   type CostOptions,
-  cacheHitRate,
   costOf,
+  hitRate,
+  type Stance,
 } from "@/engine/cost";
-import { mathStep, notesFor, reasonFor, tradeOff } from "@/engine/explain";
+import {
+  mathStep,
+  notesFor,
+  reasonFor,
+  shutdownNote,
+  tradeOff,
+  unfitReason,
+} from "@/engine/explain";
 import {
   byCost,
   candidates,
+  meetsTier,
   modelOf,
+  overLimit,
   tierOf,
   tolerance,
 } from "@/engine/select";
@@ -47,6 +57,11 @@ export interface LineResult {
   priceNotes: string[]; // the models' own pricing notes, each text once
   options: ModelOption[];
   math: MathStep[];
+  // Set only when the requests do not fit today's model: no recommendation,
+  // every cost and saving 0, so the line drops out of the totals. The server
+  // refuses to store a report with such a line (the form blocks it first),
+  // so stored reports never carry it; it guards direct engine callers.
+  unassessed?: true;
 }
 export interface Totals {
   current: number;
@@ -62,12 +77,14 @@ export interface Config {
   opts: CostOptions;
 }
 
-// A run keeps raw step deltas; runLine settles them for the chosen run only.
+// A run keeps raw step deltas and its final config; runLine settles the
+// deltas for the chosen run only.
 type Run = Omit<
   LineResult,
   "reason" | "notes" | "priceNotes" | "options" | "savings"
 > & {
   raw: Record<Lever, number>;
+  plan: Config;
 };
 
 // Lever order. Caching comes before batch because batched requests give up
@@ -90,18 +107,94 @@ function settle(raw: Record<Lever, number>) {
   return { savings, carry, paidOffBy };
 }
 
-// Hit rate each model's cache sees under `c`, for the math trail. Mirrors
-// costOf: only the requests that are not batched use the cache.
-function hitRates(line: WorkloadLine, c: Config, data: EngineData) {
-  const rates: Record<string, number> = {};
-  for (const { modelId, share } of c.alloc) {
-    const m = modelOf(modelId, data);
-    const b =
-      c.opts.batch && m.batchDiscount !== null ? line.batchableShare : 0;
-    const realtime = line.requestsPerMonth * share * (1 - b);
-    rates[modelId] = cacheHitRate(realtime, m.caching.ttlSeconds ?? 0);
+const todayOpts = (line: WorkloadLine): CostOptions => ({
+  batch: line.usesBatch,
+  explicitCaching: line.usesCaching,
+});
+
+// Whether switches `a` and `b` price `m` differently on this line: a switch
+// counts only where the model offers it and the line can use it.
+function differ(
+  m: ModelPrice,
+  line: WorkloadLine,
+  a: CostOptions,
+  b: CostOptions,
+): boolean {
+  const batch = m.batchDiscount !== null && line.batchableShare > 0;
+  const cache = m.caching.kind === "explicit" && line.cachedPrefixShare > 0;
+  return (
+    (batch && a.batch !== b.batch) ||
+    (cache && a.explicitCaching !== b.explicitCaching)
+  );
+}
+
+// The share of a config on today's model with today's switches is the
+// visitor's own traffic, the same bill they pay now: the today reading.
+// Every other share is a change: the cautious reading.
+function stanceOf(
+  line: WorkloadLine,
+  modelId: string,
+  opts: CostOptions,
+  data: EngineData,
+): Stance {
+  if (modelId !== line.modelId) return "alternative";
+  return differ(modelOf(modelId, data), line, opts, todayOpts(line))
+    ? "alternative"
+    : "today";
+}
+
+// Whether `n` prices differently from `c`. A step that changes nothing is not
+// repriced, so it shows no cost of its own.
+function changes(
+  line: WorkloadLine,
+  c: Config,
+  n: Config,
+  data: EngineData,
+): boolean {
+  if (c.alloc !== n.alloc) return true;
+  return c.alloc.some((a) =>
+    differ(modelOf(a.modelId, data), line, c.opts, n.opts),
+  );
+}
+
+// The monthly bill for `c`, each share at its own reading. A share of today's
+// traffic left on today's model costs at least today's price a request, as a
+// smaller share can only hit the cache less, and exactly today's price when
+// the hit rate does not depend on volume (src/engine/grade.test.ts checks
+// both). The guard below stops any change from undercutting today's price.
+function priceOf(
+  line: WorkloadLine,
+  c: Config,
+  todayCost: number,
+  data: EngineData,
+): number {
+  let sum = 0;
+  for (const a of c.alloc) {
+    const stance = stanceOf(line, a.modelId, c.opts, data);
+    const part = costOf(line, [a], c.opts, data, stance);
+    if (stance === "today" && part < a.share * todayCost - tolerance(todayCost))
+      throw new Error(`Line ${line.id}: kept share priced below today`);
+    sum += part;
   }
-  return rates;
+  return sum;
+}
+
+// Each model's reading and cache hit rate under `c`, for the math trail.
+function priced(line: WorkloadLine, c: Config, data: EngineData) {
+  const stances: Record<string, Stance> = {};
+  const hitRates: Record<string, number> = {};
+  for (const { modelId, share } of c.alloc) {
+    const stance = stanceOf(line, modelId, c.opts, data);
+    stances[modelId] = stance;
+    hitRates[modelId] = hitRate(
+      modelOf(modelId, data),
+      line,
+      share,
+      c.opts,
+      stance,
+    );
+  }
+  return { config: c, stances, hitRates };
 }
 
 // The four levers in order with `modelId` as the recommendation and, when
@@ -118,7 +211,12 @@ function runFor(
 ): Run {
   const share = data.routingEasyShare[line.task];
   const steps: { lever: Lever; next: (c: Config) => Config | null }[] = [
-    { lever: "downgrade", next: (c) => ({ ...c, alloc: all(modelId) }) },
+    // Keeping today's model changes nothing: the same config, not repriced.
+    {
+      lever: "downgrade",
+      next: (c) =>
+        modelId === line.modelId ? c : { ...c, alloc: all(modelId) },
+    },
     {
       lever: "routing",
       next: (c) =>
@@ -145,29 +243,40 @@ function runFor(
     },
   ];
 
-  let config: Config = {
-    alloc: all(line.modelId),
-    opts: { batch: line.usesBatch, explicitCaching: line.usesCaching },
-  };
-  const currentCost = costOf(line, config.alloc, config.opts, data);
+  let config: Config = { alloc: all(line.modelId), opts: todayOpts(line) };
+  // Today's bill at the readings that make it lowest (costOf). A step that
+  // changes nothing is not repriced, so the current model's own run never
+  // costs more than today; every other step is kept only if it ends lower (or
+  // is undone by runLine), so no run chosen costs more than today either.
+  // Today's traffic left on today's model is priced at today's reading at its
+  // own, smaller volume: never below today's price a request (priceOf), and
+  // above it where a published cache lifetime makes its hit rate fall.
+  const currentCost = costOf(line, config.alloc, config.opts, data, "today");
   let cost = currentCost;
   const raw = { downgrade: 0, routing: 0, caching: 0, batch: 0 };
   const costEntering = { ...raw };
-  const priced = (c: Config) => ({
-    config: c,
-    hitRates: hitRates(line, c, data),
-  });
   const math = [
-    mathStep("baseline", line, { ...priced(config), costs: { cost } }, data),
+    mathStep(
+      "baseline",
+      line,
+      { ...priced(line, config, data), costs: { cost } },
+      data,
+    ),
   ];
   for (const { lever, next } of steps) {
     costEntering[lever] = cost;
     const n = next(config);
     if (n === null) continue;
-    const trial = costOf(line, n.alloc, n.opts, data);
+    const before = config.alloc;
+    if (!changes(line, config, n, data)) {
+      const costs = { costBefore: cost, applied: "no", cost };
+      const step = { ...priced(line, config, data), costs, alsoFrom: before };
+      math.push(mathStep(lever, line, step, data));
+      continue;
+    }
+    const trial = priceOf(line, n, currentCost, data);
     const forced = lever === "downgrade" || lever === "routing";
     const applied = trial < cost || forced;
-    const before = config.alloc;
     if (applied) {
       raw[lever] = cost - trial;
       [config, cost] = [n, trial];
@@ -178,7 +287,7 @@ function runFor(
       applied: applied ? "yes" : "no",
       cost,
     };
-    const step = { ...priced(n), costs, alsoFrom: before };
+    const step = { ...priced(line, n, data), costs, alsoFrom: before };
     math.push(mathStep(lever, line, step, data));
   }
 
@@ -189,7 +298,9 @@ function runFor(
     meterlineSaving,
     cost: cost - meterlineSaving,
   };
-  math.push(mathStep("meterline", line, { ...priced(config), costs }, data));
+  math.push(
+    mathStep("meterline", line, { ...priced(line, config, data), costs }, data),
+  );
   return {
     lineId: line.id,
     currentModelId: line.modelId,
@@ -202,6 +313,7 @@ function runFor(
     costEntering,
     math,
     raw,
+    plan: config,
   };
 }
 
@@ -225,8 +337,43 @@ function decided(kept: Run, routed: Run, plain: Run): Run {
   return { ...kept, math };
 }
 
+// A line whose requests do not fit today's model: no recommendation, and
+// nothing priced, so it adds nothing to the totals or the grade.
+function unassessed(
+  line: WorkloadLine,
+  over: NonNullable<ReturnType<typeof overLimit>>,
+  data: EngineData,
+): LineResult {
+  const m = modelOf(line.modelId, data);
+  const zero = { downgrade: 0, routing: 0, caching: 0, batch: 0 };
+  return {
+    lineId: line.id,
+    currentModelId: line.modelId,
+    recommendedModelId: line.modelId,
+    routedModelId: null,
+    routedShare: 0,
+    currentCost: 0,
+    optimisedCost: 0,
+    meterlineSaving: 0,
+    savings: { ...zero },
+    costEntering: { ...zero },
+    reason: unfitReason(m, over),
+    notes: m.retiresOn ? [shutdownNote(m)] : [],
+    priceNotes: m.note ? [m.note] : [],
+    options: [],
+    math: [],
+    unassessed: true,
+  };
+}
+
 export function runLine(line: WorkloadLine, data: EngineData): LineResult {
+  const over = overLimit(modelOf(line.modelId, data), line);
+  if (over !== null) return unassessed(line, over, data);
   const pool = candidates(line, data);
+  // Models meet the requirement, but none can take requests this long.
+  const ruledOut =
+    pool.length === 0 &&
+    data.snapshot.models.some((m) => meetsTier(m, line, data));
   const rated = candidates({ ...line, quality: "cheapest" }, data); // A, B or C
   // Each model on its own, every lever but routing: the current model, then
   // every rated one (the pool is a subset of them).
@@ -261,7 +408,7 @@ export function runLine(line: WorkloadLine, data: EngineData): LineResult {
     )
     .map(best)
     .sort(byCost(line, data));
-  const { raw, ...chosen } = runs[0];
+  const { raw, plan, ...chosen } = runs[0];
   const { savings, carry, paidOffBy } = settle(raw);
   // The chosen run costs no more than the current model's own run, and routing
   // is kept only when it ends cheaper than the same model without it, so a
@@ -294,12 +441,14 @@ export function runLine(line: WorkloadLine, data: EngineData): LineResult {
   const result = { ...chosen, savings };
   return {
     ...result,
-    reason: reasonFor(line, result, applied, pool, data),
+    reason: reasonFor(line, result, applied, pool, ruledOut, data),
     notes: notesFor(
       line,
       chosen,
       { costlier, by: paidOffBy },
       options.length > 0,
+      ruledOut,
+      stanceOf(line, chosen.recommendedModelId, plan.opts, data),
       data,
     ),
     // Each model's own note: current, recommended, then routed, once per text.

@@ -4,7 +4,7 @@
  * - intake (AI endpoint, every call costs money): 5 per minute AND 20 per day.
  *   Fails CLOSED: if Upstash is unconfigured, misconfigured, errors, or takes
  *   over 1,500 ms, the request is blocked (the manual form still works).
- * - intake in total (intake_all, every visitor together): 400 per day,
+ * - intake in total (intake_all, every visitor together): 138 per day,
  *   checked after the visitor's own intake windows. Fails CLOSED.
  * - report creation: 20 per hour. Fails OPEN (allowed) on the same problems.
  * - lead form: 5 per hour. Fails OPEN.
@@ -57,19 +57,26 @@ export const LIMITS_BY_KIND: Record<
   email_all: { windows: [{ requests: 90, seconds: 86_400 }], failClosed: true },
   // Every AI helper call in a day, all visitors together, so a visitor with
   // many IPs cannot spend more than this. The arithmetic, from the code's own
-  // limits: a call sends at most 20,000 input tokens (the system prompt, the
-  // output schema and a 2,000-character description come to under 20,000
-  // UTF-8 bytes, which intake/call.test.ts checks, and we assume no tokenizer
-  // makes more tokens than bytes, as byte-level ones cannot) and gets at most
-  // 1,500 output tokens (MAX_OUTPUT_TOKENS in intake/call.ts). So one call
-  // costs at most 0.02 × the model's input $ per million tokens + 0.0015 ×
-  // its output $ per million, and 400 calls stay within $4 a day only while
-  // that is $0.01 or less: $0.10 in and $0.40 out is $0.0026 a call, $1.04 a
-  // day, but $0.50 in and $3 out is $0.0145, $5.80. The intake model is not
-  // chosen yet: when INTAKE_MODEL is set, redo this sum with its prices and
-  // lower 400 if needed (src/intake/CLAUDE.md, "Cost bound", says so too).
+  // limits: a call sends at most MAX_INPUT_TOKENS (20,000) input tokens (the
+  // system prompt, the output schema and a 2,000-character description come
+  // to under 20,000 UTF-8 bytes, which intake/call.test.ts checks, and we
+  // assume no tokenizer makes more tokens than bytes, as byte-level ones
+  // cannot; the fixed request framing fits in the margin, see
+  // MAX_INPUT_TOKENS) and gets at most MAX_OUTPUT_TOKENS (1,500). For gpt-6-luna, the INTAKE_MODEL in
+  // .env.example, the 2026-12-20 price snapshot gives $0.10 input, $0.125
+  // cache write (the dearer, so the worst case) and $0.50 output per million
+  // tokens: 20,000 × $0.125/M + 1,500 × $0.50/M = $0.00325 a call, and
+  // 138 × $0.00325 = $0.4485 a day, the most calls that stay within $0.45, so
+  // the $4.98 prepaid OpenAI balance lasts at least ten days of sustained
+  // abuse. The window is a UTC day (Upstash's windows start at the epoch);
+  // a rolling 24 hours can see up to twice this across midnight ($0.90).
+  // ratelimit.test.ts redoes the sum from the snapshot and fails above $0.45
+  // or when the per-call figure moves: after a price or model change, redo
+  // this sum and lower 138 if needed. At run time intakeConfig() in
+  // intake/call.ts switches the intake off for any INTAKE_MODEL that is
+  // unpriced or would pass $0.45 at this many calls.
   intake_all: {
-    windows: [{ requests: 400, seconds: 86_400 }],
+    windows: [{ requests: 138, seconds: 86_400 }],
     failClosed: true,
   },
 };

@@ -191,6 +191,57 @@ describe("respond: the model call", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  // A bad key, a rejected schema, an unknown model and a rate limit all
+  // answer gateway_error; the status and the provider's code tell them apart
+  // in the log.
+  it("logs the HTTP status and the provider's error code with the reason", async () => {
+    const [error] = spyOnConsole();
+    const d = deps({
+      call: vi.fn(async () => {
+        throw Object.assign(new Error("Incorrect API key sk-abc for acme"), {
+          statusCode: 401,
+          data: { error: { code: "invalid_api_key", message: "sk-abc" } },
+        });
+      }),
+    });
+    await respond({ description: text["support-bot"] }, d);
+    expect(error).toHaveBeenCalledExactlyOnceWith(
+      "Intake call failed",
+      "gateway_error",
+      401,
+      "invalid_api_key",
+    );
+  });
+
+  it.each([
+    ["a code with spaces", 429, "insufficient quota for acme"],
+    ["a code with a newline", 429, "rate_limit\nInjected log line"],
+    ["a code holding an address", 400, "owner@example.com"],
+    ["a code holding a URL", 400, "https://attacker.example/x"],
+    ["a code too long to be a code", 400, "a".repeat(65)],
+    ["a code that is not a string", 400, { nested: "sk-abc" }],
+    ["a status that is not a number", "429 sk-abc", "rate_limit_exceeded"],
+    ["a status out of range", 1e9, "rate_limit_exceeded"],
+  ])("logs %s only as far as it is a plain token", async (_, statusCode, code) => {
+    const [error] = spyOnConsole();
+    const d = deps({
+      call: vi.fn(async () => {
+        throw Object.assign(new Error("boom"), {
+          statusCode,
+          data: { error: { code } },
+        });
+      }),
+    });
+    await respond({ description: text["support-bot"] }, d);
+    const args = error?.mock.calls[0] ?? [];
+    expect(args.slice(0, 2)).toEqual(["Intake call failed", "gateway_error"]);
+    for (const extra of args.slice(2))
+      expect([400, 429, "rate_limit_exceeded"]).toContain(extra);
+    expect(JSON.stringify(args)).not.toMatch(
+      /acme|Injected|example|sk-abc|aaaa|\\n/,
+    );
+  });
+
   it("never returns or logs the text of a thrown error", async () => {
     const spies = spyOnConsole();
     const secret = "sk_live_9f8e7d6c at 203.0.113.99 quota for team acme";

@@ -29,6 +29,30 @@ export interface IntakeDeps {
 
 const TIMED_OUT = Symbol("timed out");
 
+// What a failure log adds to the reason: the HTTP status and the provider's
+// error code (`data.error.code`, as @ai-sdk/openai parses OpenAI's error
+// body), each only if it is a plain token, so no message, description, key,
+// address or URL can reach the log.
+function failureDetail(error: unknown): (number | string)[] {
+  const e = (typeof error === "object" && error !== null ? error : {}) as {
+    statusCode?: unknown;
+    data?: { error?: { code?: unknown } };
+  };
+  const status = e.statusCode;
+  const code = e.data?.error?.code;
+  return [
+    ...(typeof status === "number" &&
+    Number.isInteger(status) &&
+    status >= 100 &&
+    status <= 599
+      ? [status]
+      : []),
+    ...(typeof code === "string" && /^[a-z][a-z0-9_]{0,63}$/.test(code)
+      ? [code]
+      : []),
+  ];
+}
+
 // The intake endpoint's decisions, cheapest check first; nothing later runs
 // once a check fails. The model is reached only by a description that is
 // present, within the limit, while intake is on, the visitor is under their
@@ -54,7 +78,7 @@ export async function respond(
   if (!deps.enabled) return fail("disabled");
   if (!(await deps.allow())) return fail("rate_limited", 429);
   // The total's refusal (or its limiter failing) is "the AI helper has
-  // reached its daily limit": true of the total, whoever is asking.
+  // reached its spending limit": true of the total, whoever is asking.
   if (!(await deps.allowTotal())) return fail("budget_reached", 429);
 
   // The timer both aborts the request and settles the race, so a call that
@@ -79,7 +103,7 @@ export async function respond(
         ? "timeout"
         : deps.classify(error);
     // Never the error itself: provider messages can quote the request.
-    console.error("Intake call failed", reason);
+    console.error("Intake call failed", reason, ...failureDetail(error));
     return fail(reason);
   } finally {
     clearTimeout(timer);

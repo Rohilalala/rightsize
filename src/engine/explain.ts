@@ -1,7 +1,20 @@
-import type { EngineData } from "@/data/types";
-import type { Allocation } from "@/engine/cost";
+import type { EngineData, ModelPrice } from "@/data/types";
+import {
+  type Allocation,
+  caches,
+  cachingOn,
+  minimumOn,
+  prefixTokens,
+  type Stance,
+} from "@/engine/cost";
 import type { Config, Lever, LineResult, MathStep } from "@/engine/run";
-import { ALLOWED_TIERS, modelOf, tierOf } from "@/engine/select";
+import {
+  ALLOWED_TIERS,
+  modelOf,
+  type overLimit,
+  pastBand,
+  tierOf,
+} from "@/engine/select";
 import { TASK_WORDS, TIER_WORDS } from "@/schema/labels";
 import type { QualityReq, WorkloadLine } from "@/schema/workload";
 
@@ -10,12 +23,12 @@ import type { QualityReq, WorkloadLine } from "@/schema/workload";
 type Inputs = Record<string, number | string>;
 export interface StepNumbers {
   config: Config; // the model split and switches this step priced
+  stances: Record<string, Stance>; // per model ID: today's bill or a change
   hitRates: Record<string, number>; // per model ID
   costs: Inputs; // the step's costs, from run.ts
   alsoFrom?: Allocation[]; // models priced before the step (sources only)
 }
 
-const LONG_PROMPT = 100_000; // input tokens
 export const TRADE_OFF = {
   current: "Keep this model and apply the other changes.",
   unchanged: "No change needed.",
@@ -33,6 +46,7 @@ const LEVER_WORDS: Record<Lever, string> = {
   batch: "batch",
 };
 const and = (xs: string[]) => new Intl.ListFormat("en").format(xs);
+const count = (n: number) => n.toLocaleString("en");
 // What a requirement accepts, in words: "top tier", "strong or better".
 function accepts(quality: QualityReq) {
   const tiers = ALLOWED_TIERS[quality];
@@ -41,13 +55,18 @@ function accepts(quality: QualityReq) {
 }
 
 const PRICING =
-  " Cost = Σ over models of requests × share × per-request cost. Per-request list cost = (input tokens × input $/1M + output tokens × output $/1M) ÷ 1M. With batch on, the batchable share pays list × (1 − batch discount) and gets no caching. On the other requests, where caching applies, the cached prefix (input tokens × prefix share) pays hit rate × cache read $/1M + (1 − hit rate) × cache write $/1M; explicit caching is skipped if that costs more than list. Hit rate = 1 − e^(−real-time requests per month ÷ 2,592,000 × cache lifetime in seconds).";
+  " Cost = Σ over models of requests × share × per-request cost. Per-request list cost = (input tokens × input $/1M + output tokens × output $/1M) ÷ 1M. With batch on, the batchable share pays list × (1 − batch discount); it gets cache prices only on today's bill, where the provider allows it. On the other requests, where caching applies, the cached prefix (input tokens × prefix share) pays hit rate × cache read $/1M + (1 − hit rate) × cache write $/1M; explicit caching is skipped if that costs more than list, and no caching applies to a prefix shorter than the model's minimum cacheable prefix. Hit rate = 1 − e^(−real-time requests per month ÷ 2,592,000 × cache lifetime in seconds).";
+// Where a provider leaves a value open (see PRICING_SOURCES.md, Assumptions).
+const TODAY =
+  " Where a provider leaves a value open, today's bill takes the reading that makes it lowest: no cache minimum where none is published, a minimum worded both ways counted on the whole request, every request a cache hit where no lifetime is published, and cache prices on batched requests unless the provider says the two discounts are separate.";
+const CAUTIOUS =
+  " Where a provider leaves a value open, a change is priced cautiously: an assumed 1,024-token cache minimum, a minimum worded both ways counted on the prefix, a 300 s cache lifetime, and no cache prices on batched requests. Requests left on today's model with today's switches keep today's price a request, or pay more if their cache hit rate falls with the smaller volume.";
 const FORMULA: Record<MathStep["step"], string> = {
-  baseline: `Today: the current model with the batch and caching used today.${PRICING}`,
-  downgrade: `Every request moves to the recommended model, batch and caching unchanged; always applied.${PRICING}`,
-  routing: `The routed share of requests moves to the routed model: the model rated ${TIER_WORDS.C} or better for the task that costs least on its own after every lever. Routing is kept only if the line ends cheaper with it, after caching and batch, than without it.${PRICING}`,
-  caching: `Explicit caching turned on; kept only if it lowers the cost. Weighed before batch because batched requests give up caching.${PRICING}`,
-  batch: `The batchable share goes through the batch API; kept only if it lowers the cost that already includes caching.${PRICING}`,
+  baseline: `Today: the current model with the batch and caching used today.${TODAY}${PRICING}`,
+  downgrade: `Every request moves to the recommended model, batch and caching unchanged; always applied. Keeping the current model changes nothing, so it costs today's bill.${CAUTIOUS}${PRICING}`,
+  routing: `The routed share of requests moves to the routed model: the model rated ${TIER_WORDS.C} or better for the task that costs least on its own after every lever. Routing is kept only if the line ends cheaper with it, after caching and batch, than without it.${CAUTIOUS}${PRICING}`,
+  caching: `Explicit caching turned on; kept only if it lowers the cost. Weighed before batch because batched requests give up caching.${CAUTIOUS}${PRICING}`,
+  batch: `The batchable share goes through the batch API; kept only if it lowers the cost that already includes caching.${CAUTIOUS}${PRICING}`,
   meterline:
     "Meterline saving = optimised cost × committed-capacity discount; cost = optimised cost − Meterline saving.",
 };
@@ -57,6 +76,7 @@ const FORMULA: Record<MathStep["step"], string> = {
 function configInputs(
   line: WorkloadLine,
   { alloc, opts }: Config,
+  stances: Record<string, Stance>,
   hitRates: Record<string, number>,
   data: EngineData,
 ): Inputs {
@@ -75,12 +95,22 @@ function configInputs(
     const put = (key: string, v: number | string) => {
       inputs[`${m.id}.${key}`] = v;
     };
+    const stance = stances[m.id];
     put("share", share);
     put("inputPerM", m.inputPerM);
     put("outputPerM", m.outputPerM);
     put("batchDiscount", m.batchDiscount ?? "none");
     put("caching", kind);
-    if (kind === "automatic" || (kind === "explicit" && opts.explicitCaching)) {
+    // The minimum decides whether a prefix is cached: shown wherever caching
+    // was considered and a minimum applies, with the cache prices only where
+    // caching does.
+    if (
+      cachingOn(m, opts.explicitCaching) &&
+      line.cachedPrefixShare > 0 &&
+      minimumOn(m, stance) !== null
+    )
+      put("cacheMinPrefixTokens", m.caching.minPrefixTokens ?? 0);
+    if (caches(m, line, opts.explicitCaching, stance)) {
       put("cacheReadPerM", readPerM ?? m.inputPerM);
       put("cacheWritePerM", writePerM ?? m.inputPerM);
       put("cacheTtlSeconds", ttlSeconds ?? 0);
@@ -117,18 +147,24 @@ export function mathStep(
   return {
     step,
     formula: FORMULA[step],
-    inputs: { ...configInputs(line, n.config, n.hitRates, data), ...n.costs },
+    inputs: {
+      ...configInputs(line, n.config, n.stances, n.hitRates, data),
+      ...n.costs,
+    },
     sourceUrls: [...new Set(urls.filter((u): u is string => !!u))],
     checkedOn: models.reduce((d, m) => (m.checkedOn > d ? m.checkedOn : d), ""),
   };
 }
 
 // `applied`: the levers actually kept on the recommended model's run.
+// `ruledOut`: models meet the requirement, but none can take requests this
+// long (their window or price band).
 export function reasonFor(
   line: WorkloadLine,
   r: Pick<LineResult, "recommendedModelId" | "currentCost" | "optimisedCost">,
   applied: Lever[],
   pool: string[],
+  ruledOut: boolean,
   data: EngineData,
 ) {
   const cur = modelOf(line.modelId, data).name;
@@ -139,26 +175,44 @@ export function reasonFor(
   const saved =
     applied.length > 0
       ? `with ${and(applied.map((l) => LEVER_WORDS[l]))}, this line costs ${pct}% less`
-      : "no other lever lowers this line's cost";
+      : "no other lever shows a saving at the cautious prices used for changes";
   if (r.recommendedModelId !== line.modelId) {
     const rec = modelOf(r.recommendedModelId, data).name;
     const tier = tierOf(r.recommendedModelId, line.task, data);
     return `Switch from ${cur} to ${rec}, rated ${TIER_WORDS[tier ?? "none"]} for ${TASK_WORDS[line.task]}, which meets the requirement; ${saved}.`;
   }
   const need = `${accepts(line.quality)} for ${TASK_WORDS[line.task]}`;
+  if (ruledOut)
+    return `Keep ${cur}: every model rated ${need} is ruled out for requests this long, by its context window or its long-prompt price band; ${saved}.`;
   return pool.includes(line.modelId)
     ? `Keep ${cur}: it is the cheapest model rated ${need}; ${saved}.`
     : `Keep ${cur}: no model rated ${need} would cost less; ${saved}.`;
 }
 
+// Why a line whose requests do not fit today's model gets no recommendation.
+export function unfitReason(
+  m: ModelPrice,
+  over: NonNullable<ReturnType<typeof overLimit>>,
+): string {
+  const unit = over.inputOnly ? "input tokens" : "tokens of input plus output";
+  return `No recommendation: these requests (${count(over.tokens)} ${unit}) would not fit ${m.name}'s ${over.of} of ${count(over.limit)} tokens, so this line cannot be priced.`;
+}
+
+export const shutdownNote = (m: ModelPrice) =>
+  `${m.name} has a provider-published shutdown date: ${m.retiresOn}.`;
+
 // `paid.costlier`: the steps that raised the cost (the model switch, routing);
 // `paid.by`: the later levers that absorbed it. `hasOptions`: at least one
-// model meets the requirement.
+// model meets the requirement. `ruledOut`: as for reasonFor, which then says
+// why the model was kept. `recStance`: how the plan prices the recommended
+// model (today's reading only while its own switches are unchanged).
 export function notesFor(
   line: WorkloadLine,
   r: Pick<LineResult, "recommendedModelId" | "routedModelId">,
   paid: { costlier: Lever[]; by: Lever[] },
   hasOptions: boolean,
+  ruledOut: boolean,
+  recStance: Stance,
   data: EngineData,
 ) {
   const recId = r.recommendedModelId;
@@ -168,9 +222,12 @@ export function notesFor(
   const tier = tierOf(cur.id, line.task, data);
   const kept = recId === cur.id;
   const notes: string[] = [];
+  // When every model is ruled out by length the reason says why the model
+  // was kept, so the facts stay and the "kept because" sentence goes.
+  const because = (sentence: string) => (ruledOut ? "" : sentence);
   if (kept && (cur.role === "legacy" || tier === undefined))
     notes.push(
-      `No public tier evidence exists for ${cur.name} on ${TASK_WORDS[line.task]}; it was kept because no rated model that meets the requirement costs less.`,
+      `No public tier evidence exists for ${cur.name} on ${TASK_WORDS[line.task]}${because("; it was kept because no rated model that meets the requirement costs less")}.`,
     );
   else if (kept && tier !== undefined && !allowed.includes(tier)) {
     const need = accepts(line.quality);
@@ -179,7 +236,7 @@ export function notesFor(
         ? `the ${need}`
         : `the ${need.replaceAll(" ", "-")} rating`;
     notes.push(
-      `${cur.name} is rated ${TIER_WORDS[tier]} for ${TASK_WORDS[line.task]}, below ${below} this line asks for. It was kept because no model that meets the requirement costs less.${hasOptions ? " The options listed for this line show the cheapest one that does." : ""}`,
+      `${cur.name} is rated ${TIER_WORDS[tier]} for ${TASK_WORDS[line.task]}, below ${below} this line asks for.${because(` It was kept because no model that meets the requirement costs less.${hasOptions ? " The options listed for this line show the cheapest one that does." : ""}`)}`,
     );
   }
   const by = and(paid.by.map((l) => LEVER_WORDS[l]));
@@ -191,15 +248,28 @@ export function notesFor(
     notes.push(
       `Routing the easy share to ${modelOf(r.routedModelId, data).name} costs more before the other levers, and pays off through ${by}.`,
     );
-  if (line.inputTokens > LONG_PROMPT)
+  // No other model is ever moved into its higher band (candidates()).
+  if (pastBand(cur, line))
     notes.push(
-      "Prompts are over 100,000 tokens: some providers charge more for long prompts, and this estimate uses base rates, so it may be low.",
+      `${cur.name} charges more for prompts over ${count(cur.longPromptAbove ?? 0)} input tokens, and this line's are ${count(line.inputTokens)}. The estimate prices them at its base rate, so today's cost for this line is understated, and so are its savings.`,
+    );
+  // A prefix the recommended model will not cache, read as the plan prices it.
+  const stance = recStance;
+  const on = minimumOn(rec, stance);
+  const min = count(rec.caching.minPrefixTokens ?? 0);
+  if (
+    line.cachedPrefixShare > 0 &&
+    rec.caching.kind !== "none" &&
+    on !== null &&
+    !caches(rec, line, true, stance)
+  )
+    notes.push(
+      on === "request"
+        ? `${rec.name} caches only requests of at least ${min} input tokens, and this line's are ${count(line.inputTokens)}, so no caching is counted on ${rec.name}.`
+        : `${rec.name} caches only prefixes of at least ${min} tokens${rec.caching.minPrefixAssumed ? " (assumed: none is published)" : ""}, and this line's repeated prefix is ${count(Math.floor(prefixTokens(line)))}, so no caching is counted on ${rec.name}.`,
     );
   for (const m of new Set([cur, rec]))
-    if (m.retiresOn)
-      notes.push(
-        `${m.name} has a provider-published shutdown date: ${m.retiresOn}.`,
-      );
+    if (m.retiresOn) notes.push(shutdownNote(m));
   return notes;
 }
 

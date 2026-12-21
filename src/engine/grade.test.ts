@@ -2,6 +2,12 @@ import { expect, test } from "vitest";
 import { engineData } from "@/data";
 import type { Tier } from "@/data/types";
 import { type EngineResult, flagsFor, runEngine } from "@/engine";
+import {
+  type Allocation,
+  type CostOptions,
+  caches,
+  costOf,
+} from "@/engine/cost";
 import { fixtureData } from "@/engine/fixture";
 import { letterFor } from "@/engine/grade";
 import { tolerance } from "@/engine/select";
@@ -126,6 +132,29 @@ test("two lines: totals are the sums of the lines", () => {
   );
 });
 
+test("a line that is not assessed is left out of the totals; with none assessed, nothing is efficient", () => {
+  // 170,000 + 200 tokens a request: over mid's 160,000-token window.
+  const unfit = { ...base, id: "u", modelId: "mid", inputTokens: 170_000 };
+  const both = run({ ...inefficient, id: "b" }, unfit);
+  expect(both.lines.map((l) => l.unassessed)).toEqual([undefined, true]);
+  expect(both.totals.current).toBeCloseTo(1_600, 6);
+  expect(both.totals.optimised).toBeCloseTo(176, 6);
+  expect(both.flags).toEqual({ efficient: false, meterlineProminent: true });
+  const none = run(unfit);
+  expect(none.totals.current).toBe(0);
+  expect(none.flags).toEqual({
+    efficient: false,
+    meterlineProminent: false,
+    nothingAssessed: true,
+  });
+  // A reader that looks at the grade first sees nothing good claimed.
+  expect(none.grade).toEqual({
+    score: 0,
+    letter: "F",
+    gauges: { downgrade: 0, routing: 0, caching: 0, batch: 0 },
+  });
+});
+
 test("small savings: inefficient but not worth your time yet", () => {
   // 3,000 requests: 1,424 × 0.03 = $42.72 saved, under the $50 line.
   const r = run({ ...inefficient, requestsPerMonth: 3_000 });
@@ -162,67 +191,251 @@ test("thresholds: exactly $50 is not efficient, exactly $1,000 is not prominent"
   expect(flags(0, 1_000, "B").meterlineProminent).toBe(false);
 });
 
+// Line shapes for the sweep. Repeated prefixes of 1,000 tokens (under OpenAI's
+// and Google's cache minimums), 480 (under all but Mistral's 64, with explicit
+// caching on today), 7,200 (over every minimum, caching and batch already on)
+// and 3,000 in a 5,000-token request (Google's minimum met per request, not
+// per prefix, batch on); then prompts past Haiku 5.5's price band (100,000
+// input tokens), past GPT-6.x's (272,000), and past every model's window.
+const SHAPES = [
+  { inputTokens: 2_000, outputTokens: 300, cachedPrefixShare: 0.5 },
+  {
+    inputTokens: 800,
+    outputTokens: 50,
+    cachedPrefixShare: 0.6,
+    usesCaching: true,
+  },
+  {
+    inputTokens: 12_000,
+    outputTokens: 500,
+    cachedPrefixShare: 0.6,
+    usesCaching: true,
+    usesBatch: true,
+  },
+  {
+    inputTokens: 5_000,
+    outputTokens: 500,
+    cachedPrefixShare: 0.6,
+    usesBatch: true,
+  },
+  { inputTokens: 150_000, outputTokens: 1_000, cachedPrefixShare: 0.5 },
+  { inputTokens: 300_000, outputTokens: 1_000, cachedPrefixShare: 0.5 },
+  { inputTokens: 1_200_000, outputTokens: 1_000, cachedPrefixShare: 0.5 },
+  // Fits GPT-6.1 Terra's and GPT-6 Luna's 1,050,000 window and no other.
+  { inputTokens: 1_049_000, outputTokens: 1_000, cachedPrefixShare: 0.5 },
+];
+// A low volume, where a 300 s cache lifetime hits rarely, and two high ones.
+const VOLUMES = [10_000, 1_000_000, 100_000_000];
+
 test("real data: every model × task × quality runs cleanly", () => {
+  const { models } = engineData.snapshot;
+  const model = (id: string) => {
+    const m = models.find((x) => x.id === id);
+    if (!m) throw new Error(id);
+    return m;
+  };
   const legacy = new Set(
-    engineData.snapshot.models
-      .filter((m) => m.role === "legacy")
-      .map((m) => m.id),
+    models.filter((m) => m.role === "legacy").map((m) => m.id),
   );
+  const pastBand = (modelId: string, line: WorkloadLine) =>
+    line.inputTokens > (model(modelId).longPromptAbove ?? Infinity);
+  // One request fits the model's input cap and its window (an input-only
+  // limit where the page gives one).
+  const fits = (modelId: string, line: WorkloadLine) => {
+    const m = model(modelId);
+    const used = m.contextIsInputLimit
+      ? line.inputTokens
+      : line.inputTokens + line.outputTokens;
+    return (
+      line.inputTokens <= (m.maxInputTokens ?? Infinity) &&
+      used <= (m.contextWindow ?? Infinity)
+    );
+  };
+  // An alternative's cost with no caching on any model whose minimum the
+  // line misses, read the cautious way (per prefix unless the provider says
+  // per request): costOf sums its allocation entry by entry, and a prefix
+  // share of 0 caches nothing.
+  const capped = (line: WorkloadLine, alloc: Allocation[], o: CostOptions) =>
+    alloc.reduce((sum, a) => {
+      const c = model(a.modelId).caching;
+      const measured =
+        c.minPrefixOf === "request"
+          ? line.inputTokens
+          : line.inputTokens * line.cachedPrefixShare;
+      const short = measured < (c.minPrefixTokens ?? 0);
+      const l = short ? { ...line, cachedPrefixShare: 0 } : line;
+      return sum + costOf(l, [a], o, engineData, "alternative");
+    }, 0);
   const rated = ["A", "B", "C"] as (Tier | undefined)[];
   const problems: string[] = [];
   let count = 0;
-  for (const m of engineData.snapshot.models)
-    for (const task of TASKS)
-      for (const quality of QUALITIES) {
-        const id = `${m.id}/${task}/${quality}`;
-        const line = {
-          ...base,
-          id,
-          modelId: m.id,
-          task,
-          quality,
-          requestsPerMonth: 1_000_000,
-          inputTokens: 2_000,
-          outputTokens: 300,
-          cachedPrefixShare: 0.5,
-          batchableShare: 0.3,
-        };
-        count++;
-        let r: EngineResult;
-        try {
-          r = runEngine({ lines: [line] }, engineData);
-        } catch (e) {
-          problems.push(`${id}: throws ${(e as Error).message}`);
-          continue;
-        }
-        if (numbers(r).some((n) => !Number.isFinite(n)))
-          problems.push(`${id}: non-finite number`);
-        if (r.totals.optimised > r.totals.current)
-          problems.push(`${id}: optimised above current`);
-        if (r.grade.score < 0 || r.grade.score > 100)
-          problems.push(`${id}: score ${r.grade.score}`);
-        const l = r.lines[0];
-        const rec = l.recommendedModelId;
-        if (rec !== m.id && legacy.has(rec))
-          problems.push(`${id}: recommends legacy ${rec}`);
-        const routed = l.routedModelId;
-        if (quality === "cheapest" && routed !== null)
-          problems.push(`${id}: cheapest routes to ${routed}`);
-        const tier = engineData.tiers.find(
-          (t) => t.modelId === routed && t.task === task,
-        )?.tier;
-        if (routed !== null && (routed === rec || !rated.includes(tier)))
-          problems.push(`${id}: routes to ${routed} (tier ${tier})`);
-        const { downgrade, routing, caching, batch } = l.savings;
-        const gap = downgrade + routing + caching + batch;
-        if (
-          Math.abs(gap - (l.currentCost - l.optimisedCost)) >
-          tolerance(l.currentCost)
-        )
-          problems.push(`${id}: savings do not sum to the total`);
-      }
+  for (const shape of SHAPES)
+    for (const requestsPerMonth of VOLUMES)
+      for (const m of models)
+        for (const task of TASKS)
+          for (const quality of QUALITIES) {
+            const id = `${m.id}/${task}/${quality}/${shape.inputTokens}/${requestsPerMonth}`;
+            const line = {
+              ...base,
+              ...shape,
+              id,
+              modelId: m.id,
+              task,
+              quality,
+              requestsPerMonth,
+              batchableShare: 0.3,
+            };
+            count++;
+            let r: EngineResult;
+            try {
+              r = runEngine({ lines: [line] }, engineData);
+            } catch (e) {
+              problems.push(`${id}: throws ${(e as Error).message}`);
+              continue;
+            }
+            const l = r.lines[0];
+            // A line whose requests do not fit today's model is left out, and
+            // a result with nothing assessed never claims to be efficient.
+            if (!fits(m.id, line)) {
+              if (!l.unassessed) problems.push(`${id}: should not be assessed`);
+              if (r.totals.current !== 0 || l.options.length > 0)
+                problems.push(`${id}: an unassessed line is priced`);
+              if (!r.flags.nothingAssessed || r.flags.efficient)
+                problems.push(
+                  `${id}: nothing assessed, but flags say otherwise`,
+                );
+              continue;
+            }
+            if (l.unassessed) problems.push(`${id}: fits, but not assessed`);
+            if (numbers(r).some((n) => !Number.isFinite(n)))
+              problems.push(`${id}: non-finite number`);
+            if (r.totals.optimised > r.totals.current)
+              problems.push(`${id}: optimised above current`);
+            if (r.grade.score < 0 || r.grade.score > 100)
+              problems.push(`${id}: score ${r.grade.score}`);
+            const rec = l.recommendedModelId;
+            if (rec !== m.id && legacy.has(rec))
+              problems.push(`${id}: recommends legacy ${rec}`);
+            const routed = l.routedModelId;
+            if (quality === "cheapest" && routed !== null)
+              problems.push(`${id}: cheapest routes to ${routed}`);
+            const tier = engineData.tiers.find(
+              (t) => t.modelId === routed && t.task === task,
+            )?.tier;
+            if (routed !== null && (routed === rec || !rated.includes(tier)))
+              problems.push(`${id}: routes to ${routed} (tier ${tier})`);
+            // A model past its price band is priced too low: only the current
+            // model may stay there, and never as a routing target or an option.
+            if (rec !== m.id && pastBand(rec, line))
+              problems.push(`${id}: recommends ${rec} past its price band`);
+            if (routed !== null && pastBand(routed, line))
+              problems.push(`${id}: routes to ${routed} past its price band`);
+            for (const o of l.options)
+              if (pastBand(o.modelId, line))
+                problems.push(`${id}: offers ${o.modelId} past its price band`);
+            // Nor one the requests do not fit.
+            if (!fits(rec, line))
+              problems.push(`${id}: recommends ${rec}, which it does not fit`);
+            if (routed !== null && !fits(routed, line))
+              problems.push(
+                `${id}: routes to ${routed}, which it does not fit`,
+              );
+            for (const o of l.options)
+              if (!fits(o.modelId, line))
+                problems.push(
+                  `${id}: offers ${o.modelId}, which it does not fit`,
+                );
+            // Today's bill takes the readings that make it lowest, so pricing
+            // today's setup as an alternative never costs less.
+            const today = {
+              batch: line.usesBatch,
+              explicitCaching: line.usesCaching,
+            };
+            const asAlternative = costOf(
+              line,
+              [{ modelId: m.id, share: 1 }],
+              today,
+              engineData,
+              "alternative",
+            );
+            if (asAlternative < l.currentCost - tolerance(l.currentCost))
+              problems.push(`${id}: today's stance raises today's bill`);
+            // The plan: today's setup unchanged costs today's bill; any change
+            // is an alternative, with no caching under a model's minimum. Its
+            // switches are on the last math step.
+            const last = l.math[l.math.length - 1].inputs;
+            const plan = {
+              batch: last.batch === "on",
+              explicitCaching: last.explicitCaching === "on",
+            };
+            // A switch counts only on a model that offers it for this line.
+            const keepsToday = (modelId: string) => {
+              const x = model(modelId);
+              const batchCounts =
+                x.batchDiscount !== null && line.batchableShare > 0;
+              const cacheCounts =
+                x.caching.kind === "explicit" && line.cachedPrefixShare > 0;
+              return (
+                modelId === m.id &&
+                !(batchCounts && plan.batch !== today.batch) &&
+                !(cacheCounts && plan.explicitCaching !== today.explicitCaching)
+              );
+            };
+            const alloc = [
+              { modelId: rec, share: 1 - l.routedShare },
+              ...(routed === null
+                ? []
+                : [{ modelId: routed, share: l.routedShare }]),
+            ];
+            // Each share: today's own traffic at today's reading, the rest as
+            // an alternative.
+            const expected = alloc.reduce(
+              (sum, a) =>
+                sum +
+                (keepsToday(a.modelId)
+                  ? costOf(line, [a], plan, engineData, "today")
+                  : capped(line, [a], plan)),
+              0,
+            );
+            if (
+              Math.abs(l.optimisedCost - expected) > tolerance(l.optimisedCost)
+            )
+              problems.push(`${id}: the plan is not priced as expected`);
+            // The share kept on today's model costs at least today's price a
+            // request, and exactly that when its hit rate does not depend on
+            // the volume (no caching today, or every request a hit).
+            if (routed !== null && keepsToday(rec)) {
+              const kept = costOf(line, [alloc[0]], plan, engineData, "today");
+              const pro = alloc[0].share * l.currentCost;
+              const free =
+                m.caching.ttlAssumed ||
+                !caches(m, line, today.explicitCaching, "today");
+              if (kept < pro - tolerance(pro))
+                problems.push(`${id}: kept share below today's price`);
+              if (free && Math.abs(kept - pro) > tolerance(pro))
+                problems.push(`${id}: kept share not at today's price`);
+            }
+            // A reason that rules every model out by length has no note
+            // claiming the model was kept because nothing costs less.
+            if (
+              l.reason.includes("ruled out") &&
+              l.notes.some((n) => /kept because/.test(n))
+            )
+              problems.push(`${id}: reason and note disagree`);
+            const { downgrade, routing, caching, batch } = l.savings;
+            const gap = downgrade + routing + caching + batch;
+            if (
+              Math.abs(gap - (l.currentCost - l.optimisedCost)) >
+              tolerance(l.currentCost)
+            )
+              problems.push(`${id}: savings do not sum to the total`);
+          }
   expect(count).toBe(
-    engineData.snapshot.models.length * TASKS.length * QUALITIES.length,
+    SHAPES.length *
+      VOLUMES.length *
+      models.length *
+      TASKS.length *
+      QUALITIES.length,
   );
   expect(problems).toEqual([]);
 });
