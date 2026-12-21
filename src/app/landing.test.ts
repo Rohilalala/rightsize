@@ -73,6 +73,13 @@ test("the FAQ states the email, long-prompt and caching rules as the code has th
     "We try to email you your report's link, through our email provider, Resend.",
   );
   expect(stored).not.toMatch(/one email|at most|you are sent/i);
+  // The helper calls OpenAI directly when OPENAI_API_KEY is set, the
+  // deployment's setup (src/intake/call.ts), with store: false; abuse
+  // monitoring is OpenAI's own and is not turned off by it.
+  expect(stored).toContain(
+    "“Fill the form from this” sends your description once to OpenAI's API, which turns it into form fields. Our server does not save the description, and we ask OpenAI not to store it; OpenAI may still keep it in its abuse-monitoring logs for up to 30 days, or longer if the law requires it or it is needed to protect its services or others from harm.",
+  );
+  expect(stored).not.toMatch(/gateway/i);
   const accuracy = answer("How accurate is this?");
   expect(accuracy).toContain(
     "Your token counts are used for every model, though tokenizers and reasoning output differ between models, so a figure can move either way. Other than the model you run today, no model is recommended for a line longer than its long-prompt threshold, or for requests that would not fit in its context window. If the model you run today is past either, it is still priced at its base rate and the line says so, which understates today's cost. DeepSeek's off-peak prices are not modelled.",
