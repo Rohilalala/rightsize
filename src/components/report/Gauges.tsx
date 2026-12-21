@@ -1,5 +1,5 @@
 import type { Lever } from "@/engine";
-import { capturedPct, LEVER_NAMES, LEVERS } from "./view";
+import { capturedPct, gaugeShare, LEVER_NAMES, LEVERS } from "./view";
 
 // How much of each lever is already captured; the words carry the value, the
 // bar only shows it.
@@ -21,7 +21,7 @@ export function Gauges({ gauges }: { gauges: Record<Lever, number> }) {
               >
                 <div
                   className="h-full rounded-full bg-accent"
-                  style={{ width: `${gauges[lever] * 100}%` }}
+                  style={{ width: `${gaugeShare(gauges[lever]) * 100}%` }}
                 />
               </div>
               <p className="mt-1.5 text-[13px] text-muted">

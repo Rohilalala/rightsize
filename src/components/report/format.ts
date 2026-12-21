@@ -26,3 +26,20 @@ export function formatInput(key: string, v: number | string): string {
   if (/cost|saving/i.test(key)) return cents.format(v);
   return v.toLocaleString("en-US", { maximumFractionDigits: 4 });
 }
+
+const compact = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+// For tight spaces such as chart labels: from $10M, "$12.3M".
+export const formatUsdShort = (n: number): string =>
+  Math.abs(n) >= 1e7 ? compact.format(n) : formatUsd(n);
+
+// Shows as "$0": a saving the report draws as "—".
+export const isZeroUsd = (n: number): boolean => formatUsd(n) === "$0";
+
+// "1 request", "0 requests", "1,200,000 requests".
+export const plural = (n: number, word: string): string =>
+  `${n.toLocaleString("en-US")} ${word}${n === 1 ? "" : "s"}`;

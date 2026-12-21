@@ -61,7 +61,7 @@ test("frontier requirement keeps the model", () => {
   expect(r.recommendedModelId).toBe("big");
   expect(r.savings.downgrade).toBe(0);
   expect(r.reason).toBe(
-    "Keep Big: it is the cheapest model rated tier A for classification tasks; no other lever lowers this line's cost.",
+    "Keep Big: it is the cheapest model rated top tier for classification or extraction; no other lever lowers this line's cost.",
   );
 });
 
@@ -86,7 +86,7 @@ test("good enough: downgrade to mid, then route half to small", () => {
     batch: expect.closeTo(176, 6),
   });
   expect(r.reason).toBe(
-    "Switch from Big to Mid, rated tier B for classification tasks, which meets the requirement; with the model switch and routing, this line costs 89% less.",
+    "Switch from Big to Mid, rated strong for classification or extraction, which meets the requirement; with the model switch and routing, this line costs 89% less.",
   );
 });
 
@@ -146,7 +146,7 @@ test("never recommends a pricier model", () => {
   expect(r.optimisedCost).toBeLessThanOrEqual(r.currentCost);
   expect(r.notes.join(" ")).toMatch(/below/i);
   const kept =
-    "Small is rated not recommended for agentic tasks, below the tier A this line asks for. It was kept because no model that meets the requirement costs less.";
+    "Small is rated not recommended for agentic or multi-step, below the top tier this line asks for. It was kept because no model that meets the requirement costs less.";
   expect(r.options.length).toBeGreaterThan(0);
   expect(r.notes).toContain(
     `${kept} The options listed for this line show the cheapest one that does.`,
@@ -239,6 +239,39 @@ test("price notes: current then recommended, each text once, never in notes", ()
   expect(shared.priceNotes).toEqual(["Shared caveat."]);
   for (const r of [distinct, shared])
     expect(r.notes.filter((n) => /caveat/.test(n))).toEqual([]);
+});
+
+test("price notes include the routed model's, after current and recommended", () => {
+  const withNotes = (notes: Record<string, string>): EngineData => ({
+    ...fixtureData,
+    snapshot: {
+      ...fixtureData.snapshot,
+      models: fixtureData.snapshot.models.map((m) =>
+        notes[m.id] ? { ...m, note: notes[m.id] } : m,
+      ),
+    },
+  });
+  // Big → Mid, with the easy half routed to Small.
+  const line = { ...base, quality: "good_enough" } as const;
+  const routedOnly = runLine(line, withNotes({ small: "Small caveat." }));
+  expect([routedOnly.recommendedModelId, routedOnly.routedModelId]).toEqual([
+    "mid",
+    "small",
+  ]);
+  expect(routedOnly.priceNotes).toEqual(["Small caveat."]);
+  const all = runLine(
+    line,
+    withNotes({
+      big: "Big caveat.",
+      mid: "Mid caveat.",
+      small: "Small caveat.",
+    }),
+  );
+  expect(all.priceNotes).toEqual([
+    "Big caveat.",
+    "Mid caveat.",
+    "Small caveat.",
+  ]);
 });
 
 test("long prompts get the base-rate note", () => {
@@ -357,7 +390,7 @@ test("caching is weighed before batch, since batched requests lose the cache", (
   expect(a.savings.batch).toBe(0);
   expect(a.savings.caching).toBeCloseTo(20_995.2, 1);
   expect(a.reason).toBe(
-    "Keep Big: it is the cheapest model rated tier A for classification tasks; with caching, this line costs 79% less.",
+    "Keep Big: it is the cheapest model rated top tier for classification or extraction; with caching, this line costs 79% less.",
   );
   const b = runLine({ ...cacheLine, batchableShare: 0.5 }, fixtureData);
   expect(b.optimisedCost).toBeCloseTo(5_702.4, 1);
@@ -446,7 +479,7 @@ test("a kept current model with no tier entry gets no 'below' note", () => {
   expect(r.recommendedModelId).toBe("old");
   expect(r.notes.join(" ")).not.toMatch(/below/i);
   expect(r.notes).toContain(
-    "No public tier evidence exists for Old on classification tasks; it was kept because no rated model that meets the requirement costs less.",
+    "No public tier evidence exists for Old on classification or extraction; it was kept because no rated model that meets the requirement costs less.",
   );
 });
 
@@ -481,7 +514,7 @@ test("trade-off sentences cover all four cases", () => {
   expect(onMid.options.map((o) => [o.modelId, o.tradeOff])).toEqual([
     ["openw", TRADE_OFF.openWeight],
     ["rival", TRADE_OFF.otherProvider],
-    ["mid", "No change."],
+    ["mid", "Keep this model and apply the other changes."],
   ]);
   const onSmall = runLine(
     { ...base, modelId: "small", quality: "good_enough" },

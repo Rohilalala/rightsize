@@ -1,7 +1,7 @@
 # components
 
 ## Purpose
-UI. `form/` is the workload form (client): `Calculator` owns the draft and local storage, `WorkloadForm` and `LineEditor` render it, and `draft.ts` / `saved.ts` hold the pure logic. `report/` is the report view (server components only): `Report` renders an `EngineResult`, and `format.ts` / `view.ts` hold the pure logic. `labels.ts` holds the task and quality wording both use.
+UI. `form/` is the workload form (client): `Calculator` owns the draft and local storage, `WorkloadForm` and `LineEditor` render it, and `draft.ts` / `saved.ts` hold the pure logic. `report/` is the report view (server components only): `Report` renders an `EngineResult`, and `format.ts` / `view.ts` hold the pure logic. Task, quality, and tier wording lives in `src/schema/labels.ts`, shared with the engine.
 
 ## Run / test
 - `npx vitest run src/components` — pure helper tests (no DOM library; test helpers, not components)
@@ -20,11 +20,15 @@ UI. `form/` is the workload form (client): `Calculator` owns the draft and local
 - A saved model that is no longer in the catalogue is cleared on load (`clearUnknownModels`), so the user chooses again instead of carrying an unknown ID.
 - Theme colours are the names in `app/globals.css` `@theme`; no raw hex in components.
 - `report/` has no `"use client"` and must keep none: it imports `@/engine` and `@/data` directly, which is fine only on the server. Interactivity is native `<details>`; the chart is static SVG.
-- The waterfall is drawn twice (`Waterfall.tsx`): upright bars from `sm` up, a sideways chart below `sm` so names and values get a full row at 375 px. A change to one usually needs the other; the hidden one is `display:none`, so screen readers get one.
-- The verdict and the honest block both read `standing()` in `view.ts`: efficient with an A is "efficient", efficient with any other letter is "small-stakes" (only under $50/month). Change the state there, not in either component. The Meterline copy reads `meterlineCase()`, which takes prominence from the engine flag and the reason from `PROMINENT_SAVINGS_ABOVE`.
+- The waterfall is drawn twice (`Waterfall.tsx`): upright bars in a container of 40rem or more, a sideways chart below that so names and values get a full row at 375 px. A change to one usually needs the other; the hidden one is `display:none`, so screen readers get one. With no lever saving, the chart is replaced by one sentence and the table stays.
+- The verdict and the honest block both read `standing()` in `view.ts`: an A under $50/month is "efficient", an A at $50 or more is "nearly", any other efficient letter is "small-stakes", the rest "savings". Change the state there, not in either component. The Meterline copy reads `meterlineCase()`, which takes prominence from the engine flag and the reason from `PROMINENT_SAVINGS_ABOVE`.
 - A line has two note lists: `notes` (about this line) render as Cautions; `priceNotes` (the models' own pricing notes, deduplicated by the engine) render inside "See the math". Never show `priceNotes` as cautions.
 - Source links show only the host; the path is in an `sr-only` span so links to one host stay distinguishable.
-- Task and quality wording lives only in `labels.ts`; the form and the report import it.
+- Task, quality, and tier wording lives only in `src/schema/labels.ts`; the engine, the form, and the report import it. Tier letters never reach the page (the grade uses letters).
+- Headline figures size themselves to their own column: each figure is a CSS container and `figureSize()` gives `min(max, Ncqi)` from its length. `EM_PER_CHAR` (0.62) was measured in Chrome for Geist Sans 500 with tabular digits; change it if the face, weight, or tracking changes.
+- The upright chart shows from a 40rem container and the sideways one is capped at 360 px, so 13-unit chart text stays between 11 and 16 px. Change `W`, `MW`, the 40rem switch, or the cap together.
+- Formulas are shown once per report (`HowPriced`, from `formulas()`); a line's math trail has only inputs, sources, and dates.
+- Math-input row styles sit on the table (`[&_th]:…`), not on each row: a ten-line report has over a thousand rows, and every class string is repeated in the page payload.
 
 ## Last updated
 2026-12-21

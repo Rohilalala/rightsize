@@ -5,7 +5,8 @@ import { GradeBadge } from "./GradeBadge";
 import { Headline } from "./Headline";
 import { EfficientBlock, MeterlineBlock } from "./HonestBlocks";
 import { LineBreakdown } from "./LineBreakdown";
-import { meterlineCase, standing, verdict } from "./view";
+import { HowPriced } from "./MathDetails";
+import { inputFor, meterlineCase, standing, verdict } from "./view";
 import { Waterfall } from "./Waterfall";
 
 const REPO = "https://github.com/Rohilalala/rightsize/blob/main";
@@ -35,15 +36,13 @@ export function Report(props: {
         </div>
       </section>
 
-      <Waterfall totals={totals} />
-
-      {stands !== "savings" && (
-        <EfficientBlock standing={stands} savings={totals.monthlySavings} />
-      )}
+      {stands !== "savings" && <EfficientBlock standing={stands} />}
       <MeterlineBlock
         why={meterlineCase(result)}
         saving={totals.meterlineSaving}
       />
+
+      <Waterfall totals={totals} />
 
       <section aria-labelledby="report-lines" className="flex flex-col gap-4">
         <h2 id="report-lines" className="mt-4 text-lg font-semibold">
@@ -51,14 +50,17 @@ export function Report(props: {
         </h2>
         {result.lines.map((line, i) => (
           <LineBreakdown
-            key={line.lineId}
+            // Line IDs can repeat in a hand-made workload; the position cannot.
+            key={`${i}:${line.lineId}`}
             line={line}
-            input={props.workload.lines[i]}
+            input={inputFor(props.workload, line.lineId, i)}
             index={i}
             names={props.modelNames}
           />
         ))}
       </section>
+
+      <HowPriced result={result} />
 
       <p className="mt-2 text-[13px] text-muted">
         Prices as of{" "}

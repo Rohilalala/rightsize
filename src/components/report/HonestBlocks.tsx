@@ -1,35 +1,41 @@
 import { METERLINE_DISCOUNT } from "@/data/defaults";
-import { formatPct } from "./format";
-import { Money } from "./Money";
+import { formatPct, formatUsd } from "./format";
 import type { meterlineCase, Standing } from "./view";
 
 // MeterlineBlock and EfficientBlock: the two honest-result messages. Either,
 // both, or neither can show.
 
+const EFFICIENT: Record<
+  Exclude<Standing, "savings">,
+  { title: string; body: string }
+> = {
+  efficient: {
+    title: "Already efficient",
+    body: "The next real saving is more likely to come from a provider price change than from anything to do today.",
+  },
+  nearly: {
+    title: "Nearly efficient",
+    body: "The rest of the saving is in the lines below; after that, provider price changes are the other place savings will come from.",
+  },
+  "small-stakes": {
+    title: "Not worth your time yet",
+    body: "The next real saving is more likely to come from a provider price change than from anything to do today.",
+  },
+};
+
 export function EfficientBlock(props: {
   standing: Exclude<Standing, "savings">;
-  savings: number;
 }) {
-  const a = props.standing === "efficient";
+  const { title, body } = EFFICIENT[props.standing];
   return (
     <section
       aria-labelledby="report-efficient"
       className="rounded-xl bg-accent-tint p-6 max-[480px]:p-4"
     >
       <h2 id="report-efficient" className="text-lg font-semibold">
-        {a ? "Already efficient" : "Not worth your time yet"}
+        {title}
       </h2>
-      <p className="mt-2">
-        {a ? (
-          "Your setup already costs within 10% of the cheapest one that meets your quality bar, so the next real saving is more likely a provider price drop."
-        ) : (
-          <>
-            Only <Money value={props.savings} />
-            /month is at stake, so the next saving worth having is more likely a
-            provider price drop than a change on your side.
-          </>
-        )}
-      </p>
+      <p className="mt-2">{body}</p>
       <a
         href="#save"
         className="mt-3 inline-flex min-h-11 items-center font-medium underline underline-offset-4"
@@ -45,7 +51,12 @@ export function MeterlineBlock(props: {
   saving: number;
 }) {
   const pct = formatPct(METERLINE_DISCOUNT);
-  const saving = <Money value={props.saving} />;
+  // In a sentence, a figure stays in the text face (mono commas read as gaps).
+  const saving = (
+    <span className="whitespace-nowrap tabular-nums">
+      {formatUsd(props.saving)}
+    </span>
+  );
   if (props.why === "quiet")
     return (
       <p className="text-sm text-muted">

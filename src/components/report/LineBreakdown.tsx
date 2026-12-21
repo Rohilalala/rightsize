@@ -1,28 +1,29 @@
 import { Fragment } from "react";
-import { QUALITY_TEXT, TASK_LABELS } from "@/components/labels";
 import type { LineResult } from "@/engine";
+import { QUALITY_TEXT, TASK_LABELS } from "@/schema/labels";
 import type { WorkloadLine } from "@/schema/workload";
-import { formatPct, formatUsd } from "./format";
+import { formatPct, isZeroUsd, plural } from "./format";
 import { MathDetails } from "./MathDetails";
 import { Money } from "./Money";
 import { OptionsTable } from "./OptionsTable";
-import { LEVER_NAMES, LEVERS } from "./view";
+import { LEVER_NAMES, LEVERS, lineTitle, modelName } from "./view";
 
 const label = "text-xs font-medium uppercase tracking-wider text-muted";
-const count = (n: number) => n.toLocaleString("en-US");
 
-// One workload line: what changes, why, the options, and the math.
+// One workload line: what changes, why, the options, and the math. `input`
+// is the workload line it came from, if found.
 export function LineBreakdown(props: {
   line: LineResult;
-  input: WorkloadLine;
+  input: WorkloadLine | undefined;
   index: number;
   names: Record<string, string>;
 }) {
   const { line, input } = props;
-  const name = (id: string) => props.names[id] ?? id;
-  const title = input.label || `Line ${props.index + 1}`;
+  const name = (id: string) => modelName(props.names, id);
+  const title = lineTitle(input, props.index);
   const id = `report-line-${props.index}`;
   const saving = line.currentCost - line.optimisedCost;
+  const notes = [...new Set(line.notes)];
   return (
     <section
       aria-labelledby={id}
@@ -31,21 +32,25 @@ export function LineBreakdown(props: {
       <h3 id={id} className="text-lg font-semibold">
         {title}
       </h3>
-      <p className="mt-1 text-sm text-muted">
-        {TASK_LABELS[input.task]} · {QUALITY_TEXT[input.quality][0]}
-      </p>
-      <p className="mt-0.5 font-mono text-[13px] tabular-nums text-muted">
-        {[
-          `${count(input.requestsPerMonth)} requests a month`,
-          `${count(input.inputTokens)} tokens in`,
-          `${count(input.outputTokens)} out`,
-        ].map((part, i) => (
-          <Fragment key={part}>
-            {i > 0 && " · "}
-            <span className="whitespace-nowrap">{part}</span>
-          </Fragment>
-        ))}
-      </p>
+      {input && (
+        <>
+          <p className="mt-1 text-sm text-muted">
+            {TASK_LABELS[input.task]} · {QUALITY_TEXT[input.quality][0]}
+          </p>
+          <p className="mt-0.5 font-mono text-[13px] tabular-nums text-muted">
+            {[
+              `${plural(input.requestsPerMonth, "request")} a month`,
+              `${plural(input.inputTokens, "token")} in`,
+              `${input.outputTokens.toLocaleString("en-US")} out`,
+            ].map((part, i) => (
+              <Fragment key={part}>
+                {i > 0 && " · "}
+                <span className="whitespace-nowrap">{part}</span>
+              </Fragment>
+            ))}
+          </p>
+        </>
+      )}
 
       <dl className="mt-5 grid gap-4 border-y border-hairline py-4 sm:grid-cols-[1fr_1fr_auto] sm:gap-6">
         <div>
@@ -75,7 +80,7 @@ export function LineBreakdown(props: {
         <div className="sm:text-right">
           <dt className={label}>Monthly saving</dt>
           <dd
-            className={`mt-1 text-2xl ${formatUsd(saving) === "$0" ? "" : "text-accent"}`}
+            className={`mt-1 text-2xl ${isZeroUsd(saving) ? "" : "text-accent"}`}
           >
             <Money value={saving} />
           </dd>
@@ -93,11 +98,11 @@ export function LineBreakdown(props: {
       )}
       <p className="mt-4">{line.reason}</p>
 
-      {line.notes.length > 0 && (
+      {notes.length > 0 && (
         <div className="mt-5">
           <h4 className={label}>Cautions</h4>
           <ul className="mt-2 flex flex-col gap-2">
-            {line.notes.map((note) => (
+            {notes.map((note) => (
               <li
                 key={note}
                 className="rounded-lg bg-warning-tint px-3 py-2 text-sm"
@@ -140,12 +145,13 @@ export function LineBreakdown(props: {
           options={line.options}
           recommendedId={line.recommendedModelId}
           names={props.names}
+          idPrefix={id}
         />
       </div>
 
       <MathDetails
         steps={line.math}
-        priceNotes={line.priceNotes}
+        priceNotes={[...new Set(line.priceNotes)]}
         title={title}
       />
     </section>

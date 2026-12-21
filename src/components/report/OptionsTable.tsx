@@ -1,20 +1,17 @@
-import type { Tier } from "@/data/types";
+import { Fragment } from "react";
 import type { ModelOption } from "@/engine";
+import { TIER_LABELS } from "@/schema/labels";
 import { Money } from "./Money";
-
-const TIER_WORDS: Record<Tier, string> = {
-  A: "Top tier",
-  B: "Strong",
-  C: "Adequate",
-  none: "Not rated",
-};
+import { modelName } from "./view";
 
 // Up to three models that meet the line's quality bar, cheapest first. The
-// trade-off sits under the model name so the table fits a phone.
+// row header is the model name; the second row, tied to it by `headers`,
+// carries the trade-off at full width so the table fits a phone.
 export function OptionsTable(props: {
   options: ModelOption[];
   recommendedId: string;
   names: Record<string, string>;
+  idPrefix: string;
 }) {
   if (props.options.length === 0) return null;
   return (
@@ -36,32 +33,42 @@ export function OptionsTable(props: {
         </tr>
       </thead>
       <tbody>
-        {props.options.map((o) => (
-          <tr
-            key={o.modelId}
-            className="border-b border-hairline align-top last:border-0"
-          >
-            <th scope="row" className="py-3 pr-3 text-left font-normal">
-              <span className="font-medium">
-                {props.names[o.modelId] ?? o.modelId}
-              </span>
-              {o.modelId === props.recommendedId && (
-                <span className="ml-2 inline-flex h-5 items-center justify-center rounded-full bg-accent-tint px-2 text-center align-[1px] text-xs font-medium text-accent-hover">
-                  Recommended
-                </span>
-              )}
-              <span className="mt-1 block text-[13px] text-muted">
-                {o.tradeOff}
-              </span>
-            </th>
-            <td className="whitespace-nowrap py-3 pr-3">
-              {TIER_WORDS[o.tier]}
-            </td>
-            <td className="py-3 text-right">
-              <Money value={o.monthlyCost} />
-            </td>
-          </tr>
-        ))}
+        {props.options.map((o, k) => {
+          const id = `${props.idPrefix}-option-${k}`;
+          return (
+            <Fragment key={o.modelId}>
+              <tr className="align-top">
+                <th
+                  scope="row"
+                  id={id}
+                  className="pt-3 pr-3 text-left font-medium"
+                >
+                  {modelName(props.names, o.modelId)}
+                </th>
+                <td className="whitespace-nowrap pt-3 pr-3">
+                  {TIER_LABELS[o.tier]}
+                </td>
+                <td className="pt-3 text-right">
+                  <Money value={o.monthlyCost} />
+                </td>
+              </tr>
+              <tr className="border-b border-hairline last:border-0">
+                <td
+                  colSpan={3}
+                  headers={id}
+                  className="pt-1 pb-3 text-[13px] text-muted"
+                >
+                  {o.modelId === props.recommendedId && (
+                    <span className="mr-2 inline-flex h-5 items-center justify-center rounded-full bg-accent-tint px-2 text-center align-[1px] text-xs font-medium text-accent-hover">
+                      Recommended
+                    </span>
+                  )}
+                  {o.tradeOff}
+                </td>
+              </tr>
+            </Fragment>
+          );
+        })}
       </tbody>
     </table>
   );

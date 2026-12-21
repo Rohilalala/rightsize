@@ -1,11 +1,22 @@
 import { expect, test } from "vitest";
 import { engineData } from "@/data";
+import type { Totals } from "@/engine";
 import { type EngineResult, flagsFor, runEngine } from "@/engine";
-import type { WorkloadLine } from "@/schema/workload";
+import type { Workload, WorkloadLine } from "@/schema/workload";
 import {
+  barLabel,
   capturedPct,
+  chartSummary,
+  figureSize,
+  formulas,
+  gaugeShare,
+  hasLeverSavings,
+  inputFor,
+  lineTitle,
   meterlineCase,
+  modelName,
   modelNamesFrom,
+  sourceLink,
   standing,
   verdict,
   waterfallBars,
@@ -58,16 +69,21 @@ const graded = (
   totals: { ...mixed.totals, monthlySavings },
 });
 
-test("standing: efficient is A or small stakes; otherwise savings", () => {
-  expect(standing(graded("A", 96, true, 400))).toBe("efficient");
+test("standing: four states from the letter, the stakes, and the flags", () => {
+  expect(standing(graded("A", 99, true, 12))).toBe("efficient");
+  expect(standing(graded("A", 90, true, 1500))).toBe("nearly");
+  expect(standing(graded("A", 95, true, 50))).toBe("nearly");
   expect(standing(graded("B", 80, true, 30))).toBe("small-stakes");
   expect(standing(graded("F", 9, true, 12))).toBe("small-stakes");
   expect(standing(graded("B", 80, false, 400))).toBe("savings");
 });
 
-test("verdict: one sentence per standing", () => {
-  expect(verdict(graded("A", 96, true, 400))).toBe(
+test("verdict: one sentence per state", () => {
+  expect(verdict(graded("A", 99, true, 12))).toBe(
     "Already efficient: there is nothing meaningful left to fix yourself.",
+  );
+  expect(verdict(graded("A", 90, true, 1500))).toBe(
+    "Nearly efficient: about 10% of this spend, $1,500/month, is still left to save.",
   );
   expect(verdict(graded("B", 80, true, 30))).toBe(
     "This setup could cost about 20% less, but only $30.00/month is at stake, so it is not worth your time yet.",
@@ -136,4 +152,104 @@ test("modelNamesFrom maps every model ID to its display name", () => {
   expect(Object.keys(names)).toHaveLength(engineData.snapshot.models.length);
   expect(names["gpt-4o"]).toBe("GPT-4o");
   expect(names["claude-opus-5-5"]).toBe("Claude Opus 5.5");
+});
+
+const flatTotals = (savings: Totals["savings"]): Totals => ({
+  current: 1000,
+  optimised: 1000 - Object.values(savings).reduce((x, y) => x + y, 0),
+  monthlySavings: 0,
+  annualSavings: 0,
+  meterlineSaving: 0,
+  savings,
+});
+
+test("barLabel and chartSummary: dollars, minus signs, and nothing as a dash", () => {
+  const bars = waterfallBars(
+    flatTotals({ downgrade: 300, routing: 0, caching: 100, batch: 1e-9 }),
+  );
+  expect(bars.map(barLabel)).toEqual([
+    "$1,000",
+    "−$300",
+    "—",
+    "−$100",
+    "—",
+    "$600",
+  ]);
+  expect(chartSummary(bars)).toBe(
+    "Waterfall chart of monthly spend: Current $1,000 a month, Model switch saves $300, Routing saves nothing, Caching saves $100, Batch saves nothing, Optimised $600 a month.",
+  );
+  const huge = waterfallBars({
+    ...flatTotals({ downgrade: 221.4e9, routing: 0, caching: 0, batch: 0 }),
+    current: 240e9,
+  });
+  expect(barLabel(huge[0])).toBe("$240B");
+  expect(barLabel(huge[1])).toBe("−$221.4B");
+});
+
+test("hasLeverSavings: false only when every lever shows $0", () => {
+  const zero = { downgrade: 0, routing: 1e-9, caching: 0, batch: 0 };
+  expect(hasLeverSavings(flatTotals(zero))).toBe(false);
+  expect(hasLeverSavings(flatTotals({ ...zero, batch: 0.01 }))).toBe(true);
+});
+
+test("figureSize: a font size that fits the figure in its own column", () => {
+  expect(figureSize("$19,074", 56)).toBe("min(56px, 23.04cqi)");
+  expect(figureSize("$1,000,000,000", 56)).toBe("min(56px, 11.52cqi)");
+});
+
+test("sourceLink: only a parseable https URL becomes a link", () => {
+  expect(
+    sourceLink("https://platform.claude.com/docs/en/pricing#batch"),
+  ).toEqual({ host: "platform.claude.com", rest: "/docs/en/pricing#batch" });
+  expect(sourceLink("http://example.com/a")).toBeNull();
+  expect(sourceLink("/relative/path")).toBeNull();
+  expect(sourceLink("not a url")).toBeNull();
+  expect(sourceLink("javascript:alert(1)")).toBeNull();
+});
+
+test("gaugeShare: clamped to 0…1, and a non-finite gauge counts as captured", () => {
+  expect(gaugeShare(0.55)).toBe(0.55);
+  expect(gaugeShare(-0.2)).toBe(0);
+  expect(gaugeShare(1.3)).toBe(1);
+  expect(gaugeShare(Number.NaN)).toBe(1);
+  expect(gaugeShare(Number.POSITIVE_INFINITY)).toBe(1);
+  expect(capturedPct(Number.NaN)).toBeNull();
+});
+
+test("inputFor: the workload line by ID, index first for repeated IDs", () => {
+  const a = line({ id: "a", label: "A" });
+  const b = line({ id: "b", label: "B" });
+  const workload: Workload = { lines: [a, b] };
+  expect(inputFor(workload, "b", 1)).toBe(b);
+  expect(inputFor(workload, "b", 0)).toBe(b);
+  expect(inputFor({ lines: [a, { ...a, label: "A2" }] }, "a", 1)?.label).toBe(
+    "A2",
+  );
+  expect(inputFor(workload, "zzz", 5)).toBeUndefined();
+});
+
+test("lineTitle and modelName: fall back to a line number and the model ID", () => {
+  expect(lineTitle(line({ label: "Support bot" }), 0)).toBe("Support bot");
+  expect(lineTitle(line({ label: "" }), 1)).toBe("Line 2");
+  expect(lineTitle(undefined, 2)).toBe("Line 3");
+  expect(modelName({ "gpt-4o": "GPT-4o" }, "gpt-4o")).toBe("GPT-4o");
+  expect(modelName({}, "mystery-model")).toBe("mystery-model");
+});
+
+test("formulas: each step once per report, the shared pricing split off once", () => {
+  const { shared, steps } = formulas(mixed);
+  expect(steps.map((s) => s.step)).toEqual([
+    "baseline",
+    "downgrade",
+    "routing",
+    "caching",
+    "batch",
+    "meterline",
+  ]);
+  expect(shared).toMatch(/^Cost = Σ over models/);
+  for (const s of steps) expect(s.text).not.toContain("Cost = Σ");
+  const meterline = mixed.lines[0].math.find((m) => m.step === "meterline");
+  expect(steps[5].text).toBe(meterline?.formula);
+  const baseline = mixed.lines[0].math[0].formula;
+  expect(`${steps[0].text} ${shared}`).toBe(baseline);
 });

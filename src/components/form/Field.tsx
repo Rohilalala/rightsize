@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { QUALITY_TEXT, TASK_LABELS } from "@/components/labels";
+import { QUALITY_TEXT, TASK_LABELS } from "@/schema/labels";
 import { QUALITIES, type QualityReq, TASKS } from "@/schema/workload";
 import { type ModelChoice, wholeNumber } from "./draft";
 

@@ -1,44 +1,41 @@
 import type { Totals } from "@/engine";
-import { formatUsd } from "./format";
+import { isZeroUsd } from "./format";
 import { Money } from "./Money";
-import { type Bar, waterfallBars } from "./view";
+import {
+  type Bar,
+  barLabel,
+  chartSummary,
+  hasLeverSavings,
+  isLever,
+  waterfallBars,
+} from "./view";
 
-const compact = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-  notation: "compact",
-  maximumFractionDigits: 1,
-});
-// Chart labels only: from $10M, "$12.3M", so labels never run into each other.
-const money = (v: number) =>
-  Math.abs(v) >= 1e7 ? compact.format(v) : formatUsd(v);
-const isLever = (b: Bar) => b.key !== "current" && b.key !== "optimised";
-const none = (b: Bar) => isLever(b) && formatUsd(b.value) === "$0";
-const label = (b: Bar) =>
-  none(b) ? "—" : isLever(b) ? `−${money(b.value)}` : money(b.value);
+const none = (b: Bar) => isLever(b) && isZeroUsd(b.value);
 const barFill = (b: Bar) => (isLever(b) ? "fill-accent" : "fill-ink");
 const textFill = (b: Bar) =>
   none(b) ? "fill-muted" : isLever(b) ? "fill-accent" : "fill-ink";
-const spoken = (b: Bar) =>
-  isLever(b)
-    ? `${b.label} ${none(b) ? "saves nothing" : `saves ${formatUsd(b.value)}`}`
-    : `${b.label} ${formatUsd(b.value)} a month`;
 
-// Wide screens: upright bars, value above, name below.
-const W = 800;
-const TOP = 34;
-const BASE = 262;
+// Both charts scale with their width; text is 13 units. The upright chart
+// shows from a 40rem (640 px) container, so 13 units are at least 11.6 px;
+// the sideways one is at most 360 px wide and at least 256 px (a 320 px
+// screen), so its 13 units stay between 11.1 and 15.6 px.
+const FONT = "text-[13px]";
+
+// Wide: upright bars, value above, name below.
+const W = 720;
+const TOP = 30;
+const BASE = 236;
 const SLOT = W / 6;
-const BAR = 64;
+const BAR = 60;
 
 function Columns({ bars, scale, title }: Chart) {
   const y = (v: number) => BASE - v * scale * (BASE - TOP);
   return (
     <svg
-      viewBox={`0 0 ${W} 300`}
+      viewBox={`0 0 ${W} 262`}
       role="img"
       aria-label={title}
-      className="hidden w-full sm:block"
+      className="hidden w-full @min-[40rem]:block"
     >
       <line x1={0} x2={W} y1={BASE} y2={BASE} className="stroke-control" />
       {bars.map((b, i) => {
@@ -77,17 +74,17 @@ function Columns({ bars, scale, title }: Chart) {
             )}
             <text
               x={cx}
-              y={top - 10}
+              y={top - 9}
               textAnchor="middle"
-              className={`font-mono text-[14px] tabular-nums ${textFill(b)}`}
+              className={`font-mono tabular-nums ${FONT} ${textFill(b)}`}
             >
-              {label(b)}
+              {barLabel(b)}
             </text>
             <text
               x={cx}
-              y={BASE + 24}
+              y={BASE + 20}
               textAnchor="middle"
-              className="fill-muted text-[14px]"
+              className={`fill-muted ${FONT}`}
             >
               {b.label}
             </text>
@@ -98,12 +95,12 @@ function Columns({ bars, scale, title }: Chart) {
   );
 }
 
-// Narrow screens: the same chart on its side, one row per bar, so the names
-// and values each get a full row instead of a sixth of the width.
-const MW = 340;
-const ROW = 36;
-const X0 = 98;
-const X1 = 232;
+// Narrow: the same chart on its side, one row per bar, so names and values
+// each get a full row.
+const MW = 300;
+const ROW = 34;
+const X0 = 96;
+const X1 = 190;
 const HALF = 8; // half a bar's thickness
 
 function Rows({ bars, scale, title }: Chart) {
@@ -114,7 +111,7 @@ function Rows({ bars, scale, title }: Chart) {
       viewBox={`0 0 ${MW} ${ROW * bars.length}`}
       role="img"
       aria-label={title}
-      className="w-full sm:hidden"
+      className="w-full max-w-[360px] @min-[40rem]:hidden"
     >
       <line
         x1={X0}
@@ -124,7 +121,6 @@ function Rows({ bars, scale, title }: Chart) {
         className="stroke-control"
       />
       {bars.map((b, i) => {
-        const left = x(Math.min(b.from, b.to));
         const cy = mid(i);
         return (
           <g key={b.key}>
@@ -149,23 +145,23 @@ function Rows({ bars, scale, title }: Chart) {
               />
             ) : (
               <rect
-                x={left}
+                x={x(Math.min(b.from, b.to))}
                 y={cy - HALF}
                 width={Math.max(Math.abs(x(b.from) - x(b.to)), 2)}
                 height={HALF * 2}
                 className={barFill(b)}
               />
             )}
-            <text x={0} y={cy + 5} className="fill-muted text-[13px]">
+            <text x={0} y={cy + 4.5} className={`fill-muted ${FONT}`}>
               {b.label}
             </text>
             <text
               x={MW}
-              y={cy + 5}
+              y={cy + 4.5}
               textAnchor="end"
-              className={`font-mono text-[13px] tabular-nums ${textFill(b)}`}
+              className={`font-mono tabular-nums ${FONT} ${textFill(b)}`}
             >
-              {label(b)}
+              {barLabel(b)}
             </text>
           </g>
         );
@@ -185,24 +181,32 @@ export function Waterfall({ totals }: { totals: Totals }) {
   const chart: Chart = {
     bars,
     scale: totals.current > 0 ? 1 / totals.current : 0,
-    title: `Waterfall chart of monthly spend: ${bars.map(spoken).join(", ")}.`,
+    title: chartSummary(bars),
   };
   return (
     <section
       aria-labelledby="report-waterfall"
-      className="rounded-xl border border-hairline bg-surface p-6 max-[480px]:p-4"
+      className="@container rounded-xl border border-hairline bg-surface p-6 max-[480px]:p-4"
     >
       <h2 id="report-waterfall" className="text-lg font-semibold">
         Where the savings come from
       </h2>
-      <p className="mt-1 text-sm text-muted">
-        Monthly spend, then each change in turn. Every step starts where the
-        last one ended, so no saving is counted twice.
-      </p>
-      <div className="mt-6">
-        <Columns {...chart} />
-        <Rows {...chart} />
-      </div>
+      {hasLeverSavings(totals) ? (
+        <>
+          <p className="mt-1 text-sm text-muted">
+            Monthly spend, then each change in turn. Every step starts where the
+            last one ended, so no saving is counted twice.
+          </p>
+          <div className="mt-6">
+            <Columns {...chart} />
+            <Rows {...chart} />
+          </div>
+        </>
+      ) : (
+        <p className="mt-1 text-sm text-muted">
+          No lever lowers this spend, so there is nothing to chart.
+        </p>
+      )}
       <details className="mt-4">
         <summary className="cursor-pointer py-2 text-sm font-medium">
           Chart data as a table

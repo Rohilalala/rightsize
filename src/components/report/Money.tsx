@@ -1,4 +1,4 @@
-import { formatUsd } from "./format";
+import { formatUsd, isZeroUsd } from "./format";
 
 // A dollar figure in the mono face. With `saving`, zero reads "—" ("none" to
 // screen readers); with `minus`, a saving reads "−$1,280".
@@ -8,7 +8,7 @@ export function Money(props: {
   minus?: boolean;
 }) {
   const text = formatUsd(props.value);
-  const none = (props.saving || props.minus) && text === "$0";
+  const none = (props.saving || props.minus) && isZeroUsd(props.value);
   return (
     <span className="whitespace-nowrap font-mono tabular-nums">
       {none ? (

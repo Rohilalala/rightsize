@@ -2,7 +2,8 @@ import type { EngineData } from "@/data/types";
 import type { Allocation } from "@/engine/cost";
 import type { Config, Lever, LineResult, MathStep } from "@/engine/run";
 import { ALLOWED_TIERS, modelOf, tierOf } from "@/engine/select";
-import type { WorkloadLine } from "@/schema/workload";
+import { TASK_WORDS, TIER_WORDS } from "@/schema/labels";
+import type { QualityReq, WorkloadLine } from "@/schema/workload";
 
 // Words and the math trail for a line. Every cost here comes from run.ts.
 
@@ -16,7 +17,7 @@ export interface StepNumbers {
 
 const LONG_PROMPT = 100_000; // input tokens
 export const TRADE_OFF = {
-  current: "No change.",
+  current: "Keep this model and apply the other changes.",
   sameProvider:
     "Same provider and SDK: only the model ID changes, so test quality on your own prompts first.",
   otherProvider:
@@ -31,15 +32,19 @@ const LEVER_WORDS: Record<Lever, string> = {
   batch: "batch",
 };
 const and = (xs: string[]) => new Intl.ListFormat("en").format(xs);
-const or = (xs: string[]) =>
-  new Intl.ListFormat("en", { type: "disjunction" }).format(xs);
+// What a requirement accepts, in words: "top tier", "strong or better".
+function accepts(quality: QualityReq) {
+  const tiers = ALLOWED_TIERS[quality];
+  const lowest = TIER_WORDS[tiers[tiers.length - 1]];
+  return tiers.length === 1 ? lowest : `${lowest} or better`;
+}
 
 const PRICING =
   " Cost = Σ over models of requests × share × per-request cost. Per-request list cost = (input tokens × input $/1M + output tokens × output $/1M) ÷ 1M. With batch on, the batchable share pays list × (1 − batch discount) and gets no caching. On the other requests, where caching applies, the cached prefix (input tokens × prefix share) pays hit rate × cache read $/1M + (1 − hit rate) × cache write $/1M; explicit caching is skipped if that costs more than list. Hit rate = 1 − e^(−real-time requests per month ÷ 2,592,000 × cache lifetime in seconds).";
 const FORMULA: Record<MathStep["step"], string> = {
   baseline: `Today: the current model with the batch and caching used today.${PRICING}`,
   downgrade: `Every request moves to the recommended model, batch and caching unchanged; always applied.${PRICING}`,
-  routing: `The routed share of requests moves to the routed model: the model rated tier A, B or C for the task that costs least on its own after every lever. Routing is kept only if the line ends cheaper with it, after caching and batch, than without it.${PRICING}`,
+  routing: `The routed share of requests moves to the routed model: the model rated ${TIER_WORDS.C} or better for the task that costs least on its own after every lever. Routing is kept only if the line ends cheaper with it, after caching and batch, than without it.${PRICING}`,
   caching: `Explicit caching turned on; kept only if it lowers the cost. Weighed before batch because batched requests give up caching.${PRICING}`,
   batch: `The batchable share goes through the batch API; kept only if it lowers the cost that already includes caching.${PRICING}`,
   meterline:
@@ -137,9 +142,9 @@ export function reasonFor(
   if (r.recommendedModelId !== line.modelId) {
     const rec = modelOf(r.recommendedModelId, data).name;
     const tier = tierOf(r.recommendedModelId, line.task, data);
-    return `Switch from ${cur} to ${rec}, rated tier ${tier} for ${line.task} tasks, which meets the requirement; ${saved}.`;
+    return `Switch from ${cur} to ${rec}, rated ${TIER_WORDS[tier ?? "none"]} for ${TASK_WORDS[line.task]}, which meets the requirement; ${saved}.`;
   }
-  const need = `tier ${or(ALLOWED_TIERS[line.quality])} for ${line.task} tasks`;
+  const need = `${accepts(line.quality)} for ${TASK_WORDS[line.task]}`;
   return pool.includes(line.modelId)
     ? `Keep ${cur}: it is the cheapest model rated ${need}; ${saved}.`
     : `Keep ${cur}: no model rated ${need} would cost less; ${saved}.`;
@@ -164,12 +169,14 @@ export function notesFor(
   const notes: string[] = [];
   if (kept && (cur.role === "legacy" || tier === undefined))
     notes.push(
-      `No public tier evidence exists for ${cur.name} on ${line.task} tasks; it was kept because no rated model that meets the requirement costs less.`,
+      `No public tier evidence exists for ${cur.name} on ${TASK_WORDS[line.task]}; it was kept because no rated model that meets the requirement costs less.`,
     );
   else if (kept && tier !== undefined && !allowed.includes(tier)) {
-    const rated = tier === "none" ? "not recommended" : `tier ${tier}`;
+    const need = accepts(line.quality);
+    const below =
+      allowed.length === 1 ? `the ${need}` : `the rating of ${need}`;
     notes.push(
-      `${cur.name} is rated ${rated} for ${line.task} tasks, below the tier ${or(allowed)} this line asks for. It was kept because no model that meets the requirement costs less.${hasOptions ? " The options listed for this line show the cheapest one that does." : ""}`,
+      `${cur.name} is rated ${TIER_WORDS[tier]} for ${TASK_WORDS[line.task]}, below ${below} this line asks for. It was kept because no model that meets the requirement costs less.${hasOptions ? " The options listed for this line show the cheapest one that does." : ""}`,
     );
   }
   const by = and(paid.by.map((l) => LEVER_WORDS[l]));
