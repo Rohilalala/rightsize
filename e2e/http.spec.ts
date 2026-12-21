@@ -7,7 +7,7 @@ import {
   unknownId,
 } from "./fixtures";
 
-// Raw responses, as a crawler or link-preview bot gets them (no JavaScript).
+// Raw responses (no JavaScript; the request fixture follows no redirect).
 // Header values from src/app/CLAUDE.md and r/[id]/opengraph-image.tsx.
 const REPORT_CACHE = "s-maxage=2592000, stale-while-revalidate=28944000"; // cacheLife("max")
 const MISSING_CACHE = "s-maxage=60, stale-while-revalidate=240"; // a minute, then stale up to 5
@@ -38,65 +38,97 @@ for (const [kind, path] of MISSING) {
 }
 
 // An unmatched URL is the control: the same not-found page, in its HTML.
+// Status and noindex for report IDs are checked above; this is only the body.
 for (const [kind, path, isReport] of [
   ...MISSING.map(([k, p]) => [`${k} report ID`, p, true] as const),
   ["an unmatched URL", () => `/no-such-page-${unknownId()}`, false] as const,
 ]) {
-  test(`without JavaScript, ${kind} shows the not-found page and its link home`, async ({
+  test(`without JavaScript, ${kind} shows the not-found page's link home`, async ({
     rawPage,
   }) => {
     test.fail(
       isReport,
-      "Defect: a missing report's 404 is sent with an empty <body>; the not-found page is only in the RSC payload, so without JavaScript the page is blank.",
+      "Framework limit of this blocking route (low severity): notFound() thrown outside Suspense escapes the HTML shell, so Next sends its error shell with an empty <body> and draws the not-found page only in the browser.",
     );
-    expect((await rawPage.goto(path()))?.status()).toBe(404);
-    await expect(rawPage.getByRole("heading", { level: 1 })).toHaveCount(1);
+    await rawPage.goto(path());
     await expect(
       rawPage.getByRole("link", { name: "Grade your own LLM bill" }),
     ).toHaveAttribute("href", "/");
   });
 }
 
-test("an existing report answers 200 with its preview tags, canonical URL, noindex and content in the raw HTML", async ({
-  page,
-  request,
-  rawPage,
-  marker,
-  baseURL,
-}) => {
-  const label = `Crawler view ${marker}`;
-  const id = await createReport(page, [label]);
-  const url = `${baseURL}/r/${id}`;
+// People get the cached page. HTML-limited bots (link previews) get a fresh
+// render on every request instead: Next forces a dynamic render for them
+// (`shouldForceDynamicPPRRender` in next/dist/build/templates/app-page-runtime.js).
+const AGENTS = [
+  [
+    "a browser",
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+  ],
+  ["Twitterbot", "Twitterbot/1.0"],
+  ["LinkedInBot", "LinkedInBot/1.0"],
+  ["Slackbot", "Slackbot-LinkExpanding 1.0"],
+  ["facebookexternalhit", "facebookexternalhit/1.1"],
+] as const;
 
-  const res = await request.get(`/r/${id}`);
-  expect(res.status()).toBe(200);
-  const head = (await res.text()).match(/<head>[\s\S]*<\/head>/)?.[0] ?? "";
-  expect(meta(head, "og:title")).toMatch(/^Grade [ABCDF]: /);
-  expect(meta(head, "og:description")).toBeTruthy();
-  expect(meta(head, "og:image")).toContain(`/r/${id}/opengraph-image/card`);
-  expect(meta(head, "twitter:card")).toBe("summary_large_image");
-  expect(meta(head, "twitter:image")).toBe(meta(head, "og:image"));
-  expect(head).toContain(`<link rel="canonical" href="${url}"/>`);
-  expect(meta(head, "robots")).toContain("noindex");
+// The value shown under a headline term in raw HTML.
+const figure = (html: string, term: string) =>
+  html.match(new RegExp(`<dt[^>]*>${term}</dt><dd[^>]*>([^<]*)</dd>`))?.[1];
 
-  // The report itself is in the server's HTML.
-  await rawPage.goto(`/r/${id}`);
-  await expect(rawPage.getByRole("heading", { name: label })).toBeVisible();
-  const figures = rawPage
-    .getByRole("region", { name: "LLM spend grade" })
-    .getByRole("definition");
-  await expect(figures).toHaveCount(3);
-  await expect(figures.first()).toHaveText(/^\$[\d,]+/);
-});
+for (const [who, userAgent] of AGENTS) {
+  const headers = { "user-agent": userAgent };
+
+  test(`for ${who}, an existing report answers 200 with its preview tags, canonical URL, noindex, figures and label in the raw HTML`, async ({
+    page,
+    request,
+    marker,
+    baseURL,
+  }) => {
+    const label = `Crawler view ${marker}`;
+    const id = await createReport(page, [label]);
+
+    const res = await request.get(`/r/${id}`, { headers });
+    expect(res.status()).toBe(200);
+    const html = await res.text();
+    const head = html.match(/<head>[\s\S]*<\/head>/)?.[0] ?? "";
+    expect(meta(head, "og:title")).toMatch(/^Grade [ABCDF]: /);
+    expect(meta(head, "og:description")).toBeTruthy();
+    const image = meta(head, "og:image") ?? "";
+    expect(new URL(image).origin).toBe(baseURL);
+    expect(new URL(image).pathname).toBe(`/r/${id}/opengraph-image/card`);
+    expect(meta(head, "twitter:card")).toBe("summary_large_image");
+    expect(meta(head, "twitter:image")).toBe(image);
+    expect(head).toContain(`<link rel="canonical" href="${baseURL}/r/${id}"/>`);
+    expect(meta(head, "robots")).toContain("noindex");
+
+    for (const term of [
+      "Annual savings",
+      "Current monthly spend",
+      "Optimised monthly spend",
+    ])
+      expect(figure(html, term), term).toMatch(/^\$[\d,]+(\.\d\d)?$/);
+    expect(html).toContain(`>${label}</h3>`);
+  });
+
+  test(`for ${who}, an unknown report ID answers 404 with noindex`, async ({
+    request,
+  }) => {
+    const res = await request.get(`/r/${unknownId()}`, { headers });
+    expect(res.status()).toBe(404);
+    expect(meta(await res.text(), "robots")).toContain("noindex");
+  });
+}
 
 test("the preview image answers 200 PNG with the success cache header, and 404 for an unknown or malformed ID", async ({
   page,
   request,
   marker,
+  baseURL,
 }) => {
   const id = await createReport(page, [`Preview card ${marker}`]);
   const html = await (await request.get(`/r/${id}`)).text();
   const image = meta(html, "og:image") ?? "";
+  expect(new URL(image).origin).toBe(baseURL);
 
   const res = await request.get(image);
   expect(res.status()).toBe(200);

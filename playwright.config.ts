@@ -9,6 +9,15 @@ if (!process.env.DATABASE_URL) {
   process.exit(1);
 }
 
+// Tests create and delete reports: never against a database on another host.
+const dbHost = URL.parse(process.env.DATABASE_URL)?.hostname ?? "";
+if (!["localhost", "127.0.0.1", "[::1]"].includes(dbHost)) {
+  console.error(
+    "DATABASE_URL must point at a Postgres on this machine (localhost, 127.0.0.1 or ::1), because the suite creates and deletes reports in it; see e2e/CLAUDE.md for a local one.",
+  );
+  process.exit(1);
+}
+
 const PORT = 3491;
 const DOWN_PORT = 3492;
 const site = `http://localhost:${PORT}`;
@@ -18,6 +27,7 @@ const site = `http://localhost:${PORT}`;
 // open, no email is sent, and share links point at this server.
 const env = {
   NEXT_PUBLIC_SITE_URL: site,
+  NEXT_TELEMETRY_DISABLED: "1",
   AI_GATEWAY_API_KEY: "",
   INTAKE_MODEL: "",
   UPSTASH_REDIS_REST_URL: "",
@@ -28,6 +38,9 @@ const env = {
 
 export default defineConfig({
   testDir: "e2e",
+  // Removes the build's ID, so a later plain `npm run start` cannot serve
+  // this build (its links point at :3491).
+  globalTeardown: "./e2e/teardown.ts",
   forbidOnly: !!process.env.CI,
   use: { baseURL: site, trace: "retain-on-failure" },
   projects: [

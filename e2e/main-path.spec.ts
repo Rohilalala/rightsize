@@ -10,7 +10,7 @@ import {
   test,
 } from "./fixtures";
 
-const FIGURE = /^(\$[\d,]+(\.\d\d)?|<\$0\.01|—)$/;
+const FIGURE = /^(\$[\d,]+(\.\d\d)?|<\$0\.01)$/;
 
 test("one hand-filled line opens a report with a grade letter, a score and the three headline figures", async ({
   page,
@@ -141,6 +141,9 @@ test("an invalid line is caught in the browser: its field shows the error and ta
   await expect(requests).toHaveAccessibleDescription(
     /Enter requests per month/,
   );
+  await expect(
+    line(page, 1).getByText("Enter requests per month"),
+  ).toBeVisible();
   await expect(page).toHaveURL("/");
   await expect(line(page, 1).getByLabel("Label (optional)")).toHaveValue(label);
   await expect(line(page, 1).getByLabel("Model", { exact: true })).toHaveValue(
@@ -193,8 +196,13 @@ test("the main path logs no console error or warning and no same-origin request 
   });
   page.on("pageerror", (e) => problems.push(`page error: ${e.message}`));
   page.on("requestfailed", (r) => {
-    if (ours(r.url()))
-      problems.push(`failed: ${r.url()} ${r.failure()?.errorText}`);
+    const error = r.failure()?.errorText;
+    // Ignored: an RSC or prefetch request (header `rsc` or
+    // `next-router-prefetch`) that a navigation cancelled (net::ERR_ABORTED).
+    const h = r.headers();
+    if (error === "net::ERR_ABORTED" && (h.rsc || h["next-router-prefetch"]))
+      return;
+    if (ours(r.url())) problems.push(`failed: ${r.url()} ${error}`);
   });
   page.on("response", (r) => {
     if (ours(r.url()) && r.status() >= 400)

@@ -32,10 +32,45 @@ async function blockOutside(context: BrowserContext): Promise<string[]> {
   return seen;
 }
 
+// Methods of the request fixture that send a request.
+const SEND = new Set([
+  "fetch",
+  "get",
+  "head",
+  "post",
+  "put",
+  "patch",
+  "delete",
+]);
+
 export const test = base.extend<
   { marker: string; outside: string[]; rawPage: Page },
   { sql: postgres.Sql }
 >({
+  // Raw requests reach only this machine, and see a redirect as it is
+  // (status and headers of the first response), never where it leads.
+  request: async ({ playwright, baseURL }, use) => {
+    const context = await playwright.request.newContext({
+      baseURL,
+      maxRedirects: 0,
+    });
+    await use(
+      new Proxy(context, {
+        get(target, key) {
+          const value: unknown = Reflect.get(target, key);
+          if (typeof value !== "function" || !SEND.has(String(key)))
+            return value;
+          return (url: string | { url(): string }, ...rest: unknown[]) => {
+            const href = typeof url === "string" ? url : url.url();
+            if (!LOCAL.has(new URL(href, baseURL).hostname))
+              throw new Error(`request to an outside service: ${href}`);
+            return value.call(target, url, ...rest);
+          };
+        },
+      }),
+    );
+    await context.dispose();
+  },
   sql: [
     // biome-ignore lint/correctness/noEmptyPattern: Playwright reads fixture dependencies from this pattern.
     async ({}, use) => {

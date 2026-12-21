@@ -11,7 +11,9 @@ Playwright suite against a production build (`next build` + `next start`) and a 
 - Browser: `@playwright/test` is pinned to 1.65.2 (Chromium revision 1255); `npx playwright install chromium` if it is missing.
 
 ## Debug
-- Stops at once with `DATABASE_URL is not set…`: the suite reads `DATABASE_URL` from the shell only, never from `.env.local`, so it cannot write test rows into whatever database `.env.local` points at.
+- Stops at once with `DATABASE_URL is not set…`: the suite reads `DATABASE_URL` from the shell only, never from `.env.local`, so it cannot write test rows into whatever database `.env.local` points at. `DATABASE_URL must point at a Postgres on this machine…`: its host is not `localhost`, `127.0.0.1` or `[::1]`; the suite refuses any other host.
+- `next start` says there is no production build: the suite's teardown deletes `.next/BUILD_ID` on purpose (see Landmines); run `npm run build`.
+- `next build` needs the network: `src/app/layout.tsx` loads Geist and Geist Mono through `next/font/google`, which the build downloads from fonts.googleapis.com (offline, the build fails). The browser then gets the fonts from `/_next/static/media`, never from Google.
 - `http://localhost:3491 is already used`: a server you left running (or another worktree) holds 3491 or 3492. The suite never reuses a running server: it could be an older build.
 - A failed test leaves `test-results/<test>/`: `error-context.md` (the page's accessibility snapshot) and `trace.zip` (`npx playwright show-trace <path>`).
 - Server logs print as `[WebServer]` lines. From :3492, `Report store read failed`, `Report store save failed` and `createReport failed` are expected; so is `Rate limiting is not configured` from both.
@@ -21,13 +23,14 @@ Playwright suite against a production build (`next build` + `next start`) and a 
 ## Landmines
 - The database may be shared: every report a test makes carries the `marker` fixture's token in a line label, and counts and deletes match only that token. Never count or delete all rows.
 - No test switch in app code. The servers get the no-keys setup through `webServer.env` (AI key, Upstash and Resend blanked; a variable already set wins over `.env.local`) and `NEXT_PUBLIC_SITE_URL=http://localhost:3491`, which is inlined at build time, so canonical and share URLs point at the test server.
-- The suite builds into the project's own `.next`: after `npm run test:e2e`, a plain `npm run start` serves that build, whose canonical and share links say `http://localhost:3491`. Run `npm run build` first.
-- The browser may reach only localhost: the `outside` fixture (and `rawPage`) aborts anything else and fails the test. Never click the X or LinkedIn links.
+- The suite replaces the build in this checkout's `.next` (its canonical and share links say `http://localhost:3491`) and its teardown deletes `.next/BUILD_ID`, so a later plain `npm run start` refuses to run instead of serving it. Never run the suite while another server is serving from this checkout's `.next`.
+- The browser may reach only localhost: the `outside` fixture (and `rawPage`) aborts anything else and fails the test. Never click the X or LinkedIn links. The `request` fixture is wrapped the same way (a non-local URL throws) and follows no redirect (`maxRedirects: 0`), so a status or header check sees the first response.
+- Link-preview bots (Twitterbot, LinkedInBot, Slackbot, facebookexternalhit and the rest of Next's HTML-limited list) never get the cached page: Next renders every request of theirs afresh (`shouldForceDynamicPPRRender` in `next/dist/build/templates/app-page-runtime.js`), sent `private, no-cache, no-store`. `http.spec.ts` checks the head for each; `db-down.spec.ts` shows a bot gets 500 in an outage while people get the cached page (expected failure).
 - The form is `inert` until the saved draft is read: go through `openForm` before typing, or the text is dropped.
 - `getByLabel("Model")` also matches the quality radios ("Must stay frontier"…): pass `{ exact: true }`. `getByRole("status")` also matches the sliders' readouts.
-- In macOS headless Chromium an arrow key on a closed native select opens the system menu and changes nothing; `a11y.spec.ts` types the option there (typeahead) and presses ArrowDown elsewhere.
-- The database-down server's URL uses port 9 on 127.0.0.1 as the closed port; if something listens there, `db-down.spec.ts` breaks. Its tests use a never-requested ID, so no page cached by :3491 can answer. Recovery inside one process is not tested: that database never comes back.
-- `test.fail(…)` marks a known app defect with its reason. When the defect is fixed, Playwright reports the test as failed ("expected to fail, but passed"): delete the `test.fail` line.
+- Native selects are driven by typeahead (`keyboard.type("OpenA")`) on every platform: in macOS headless Chromium an arrow key on a closed select opens the system menu and changes nothing. Arrow keys are exercised on the quality radio group instead.
+- The database-down server's URL uses port 9 on 127.0.0.1 as the closed port; if something listens there, `db-down.spec.ts` breaks. Both servers read one page cache (`.next`): the 500 test uses a never-requested ID, and the outage pair relies on :3492 serving a page :3491 cached. Recovery inside one process is not tested: that database never comes back.
+- `test.fail(…)` marks a known defect with its reason, and the test holds only the assertion expected to fail (setup and must-pass checks live in a separate test), so it cannot hide another failure. Exception until part 2: the `#save` test still creates its report inside the expected failure. When a defect is fixed, Playwright reports the test as failed ("expected to fail, but passed"): delete the `test.fail` line.
 - Locate by role, label and accessible name, never by CSS class or the home page's headline text (it changes).
 
 ## Last updated

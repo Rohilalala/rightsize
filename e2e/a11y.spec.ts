@@ -24,9 +24,17 @@ async function checkStructure(page: Page): Promise<void> {
     expect(level, `heading ${i + 1} of ${levels}`).toBeLessThanOrEqual(
       (levels[i - 1] ?? 0) + 1,
     );
+  // Open every <details> ("See the math"…) so the links inside count too;
+  // what stays hidden (the chart drawn for the other width) is not exposed.
+  await page.getByRole("main").evaluate((main) =>
+    main.querySelectorAll("details").forEach((d) => {
+      d.open = true;
+    }),
+  );
   for (const control of await page
     .getByRole("main")
-    .locator("input, select, textarea, button")
+    .locator("input, select, textarea, button, a[href]")
+    .filter({ visible: true })
     .all())
     await expect(control).toHaveAccessibleName(/\S/);
 }
@@ -40,15 +48,7 @@ async function moveTo(page: Page, target: Locator, key = "Tab") {
   throw new Error(`${key} never reached ${target}`);
 }
 
-// Picks an option of the focused native select. On macOS an arrow key opens
-// the system menu, which headless Chromium cannot drive, so there the option
-// is typed (typeahead); elsewhere ArrowDown moves to the next option.
-async function choose(page: Page, typed: string) {
-  if (process.platform === "darwin") await page.keyboard.type(typed);
-  else await page.keyboard.press("ArrowDown");
-}
-
-test("the form and a report each have one h1, no skipped heading level, and a name on every control", async ({
+test("the form and a report each have one h1, no skipped heading level, and a name on every control and link", async ({
   page,
   marker,
 }) => {
@@ -73,11 +73,13 @@ test("the main path can be completed with the keyboard alone", async ({
   await page.keyboard.type(`Keyboard ${marker}`);
   await page.keyboard.press("Tab");
   await expect(provider).toBeFocused();
-  await choose(page, "OpenA");
+  // Native selects by typeahead: in macOS headless Chromium an arrow key
+  // opens the system menu, which cannot be driven, and changes nothing.
+  await page.keyboard.type("OpenA");
   await expect(provider).toHaveValue("openai");
   await page.keyboard.press("Tab");
   await expect(model).toBeFocused();
-  await choose(page, "GPT");
+  await page.keyboard.type("GPT");
   await expect(model).toHaveValue("gpt-6.3-astra");
   await page.keyboard.press("Tab");
   await expect(requests).toBeFocused();
@@ -86,6 +88,13 @@ test("the main path can be completed with the keyboard alone", async ({
   await expect(model).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(requests).toHaveValue("50000");
+
+  // A radio group takes arrow keys.
+  await moveTo(page, l.getByRole("radio", { checked: true }));
+  await page.keyboard.press("ArrowUp");
+  await expect(
+    l.getByRole("radio", { name: /^Must stay frontier/ }),
+  ).toBeChecked();
 
   const batch = l.getByRole("checkbox", {
     name: "Already using batch pricing",

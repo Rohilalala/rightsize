@@ -10,21 +10,30 @@ const overflow = (page: Page) =>
       document.documentElement.clientWidth,
   );
 
-// Every button and link in `scope` that is shorter than a 44 px target.
-async function shortTargets(scope: Locator): Promise<string[]> {
-  const short: string[] = [];
-  for (const target of [
-    ...(await scope.getByRole("button").all()),
-    ...(await scope.getByRole("link").all()),
-  ]) {
+// Part 2: the accessible names of the buttons in the report page's own form
+// (the lead form, between the report and the share bar), once it is there.
+const REPORT_FORM_BUTTONS: string[] = [];
+
+const buttonsAndLinks = async (scope: Locator) => [
+  ...(await scope.getByRole("button").all()),
+  ...(await scope.getByRole("link").all()),
+];
+
+// Each target smaller than 44 × 44 px (text buttons pass the width easily;
+// an icon-sized one would not).
+async function small(targets: Locator[]): Promise<string[]> {
+  const found: string[] = [];
+  for (const target of targets) {
     const box = await target.boundingBox();
-    if (!box || box.height < 44)
-      short.push(`${await target.textContent()}: ${box?.height ?? "hidden"}`);
+    if (!box || box.height < 44 || box.width < 44)
+      found.push(
+        `${await target.textContent()}: ${box ? `${box.width} × ${box.height}` : "hidden"}`,
+      );
   }
-  return short;
+  return found;
 }
 
-test("the home page has no horizontal scroll and every form button is at least 44 px tall", async ({
+test("the home page has no horizontal scroll and every form button is at least 44 × 44 px", async ({
   page,
 }) => {
   await openForm(page);
@@ -34,13 +43,16 @@ test("the home page has no horizontal scroll and every form button is at least 4
     page.getByRole("button", { name: "Remove line 2" }),
   ).toBeVisible();
   expect(await overflow(page)).toBe(0);
-  expect(await shortTargets(page.locator("form"))).toEqual([]);
-  const helper = page.getByRole("button", { name: "Fill the form from this" });
-  expect((await helper.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  expect(
+    await small([
+      ...(await buttonsAndLinks(page.locator("form"))),
+      page.getByRole("button", { name: "Fill the form from this" }),
+    ]),
+  ).toEqual([]);
 });
 
 for (const count of [2, 10]) {
-  test(`a ${count}-line report has no horizontal scroll and every share-bar control is at least 44 px tall`, async ({
+  test(`a ${count}-line report has no horizontal scroll and every share-bar control is at least 44 × 44 px`, async ({
     page,
     marker,
   }) => {
@@ -58,8 +70,14 @@ for (const count of [2, 10]) {
     expect(await overflow(page)).toBe(0);
 
     const share = page.getByRole("region", { name: "Share this report" });
-    expect(await shortTargets(share)).toEqual([]);
-    const own = page.getByRole("link", { name: "Grade your own LLM bill" });
-    expect((await own.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    expect(
+      await small([
+        ...(await buttonsAndLinks(share)),
+        page.getByRole("link", { name: "Grade your own LLM bill" }),
+        ...REPORT_FORM_BUTTONS.map((name) =>
+          page.getByRole("button", { name, exact: true }),
+        ),
+      ]),
+    ).toEqual([]);
   });
 }

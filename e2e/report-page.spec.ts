@@ -16,7 +16,10 @@ test("the share bar holds the canonical URL, copies it, posts it to X and Linked
     url ?? "",
   );
   await share.getByRole("button", { name: "Copy link" }).click();
-  await expect(share.getByText("Link copied.")).toBeVisible();
+  const copied = share.getByText("Link copied.");
+  await expect(copied).toBeVisible();
+  // Announced: the message is in a polite live region.
+  await expect(copied).toHaveAttribute("aria-live", "polite");
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(url);
 
   for (const name of [/^Post on X/, /^Share on LinkedIn/]) {
