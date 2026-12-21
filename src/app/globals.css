@@ -70,12 +70,14 @@ body {
   outline-offset: 2px;
 }
 
-/* MagicBento (components/Bento.tsx) picks its column count in a script after
-   hydration: four columns while each is at least 150 px wide, else two while
-   each is at least 200 px, else one. These container rules give the grid the
-   same count from the server's first paint, so nothing moves when the script
-   runs. With one column, a tile takes its content's height instead of a
-   fixed row, and spans one row. */
+/* MagicBento's layout overrides, all in this block (`!important`: it sets
+   these as inline styles). MagicBento (components/Bento.tsx) picks its column
+   count in a script after hydration: four columns while each is at least
+   150 px wide, else two while each is at least 200 px, else one. These
+   container rules give the grid that count from the server's first paint, so
+   nothing moves when the script runs; below 412 px the summary keeps two
+   columns (see there) and the steps one, with tiles at their content's
+   height. */
 /* biome-ignore-start lint/complexity/noImportantStyles: MagicBento sets these as inline styles */
 @container bento4 (width < 636px) {
   .magic-bento {
@@ -88,13 +90,20 @@ body {
   }
 }
 @container bento4 (width < 412px) {
+  /* The report's summary on a phone: two tiles to a row (the figures, the
+     levers), the grade and the lead figure across both (marked data-wide),
+     each tile its content's height. MagicBento's own script would stack
+     every tile in one column of 200 px rows. */
   .magic-bento {
-    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     grid-auto-rows: minmax(96px, auto) !important;
   }
   .magic-bento__cell {
     grid-column: auto !important;
     grid-row: auto !important;
+  }
+  .magic-bento__cell:has([data-wide]) {
+    grid-column: span 2 !important;
   }
 }
 @container bento3 (width < 412px) {
