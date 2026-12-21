@@ -20,6 +20,8 @@ export interface SaveLeadDeps {
   store: LeadStore;
   allow: () => Promise<boolean>;
   reportExists: (id: string) => Promise<boolean>;
+  // The per-recipient and daily send limits; false or a throw means no email.
+  allowEmail: (to: string) => Promise<boolean>;
   sendEmail: (
     to: string,
     reportId: string,
@@ -35,12 +37,6 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
 // Trimmed, and an empty string becomes absent.
 const tidy = (v: unknown) =>
   typeof v === "string" ? v.trim() || undefined : v;
-
-// The local part can be case-sensitive; the domain never is.
-function normaliseEmail(email: string): string {
-  const at = email.lastIndexOf("@");
-  return email.slice(0, at + 1) + email.slice(at + 1).toLowerCase();
-}
 
 // A class-like name ("Error", "TypeError"); anything else could carry
 // submitted text, so it is logged as "Error".
@@ -75,18 +71,22 @@ export async function saveLeadWith(
     );
     if (!parsed.success) return INVALID;
     const { website: _, ...fields } = parsed.data;
-    const lead: StoredLead = { ...fields, email: normaliseEmail(fields.email) };
+    // Wholly lower-cased, so letter case cannot get around the unique index
+    // or the per-recipient limit (every common provider ignores it).
+    const lead: StoredLead = { ...fields, email: fields.email.toLowerCase() };
     // A lead always belongs to a real report; a malformed ID is never looked up.
     if (!isReportId(lead.reportId) || !(await deps.reportExists(lead.reportId)))
       return INVALID;
     // A repeat submission is stored once and emailed once.
     if ((await deps.store.save(lead)) === "exists")
       return { ok: true, emailed: false };
+    // The lead is saved; a refused limit or a failed email never turns that
+    // into an error, and the visitor is not told which happened.
     let emailed = false;
     try {
-      emailed = await deps.sendEmail(lead.email, lead.reportId, lead.kind);
+      if (await deps.allowEmail(lead.email))
+        emailed = await deps.sendEmail(lead.email, lead.reportId, lead.kind);
     } catch (e) {
-      // The lead is saved; a failed email never turns that into an error.
       console.error("Report email failed", { name: nameOf(e) });
     }
     return { ok: true, emailed };

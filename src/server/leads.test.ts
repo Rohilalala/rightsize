@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { inspect } from "node:util";
 import { DrizzleQueryError } from "drizzle-orm";
 import { PostgresError } from "postgres";
@@ -11,6 +12,7 @@ import {
   type StoredLead,
   saveLeadWith,
 } from "@/server/leads";
+import { checkEmailWith, type Limiter } from "@/server/ratelimit";
 
 // Next resolves `server-only` itself; Vitest cannot, so it is stubbed here.
 vi.mock("server-only", () => ({}));
@@ -27,6 +29,7 @@ afterEach(() => {
 
 const REPORT = "abcdefghijkl"; // a well-formed report ID that exists
 const OTHER = "zzzzzzzzzzzz"; // well-formed, but no such report
+const SECOND = "mnopqrstuvwx"; // another report that exists
 
 const input = {
   email: "ana@example.com",
@@ -58,7 +61,8 @@ function setup(over: Partial<SaveLeadDeps> = {}) {
   const deps = {
     store,
     allow: vi.fn(async () => true),
-    reportExists: vi.fn(async (id: string) => id === REPORT),
+    reportExists: vi.fn(async (id: string) => id === REPORT || id === SECOND),
+    allowEmail: vi.fn(async (_to: string) => true),
     sendEmail: vi.fn(async () => true),
     ...over,
   };
@@ -73,6 +77,7 @@ test("a refused rate limit answers rate_limited and nothing else runs", async ()
   });
   expect(deps.reportExists).not.toHaveBeenCalled();
   expect(deps.store.save).not.toHaveBeenCalled();
+  expect(deps.allowEmail).not.toHaveBeenCalled();
   expect(deps.sendEmail).not.toHaveBeenCalled();
   expect(rows).toEqual([]);
 });
@@ -154,13 +159,99 @@ test("a first submission is stored once and emailed once", async () => {
   );
 });
 
-test("the same lead again is not stored or emailed a second time", async () => {
+test("the same lead again is not stored, limited or emailed a second time", async () => {
   const { rows, deps, save } = setup();
   await save(input);
   await expect(save(input)).resolves.toEqual({ ok: true, emailed: false });
   expect(rows).toHaveLength(1);
   expect(deps.store.save).toHaveBeenCalledTimes(2);
+  expect(deps.allowEmail).toHaveBeenCalledOnce();
   expect(deps.sendEmail).toHaveBeenCalledOnce();
+});
+
+test("the email is sent only after the lead is saved and the send limits allow it", async () => {
+  const steps: string[] = [];
+  const { store } = memoryStore();
+  const { save } = setup({
+    store: {
+      save: async (lead) => {
+        steps.push("save");
+        return store.save(lead);
+      },
+    },
+    allowEmail: async (to) => {
+      steps.push(`allow ${to}`);
+      return true;
+    },
+    sendEmail: async () => {
+      steps.push("send");
+      return true;
+    },
+  });
+  await expect(save(input)).resolves.toEqual({ ok: true, emailed: true });
+  expect(steps).toEqual(["save", "allow ana@example.com", "send"]);
+});
+
+test("a refused send limit keeps the lead and sends nothing", async () => {
+  const { rows, deps, save } = setup({ allowEmail: vi.fn(async () => false) });
+  await expect(save(input)).resolves.toEqual({ ok: true, emailed: false });
+  expect(rows).toHaveLength(1);
+  expect(deps.sendEmail).not.toHaveBeenCalled();
+});
+
+test("a failing send limit keeps the lead and sends nothing", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const { rows, deps, save } = setup({
+    allowEmail: vi.fn(() => Promise.reject(new Error("redis down"))),
+  });
+  await expect(save(input)).resolves.toEqual({ ok: true, emailed: false });
+  expect(rows).toHaveLength(1);
+  expect(deps.sendEmail).not.toHaveBeenCalled();
+});
+
+test("one address in any letter case is one lead per report", async () => {
+  const { rows, deps, save } = setup();
+  await save({ ...input, email: "User@Example.com" });
+  await expect(save({ ...input, email: "user@example.COM" })).resolves.toEqual({
+    ok: true,
+    emailed: false,
+  });
+  expect(rows.map((r) => r.email)).toEqual(["user@example.com"]);
+  expect(deps.sendEmail).toHaveBeenCalledOnce();
+});
+
+test("one address in any letter case, on two reports, is one recipient key", async () => {
+  const keys: string[] = [];
+  const recorder: Limiter = {
+    limit: async (key) => {
+      keys.push(key);
+      return { success: true };
+    },
+  };
+  const ok: Limiter = { limit: async () => ({ success: true }) };
+  const spies = spyAllConsole();
+  const { rows, save } = setup({
+    allowEmail: (to) =>
+      checkEmailWith(to, { email_to: [recorder], email_all: [ok] }),
+  });
+  await save({ ...input, email: "Secret.Person@Example.COM" });
+  await save({
+    ...input,
+    email: "secret.person@example.com",
+    reportId: SECOND,
+  });
+  expect(rows).toHaveLength(2);
+  const digest = createHash("sha256")
+    .update("secret.person@example.com")
+    .digest("hex");
+  expect(keys).toEqual([`email_to:${digest}`, `email_to:${digest}`]);
+  expect(digest).toMatch(/^[0-9a-f]{64}$/);
+  expect(keys.join(" ")).not.toContain("secret.person");
+  const logged = inspect(
+    spies.map((s) => s.mock.calls),
+    { depth: null },
+  );
+  expect(logged.toLowerCase()).not.toContain("secret.person");
 });
 
 test("the same email with the other kind is a different lead", async () => {
@@ -212,7 +303,7 @@ test("an email that throws keeps the lead and still answers ok", async () => {
   expect(rows).toHaveLength(1);
 });
 
-test("surrounding spaces are trimmed and only the email's domain is lower-cased", async () => {
+test("surrounding spaces are trimmed and the whole email is lower-cased", async () => {
   const { rows, deps, save } = setup();
   await save({
     ...input,
@@ -221,12 +312,12 @@ test("surrounding spaces are trimmed and only the email's domain is lower-cased"
     role: "\tCTO ",
   });
   expect(rows[0]).toMatchObject({
-    email: "User@example.com",
+    email: "user@example.com",
     company: "Acme",
     role: "CTO",
   });
   expect(deps.sendEmail).toHaveBeenCalledWith(
-    "User@example.com",
+    "user@example.com",
     REPORT,
     "save_report",
   );
@@ -301,6 +392,18 @@ test("no log line holds the email or company when the store fails", async () => 
   expect(logged).not.toContain(EMAIL);
   expect(logged).not.toContain(COMPANY);
   expect(spies[0]).toHaveBeenCalled(); // the failure itself is logged
+});
+
+test("no log line holds the email or company when the send limit fails", async () => {
+  const spies = spyAllConsole();
+  const { save } = setup({ allowEmail: () => Promise.reject(carrying()) });
+  await save({ ...input, email: EMAIL, company: COMPANY });
+  const logged = inspect(
+    spies.map((s) => s.mock.calls),
+    { showHidden: true, depth: null },
+  );
+  expect(logged).not.toContain(EMAIL);
+  expect(logged).not.toContain(COMPANY);
 });
 
 test("no log line holds the email or company when the email fails", async () => {

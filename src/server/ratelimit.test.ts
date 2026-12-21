@@ -1,11 +1,14 @@
+import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  checkEmailWith,
   checkLimitWith,
   clientIp,
   LIMITS_BY_KIND,
   type Limiter,
   type LimitKind,
   limiterOptions,
+  recipientKey,
 } from "./ratelimit";
 
 // `server-only` is resolved by Next.js itself and is not installed as a
@@ -13,7 +16,9 @@ import {
 vi.mock("server-only", () => ({}));
 
 const IP = "1.2.3.4";
-const KINDS: LimitKind[] = ["intake", "report", "lead"];
+const IP_KINDS = ["intake", "report", "lead"] as const;
+const EMAIL_KINDS = ["email_to", "email_all"] as const;
+const KINDS: LimitKind[] = [...IP_KINDS, ...EMAIL_KINDS];
 type Result = { success: boolean };
 
 const allows = () => ({
@@ -51,7 +56,7 @@ afterEach(() => {
 
 describe("checkLimitWith", () => {
   it.each(
-    KINDS,
+    IP_KINDS,
   )("allows %s when every window allows, keyed by kind and IP", async (kind) => {
     const limiters = LIMITS_BY_KIND[kind].windows.map(allows);
     expect(await checkLimitWith(kind, IP, limiters)).toBe(true);
@@ -167,9 +172,25 @@ describe("checkLimitWith", () => {
     expect(await checkLimitWith("lead", IP, [refuses()])).toBe(false);
   });
 
+  it.each(
+    EMAIL_KINDS,
+  )("blocks %s when rate limiting is not configured", async (kind) => {
+    expect(await checkLimitWith(kind, "k", null)).toBe(false);
+  });
+
+  it.each(EMAIL_KINDS)("blocks %s when its limiter throws", async (kind) => {
+    const error = spyOnErrors();
+    expect(await checkLimitWith(kind, "k", [throws()])).toBe(false);
+    expect(error.mock.calls).toEqual([
+      ["Rate limit check failed", kind, "Error"],
+    ]);
+  });
+
   it.each([
     ["intake", false],
     ["report", true],
+    ["email_to", false],
+    ["email_all", false],
   ] as const)("gives up on a limiter that never answers after 1,500 ms: %s → %s", async (kind, expected) => {
     vi.useFakeTimers();
     const error = spyOnErrors();
@@ -214,6 +235,8 @@ describe("checkLimit with the real limiters", () => {
     await expect(checkLimit("intake", IP)).resolves.toBe(false);
     await expect(checkLimit("report", IP)).resolves.toBe(true);
     await expect(checkLimit("lead", IP)).resolves.toBe(true);
+    const { checkEmail } = await import("./ratelimit");
+    await expect(checkEmail("ana@example.com")).resolves.toBe(false);
     expect(error).not.toHaveBeenCalled();
     expect(fetchGuard).not.toHaveBeenCalled();
   });
@@ -249,8 +272,27 @@ describe("limiterOptions", () => {
 
   it("gives every kind and window its own prefix", () => {
     const prefixes = all.map((options) => options.prefix);
-    expect(prefixes).toHaveLength(4);
+    expect(prefixes).toHaveLength(6);
     expect(new Set(prefixes).size).toBe(prefixes.length);
+  });
+
+  it("gives the email kinds one daily window each, with their own prefix", () => {
+    expect(limiterOptions("email_to")).toEqual([
+      {
+        requests: 3,
+        window: "86400 s",
+        prefix: "rightsize:ratelimit:email_to:86400s",
+        timeout: 0,
+      },
+    ]);
+    expect(limiterOptions("email_all")).toEqual([
+      {
+        requests: 90,
+        window: "86400 s",
+        prefix: "rightsize:ratelimit:email_all:86400s",
+        timeout: 0,
+      },
+    ]);
   });
 
   it("turns the library's own fail-open timeout off for every limiter", () => {
@@ -292,6 +334,14 @@ describe("LIMITS_BY_KIND", () => {
         failClosed: false,
       },
       lead: { windows: [{ requests: 5, seconds: 3_600 }], failClosed: false },
+      email_to: {
+        windows: [{ requests: 3, seconds: 86_400 }],
+        failClosed: true,
+      },
+      email_all: {
+        windows: [{ requests: 90, seconds: 86_400 }],
+        failClosed: true,
+      },
     });
   });
 });
@@ -326,5 +376,83 @@ describe("clientIp", () => {
       ),
     ).toBe("198.51.100.4");
     expect(clientIp(new Headers({ "x-forwarded-for": " " }))).toBe("unknown");
+  });
+});
+
+describe("report email limits", () => {
+  const ADDRESS = "Secret.Person@Example.COM";
+  const recorder = () => {
+    const keys: string[] = [];
+    const limiter: Limiter = {
+      limit: async (key) => {
+        keys.push(key);
+        return { success: true };
+      },
+    };
+    return { keys, limiter };
+  };
+
+  it("keys a recipient by the SHA-256 hex of the trimmed, lower-cased address", () => {
+    const key = recipientKey(`  ${ADDRESS}\n`);
+    expect(key).toMatch(/^[0-9a-f]{64}$/);
+    expect(key).toBe(
+      createHash("sha256").update("secret.person@example.com").digest("hex"),
+    );
+    expect(recipientKey("secret.person@example.com")).toBe(key);
+  });
+
+  it("checks the recipient, then the daily total, never with the address", async () => {
+    const to = recorder();
+    const all = recorder();
+    expect(
+      await checkEmailWith(ADDRESS, {
+        email_to: [to.limiter],
+        email_all: [all.limiter],
+      }),
+    ).toBe(true);
+    expect(to.keys).toEqual([`email_to:${recipientKey(ADDRESS)}`]);
+    expect(all.keys).toEqual(["email_all:all"]);
+    expect([...to.keys, ...all.keys].join(" ").toLowerCase()).not.toContain(
+      "secret.person",
+    );
+  });
+
+  it("a refused recipient uses none of the daily total", async () => {
+    const all = allows();
+    expect(
+      await checkEmailWith(ADDRESS, {
+        email_to: [refuses()],
+        email_all: [all],
+      }),
+    ).toBe(false);
+    expect(all.limit).not.toHaveBeenCalled();
+  });
+
+  it("a refused daily total refuses the email", async () => {
+    expect(
+      await checkEmailWith(ADDRESS, {
+        email_to: [allows()],
+        email_all: [refuses()],
+      }),
+    ).toBe(false);
+  });
+
+  it("refuses when rate limiting is not configured", async () => {
+    expect(await checkEmailWith(ADDRESS, null)).toBe(false);
+  });
+
+  it("refuses when a limiter fails, and no log holds the address", async () => {
+    const error = spyOnErrors();
+    const failure = new Error(`ERR evalsha email_to ${ADDRESS}`);
+    const all = allows();
+    expect(
+      await checkEmailWith(ADDRESS, {
+        email_to: [rejects(failure)],
+        email_all: [all],
+      }),
+    ).toBe(false);
+    expect(all.limit).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalledOnce();
+    expect(logged(error).toLowerCase()).not.toContain("secret.person");
   });
 });

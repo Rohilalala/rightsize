@@ -6,16 +6,22 @@
  *   over 1,500 ms, the request is blocked (the manual form still works).
  * - report creation: 20 per hour. Fails OPEN (allowed) on the same problems.
  * - lead form: 5 per hour. Fails OPEN.
+ * - report emails, per recipient: 3 per day; and in total: 90 per day. Both
+ *   fail CLOSED: an email that cannot be counted is not sent (the lead is
+ *   still saved). The recipient's key is a SHA-256 digest, never the address.
  *
  * Windows are checked one after another, shortest first, and checking stops
  * at the first refusal: a request refused per minute does not use up the
  * daily budget. A request is allowed only if every window allows it.
  */
 import "server-only";
+import { createHash } from "node:crypto";
 import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
 
-export type LimitKind = "intake" | "report" | "lead";
+// Kinds keyed by the client's IP, and kinds keyed by something else.
+export type IpLimitKind = "intake" | "report" | "lead";
+export type LimitKind = IpLimitKind | "email_to" | "email_all";
 
 // Windows are listed shortest first; checkLimitWith checks them in this order.
 export const LIMITS_BY_KIND: Record<
@@ -31,6 +37,11 @@ export const LIMITS_BY_KIND: Record<
   },
   report: { windows: [{ requests: 20, seconds: 3_600 }], failClosed: false },
   lead: { windows: [{ requests: 5, seconds: 3_600 }], failClosed: false },
+  email_to: { windows: [{ requests: 3, seconds: 86_400 }], failClosed: true },
+  // Everything this service sends in a day. Below a typical free
+  // transactional-email allowance, so abuse cannot run up the plan or burn
+  // the sending domain's reputation.
+  email_all: { windows: [{ requests: 90, seconds: 86_400 }], failClosed: true },
 };
 
 export interface Limiter {
@@ -55,14 +66,16 @@ function callLimiter(
   ]).finally(() => clearTimeout(timer));
 }
 
+// `subject` is what the kind counts: the client's IP for the IP kinds, a
+// digest or a fixed string for the email kinds. It is never logged.
 export async function checkLimitWith(
   kind: LimitKind,
-  ip: string,
+  subject: string,
   limiters: Limiter[] | null,
 ): Promise<boolean> {
   const { failClosed } = LIMITS_BY_KIND[kind];
   if (!limiters) return !failClosed;
-  const key = `${kind}:${ip}`;
+  const key = `${kind}:${subject}`;
   try {
     for (const limiter of limiters) {
       const result = await callLimiter(limiter, key);
@@ -123,6 +136,8 @@ function buildRealLimiters(): Record<LimitKind, Limiter[]> | null {
       intake: build("intake"),
       report: build("report"),
       lead: build("lead"),
+      email_to: build("email_to"),
+      email_all: build("email_all"),
     };
   } catch {
     // The error text quotes the URL, password included if one was pasted.
@@ -139,11 +154,40 @@ function buildRealLimiters(): Record<LimitKind, Limiter[]> | null {
 let realLimiters: Record<LimitKind, Limiter[]> | null | undefined;
 
 export async function checkLimit(
-  kind: LimitKind,
+  kind: IpLimitKind,
   ip: string,
 ): Promise<boolean> {
   if (realLimiters === undefined) realLimiters = buildRealLimiters();
   return checkLimitWith(kind, ip, realLimiters?.[kind] ?? null);
+}
+
+// SHA-256 hex of the trimmed, lower-cased address, so neither the limiter's
+// key space nor a log ever holds an address. node:crypto: this app runs only
+// on the Node.js runtime (Cache Components does not allow a `runtime` export;
+// node_modules/next/dist/docs/app/api-reference/file-conventions/route-segment-config/runtime.md).
+export function recipientKey(to: string): string {
+  return createHash("sha256").update(to.trim().toLowerCase()).digest("hex");
+}
+
+// May a report email go to `to`? The recipient's limit first, then the daily
+// total, stopping at the first refusal, so a refused recipient uses none of
+// the total. Both fail closed.
+export async function checkEmailWith(
+  to: string,
+  limiters: Pick<Record<LimitKind, Limiter[]>, "email_to" | "email_all"> | null,
+): Promise<boolean> {
+  return (
+    (await checkLimitWith(
+      "email_to",
+      recipientKey(to),
+      limiters?.email_to ?? null,
+    )) && checkLimitWith("email_all", "all", limiters?.email_all ?? null)
+  );
+}
+
+export async function checkEmail(to: string): Promise<boolean> {
+  if (realLimiters === undefined) realLimiters = buildRealLimiters();
+  return checkEmailWith(to, realLimiters);
 }
 
 // On Vercel the platform sets x-forwarded-for and overwrites any value the

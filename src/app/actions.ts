@@ -8,7 +8,7 @@ import {
 } from "@/server/create-report";
 import { sendReportEmail, siteOrigin } from "@/server/email";
 import { leadStore, type SaveLeadResult, saveLeadWith } from "@/server/leads";
-import { checkLimit, clientIp } from "@/server/ratelimit";
+import { checkEmail, checkLimit, clientIp } from "@/server/ratelimit";
 import { getReport, newReportId, reportStore } from "@/server/reports";
 
 export async function createReport(
@@ -30,6 +30,7 @@ export async function saveLead(input: unknown): Promise<SaveLeadResult> {
     // ponytail: the report is read twice (here and in sendEmail); pass it
     // through if lead volume ever makes that matter.
     reportExists: async (id) => (await getReport(id)) !== null,
+    allowEmail: checkEmail,
     sendEmail: async (to, id, kind) => {
       const report = await getReport(id);
       // NEXT_PUBLIC_SITE_URL is inlined at build time, on the server too.
