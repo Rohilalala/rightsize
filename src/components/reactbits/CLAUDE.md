@@ -5,7 +5,7 @@ Three React Bits components, copied from the registry (TS + plain CSS variant) o
 
 ## Run / test
 - `npm run typecheck` covers them; Biome does not (excluded in `biome.json`, see Landmines).
-- Look at them in `npm run dev`: the ribbon on any report, the meter on a workload line whose model has a known context window.
+- Look at them in `npm run dev`: the ribbon on any report, the meter on a workload line whose request uses a quarter of its model's context window or more (`meterFor` in `form/draft.ts`).
 
 ## Debug
 - The meter or ribbon renders light colours: the root has lost `color-scheme: dark` (`app/globals.css`). Both stylesheets use `light-dark()`.

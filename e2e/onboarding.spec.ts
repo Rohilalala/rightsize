@@ -276,12 +276,37 @@ test("a request that does not fit a real model's context window is an error at t
   await expect(input).toHaveAccessibleDescription(
     /These requests would not fit Muse Glimmer 30B's context window of 131,072 tokens\./,
   );
-  // The meter counts the same request against the same window.
-  await expect(
-    page.getByRole("button", { name: /^Context window,/ }),
-  ).toHaveAccessibleName(
+  // The meter counts the same request against the same window, with its
+  // caption, and opens by itself over the limit.
+  const meter = page.getByRole("button", { name: /^Context window,/ });
+  await expect(meter).toHaveAccessibleName(
     "Context window, 151,000 of 131,072 tokens used, over limit",
   );
+  await expect(meter).toHaveAttribute("aria-expanded", "true");
+  await expect(
+    l.getByText(
+      "How much of Muse Glimmer 30B's context window one request uses.",
+    ),
+  ).toBeVisible();
   await expect(page).toHaveURL("/");
   expect(await reportsWith(sql, marker)).toBe(0);
+});
+
+test("an ordinary line shows no context meter: it appears only from a quarter of the model's window", async ({
+  page,
+  marker,
+}) => {
+  await openForm(page);
+  // GPT-6.3 Astra with the default 1,500 + 400 tokens: well under a quarter.
+  await fillLine(page, 1, `Ordinary ${marker}`);
+  const l = line(page, 1);
+  await expect(
+    page.getByRole("button", { name: /^Context window,/ }),
+  ).toHaveCount(0);
+  await expect(l.getByText(/one request uses\.$/)).toHaveCount(0);
+  // Past a quarter of its window it appears, closed (the owner's setting).
+  await l.getByLabel("Average input tokens per request").fill("400000");
+  const meter = page.getByRole("button", { name: /^Context window,/ });
+  await expect(meter).toBeVisible();
+  await expect(meter).toHaveAttribute("aria-expanded", "false");
 });

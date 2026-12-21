@@ -277,3 +277,25 @@ export function nextRows(
   if (alone !== null) open.add(alone);
   return { seen: ids, open };
 }
+
+// Whether a line shows the context meter, and whether it is over the limit:
+// only when it says something, at a quarter of the model's window or more
+// (counted as schema/fit.ts counts it: input alone where the window is an
+// input limit) or over a limit. Null for a model whose window is unknown.
+// An emptied token field counts as nothing.
+export const METER_FROM = 0.25;
+export function meterFor(
+  model: ModelChoice,
+  line: { inputTokens: number; outputTokens: number },
+): { over: boolean } | null {
+  const window = model.contextWindow;
+  if (window === undefined || !(window > 0)) return null;
+  const size = {
+    inputTokens: Number.isFinite(line.inputTokens) ? line.inputTokens : 0,
+    outputTokens: Number.isFinite(line.outputTokens) ? line.outputTokens : 0,
+  };
+  const over = overLimit(model, size) !== null;
+  const used =
+    size.inputTokens + (model.contextIsInputLimit ? 0 : size.outputTokens);
+  return over || used >= METER_FROM * window ? { over } : null;
+}

@@ -10,7 +10,13 @@ import {
   type TaskType,
   type WorkloadLine,
 } from "@/schema/workload";
-import { lineStatus, type ModelChoice, setField, setTask } from "./draft";
+import {
+  lineStatus,
+  type ModelChoice,
+  meterFor,
+  setField,
+  setTask,
+} from "./draft";
 import {
   aria,
   Check,
@@ -100,6 +106,7 @@ export function LineEditor(props: {
   const set = <K extends keyof WorkloadLine>(key: K, value: DraftLine[K]) =>
     onChange(setField(line, key, value));
 
+  const meter = model ? meterFor(model, line) : null;
   const caching = model?.caching ?? "explicit";
   const noBatch = model !== undefined && !model.batch;
 
@@ -262,16 +269,27 @@ export function LineEditor(props: {
             />
           ))}
 
-          {model?.contextWindow !== undefined && model.contextWindow > 0 && (
-            // The owner's configuration; the two colours are the theme's
+          {model?.contextWindow !== undefined && meter && (
+            // Only when a request uses a quarter of the window or more, or is
+            // over a limit (meterFor in draft.ts); below that it is not
+            // rendered, so its chunk and `motion` are never fetched. The
+            // owner's configuration, except that over the limit it opens, so
+            // the breakdown sits beside the error (the key remounts it when
+            // the line crosses the limit). The two colours are the theme's
             // surface (#19191b) and ink (#fafafa). Left-aligned in the card.
             <div className="sm:col-span-2">
+              <p className="mb-1.5 text-[13px] text-muted">
+                How much of {model.name}'s{" "}
+                {model.contextIsInputLimit ? "input limit" : "context window"}{" "}
+                one request uses.
+              </p>
               <ContextMeter
+                key={meter.over ? "over" : "within"}
                 title="Context window"
                 limit={model.contextWindow}
                 items={contextItems(line, model)}
                 segments={48}
-                defaultOpen={false}
+                defaultOpen={meter.over}
                 showRemaining={true}
                 surfaceColor="var(--color-surface)"
                 color="var(--color-ink)"

@@ -10,6 +10,8 @@ import {
   emptyLine,
   formErrors,
   lineStatus,
+  type ModelChoice,
+  meterFor,
   modelChoices,
   newId,
   nextRows,
@@ -362,5 +364,53 @@ describe("the form's fit check and the engine's", () => {
         );
       }
     }
+  });
+});
+
+describe("meterFor: the context meter shows only when it says something", () => {
+  const model = (limits: Partial<ModelChoice>): ModelChoice => ({
+    ...modelChoices(snapshot)[0],
+    contextWindow: undefined,
+    maxInputTokens: undefined,
+    contextIsInputLimit: undefined,
+    ...limits,
+  });
+  const at = (inputTokens: number, outputTokens: number) => ({
+    inputTokens,
+    outputTokens,
+  });
+
+  it("hides it below a quarter of the window, shows it from exactly a quarter", () => {
+    const m = model({ contextWindow: 1_000 });
+    expect(meterFor(m, at(200, 49))).toBeNull();
+    expect(meterFor(m, at(200, 50))).toEqual({ over: false });
+    expect(meterFor(m, at(900, 100))).toEqual({ over: false });
+  });
+
+  it("shows it, marked over, past the window or a published input cap", () => {
+    expect(meterFor(model({ contextWindow: 1_000 }), at(900, 101))).toEqual({
+      over: true,
+    });
+    expect(
+      meterFor(
+        model({ contextWindow: 1_000_000, maxInputTokens: 922_000 }),
+        at(922_001, 0),
+      ),
+    ).toEqual({ over: true });
+  });
+
+  it("counts input alone where the window is an input limit", () => {
+    const m = model({ contextWindow: 1_000, contextIsInputLimit: true });
+    expect(meterFor(m, at(249, 5_000))).toBeNull();
+    expect(meterFor(m, at(250, 0))).toEqual({ over: false });
+  });
+
+  it("never shows it for a model whose window is unknown, and counts an emptied field as nothing", () => {
+    expect(meterFor(model({}), at(10_000_000, 0))).toBeNull();
+    expect(
+      meterFor(model({ contextWindow: 1_000 }), at(Number.NaN, 300)),
+    ).toEqual({
+      over: false,
+    });
   });
 });
