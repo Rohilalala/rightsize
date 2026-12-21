@@ -1,0 +1,101 @@
+import { readFileSync } from "node:fs";
+import { expect, test } from "vitest";
+import { engineData } from "@/data";
+import { TASKS } from "@/schema/workload";
+import { modelTiersMd, money, pricingSourcesMd } from "./gen-docs";
+
+// `npm run gen:docs` runs this file with `-u`, which rewrites the two root
+// files; a plain `npm test` fails if either differs from what the data gives.
+
+const template = readFileSync(
+  new URL("templates/model-tiers.md", import.meta.url),
+  "utf8",
+);
+const pricing = pricingSourcesMd(engineData);
+const tiers = modelTiersMd(engineData, template);
+
+test("money: a dollar sign, at least two decimals, no trailing zeros beyond", () => {
+  expect(money(2)).toBe("$2.00");
+  expect(money(0.1)).toBe("$0.10");
+  expect(money(12.5)).toBe("$12.50");
+  expect(money(0.025)).toBe("$0.025");
+  expect(money(0.0125)).toBe("$0.0125");
+});
+
+const MODEL_LINE =
+  /^- .+: input \$[\d.]+ \/ output \$[\d.]+ per 1M tokens — https:\/\/\S+ — checked \d{4}-\d{2}-\d{2}$/;
+
+test("PRICING_SOURCES.md has one model line per snapshot model, in the fixed shape", () => {
+  const lines = pricing.split("\n").filter((l) => MODEL_LINE.test(l));
+  expect(lines).toHaveLength(engineData.snapshot.models.length);
+  for (const m of engineData.snapshot.models) {
+    const mine = lines.filter((l) => l.includes(`\`${m.id}\``));
+    expect(mine, m.id).toHaveLength(1);
+    expect(mine[0]).toContain(
+      `: input ${money(m.inputPerM)} / output ${money(m.outputPerM)} per 1M tokens`,
+    );
+    expect(mine[0].split(" — ").slice(-2)).toEqual([
+      m.sourceUrl,
+      `checked ${m.checkedOn}`,
+    ]);
+  }
+});
+
+test("PRICING_SOURCES.md has the six provider headings in order, then Assumptions", () => {
+  expect(pricing.match(/^## .+$/gm)).toEqual([
+    "## OpenAI",
+    "## Anthropic",
+    "## Google",
+    "## Mistral",
+    "## DeepSeek",
+    "## Open-weight (hosted on Together)",
+    "## Assumptions",
+  ]);
+});
+
+// A tier row starts with the model cell, "Name (`id`)", then the tier.
+const TIER_ROW = /^\| [^|]+ \(`[^`]+`\) \| (A|B|C|Not recommended) \|/;
+
+test("MODEL_TIERS.md has one row per tier entry, task by task in data order", () => {
+  const rows = tiers.split("\n").filter((l) => TIER_ROW.test(l));
+  const entries = TASKS.flatMap((task) =>
+    engineData.tiers.filter((t) => t.task === task),
+  );
+  expect(rows).toHaveLength(120);
+  entries.forEach((t, i) => {
+    const at = `${t.modelId} ${t.task}`;
+    expect(rows[i], at).toContain(`\`${t.modelId}\``);
+    expect(rows[i], at).toContain(
+      `| ${t.tier === "none" ? "Not recommended" : t.tier} |`,
+    );
+    expect(rows[i], at).toContain(t.note?.replaceAll("|", "\\|"));
+  });
+});
+
+test("MODEL_TIERS.md leaves no placeholder unfilled", () => {
+  expect(tiers).not.toContain("{{");
+});
+
+test("a | in a note is escaped so it cannot split the table row", () => {
+  const [first] = engineData.tiers;
+  const md = modelTiersMd(
+    { ...engineData, tiers: [{ ...first, note: "a | b" }] },
+    template,
+  );
+  expect(md).toContain("a \\| b");
+});
+
+test("both files end with one newline and have no trailing whitespace", () => {
+  for (const text of [pricing, tiers]) {
+    expect(text).toMatch(/[^\n]\n$/);
+    expect(text).not.toMatch(/[ \t]$/m);
+  }
+});
+
+test("PRICING_SOURCES.md matches the data", async () => {
+  await expect(pricing).toMatchFileSnapshot("../PRICING_SOURCES.md");
+});
+
+test("MODEL_TIERS.md matches the data and the template", async () => {
+  await expect(tiers).toMatchFileSnapshot("../MODEL_TIERS.md");
+});
