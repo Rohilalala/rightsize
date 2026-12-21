@@ -18,7 +18,19 @@ const models = modelChoices(snapshot);
 
 const REPO = "https://github.com/Rohilalala/rightsize/blob/main";
 
-export const metadata: Metadata = { title: TITLE, description: SUBHEADLINE };
+// The root layout's metadataBase makes the relative og:url absolute.
+export const metadata: Metadata = {
+  title: TITLE,
+  description: SUBHEADLINE,
+  openGraph: {
+    title: HEADLINE,
+    description: SUBHEADLINE,
+    url: "/",
+    siteName: "Rightsize",
+    type: "website",
+  },
+  twitter: { card: "summary", title: HEADLINE, description: SUBHEADLINE },
+};
 
 const h2 = "text-lg font-semibold";
 const card = "rounded-xl border border-hairline bg-surface p-6 max-[480px]:p-4";

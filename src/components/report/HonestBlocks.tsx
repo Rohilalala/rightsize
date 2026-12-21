@@ -104,7 +104,7 @@ export function MeterlineBlock(props: {
       </p>
       <a
         href={`#${props.idPrefix}-save`}
-        className="mt-4 inline-flex min-h-11 items-center justify-center rounded-lg bg-accent px-5 text-center text-sm font-medium text-white transition-colors duration-150 hover:bg-accent-hover motion-reduce:transition-none"
+        className="mt-4 inline-flex min-h-11 items-center justify-center rounded-lg bg-accent px-5 text-center text-sm font-medium text-white transition-[color,background-color] duration-150 hover:bg-accent-hover motion-reduce:transition-none"
       >
         Book a call with Meterline
       </a>

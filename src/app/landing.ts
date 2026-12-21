@@ -49,7 +49,7 @@ export const FAQ: { q: string; a: string[] }[] = [
       "The form saves itself in your browser's local storage, so a reload keeps your work. Nothing leaves your browser until you press Calculate or “Fill the form from this”.",
       "Calculate sends the workload to our server, which recalculates it and stores the workload and its result under a random 12-character ID. That ID is your report's link: anyone who has it can open the report and see your line labels, models, volumes, token counts and savings. The report is not listed anywhere, asks search engines not to index it, and has no expiry date or delete button.",
       "“Fill the form from this” sends your description once, through Vercel's AI Gateway, to a language model that turns it into form fields. Our server does not save the description.",
-      "If you choose to give an email after seeing your report, it is kept in a separate table that the public report never reads.",
+      "The form under your report keeps your email, any company, role and monthly spend you choose to add, and whether you asked for a call, in a table the public report never reads. Each request gets at most one email with your report's link, sent through our email provider, Resend, and nothing else: a request to hear when prices drop is stored, but no price-change emails are sent. To cap emails per address, a hashed form of your address is kept as a rate-limit key for up to about two days.",
       "There is no account. To stop abuse, your IP address is the key for rate-limit counters, which expire within about two days.",
     ],
   },
@@ -67,7 +67,7 @@ export const FAQ: { q: string; a: string[] }[] = [
     q: "It's free. What's the catch?",
     a: [
       "Rightsize is free because it is how Meterline finds customers. Meterline sells discounted committed LLM capacity and a routing gateway.",
-      "When a report finds more than $1,000 a month to save, or committed capacity alone would save that much, it shows Meterline prominently with an offer of a call. Otherwise Meterline gets one quiet line.",
+      "When a report finds more than $1,000 a month to save, or committed capacity alone would save that much, it shows Meterline prominently, with a “Book a call with Meterline” button that leads to the email form under the report, where you can ask for the call. Otherwise Meterline gets one quiet line and no button.",
       "The grade and the headline savings never include Meterline. Its discount is a separate line, assumed to be a flat 20% off list price. If your setup is already efficient, the report says so.",
     ],
   },

@@ -109,7 +109,7 @@ export function DescribeBox(props: {
       className="rounded-xl border border-hairline bg-surface p-6"
     >
       <label htmlFor={`${id}-text`} className="block text-sm font-medium">
-        Or describe your workload in your own words
+        Describe your workload in your own words (optional)
       </label>
       <textarea
         id={`${id}-text`}

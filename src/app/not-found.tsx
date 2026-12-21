@@ -11,7 +11,7 @@ export default function NotFound() {
       <p className="mt-3 text-muted">The link may be mistyped or incomplete.</p>
       <Link
         href="/"
-        className="mt-8 inline-flex min-h-11 items-center justify-center rounded-lg bg-accent px-5 font-medium text-white transition-colors duration-150 hover:bg-accent-hover motion-reduce:transition-none"
+        className="mt-8 inline-flex min-h-11 items-center justify-center rounded-lg bg-accent px-5 font-medium text-white transition-[color,background-color] duration-150 hover:bg-accent-hover motion-reduce:transition-none"
       >
         Grade your own LLM bill
       </Link>
