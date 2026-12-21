@@ -9,7 +9,14 @@ import {
   LIMITS,
   type Workload,
 } from "@/schema/workload";
-import { emptyLine, formErrors, type ModelChoice, toWorkload } from "./draft";
+import {
+  emptyLine,
+  formErrors,
+  type ModelChoice,
+  nextRows,
+  type Rows,
+  toWorkload,
+} from "./draft";
 import { LineEditor } from "./LineEditor";
 
 export const button =
@@ -50,42 +57,27 @@ export function WorkloadForm(props: {
     line.inferred.length > 0 ||
     (props.filled?.has(line.id) ?? false);
 
-  // Rows seen so far and the open ones. A line seen for the first time (the
-  // saved draft arriving, lines the helper added) gets its opening rule here,
-  // during render, so it never shows closed first.
-  const [rows, setRows] = useState(() => ({
-    seen: new Set(draft.lines.map((l) => l.id)) as ReadonlySet<string>,
-    open: new Set(
-      draft.lines.filter(opensWhenSeen).map((l) => l.id),
-    ) as ReadonlySet<string>,
-  }));
-  const unseen = draft.lines.filter((l) => !rows.seen.has(l.id));
-  // A line left alone (the others removed) is open, and stays open in its own
-  // right, so adding a line or using the helper later never closes it.
-  const alone =
-    draft.lines.length === 1 && !rows.open.has(draft.lines[0].id)
-      ? draft.lines[0].id
-      : null;
-  if (unseen.length === 0 && alone)
-    setRows({ ...rows, open: new Set([...rows.open, alone]) });
-  if (unseen.length > 0)
-    setRows({
-      seen: new Set([...rows.seen, ...unseen.map((l) => l.id)]),
-      open: new Set([
-        ...rows.open,
-        ...draft.lines
-          .filter((l, i) => !rows.seen.has(l.id) && opensWhenSeen(l, i))
-          .map((l) => l.id),
-      ]),
-    });
+  // Rows seen so far and the open ones (`nextRows` in draft.ts). A line seen
+  // for the first time (the saved draft arriving, lines the helper added)
+  // gets its opening rule here, during render, so it never shows closed
+  // first; removed lines are forgotten.
+  const [rows, setRows] = useState<Rows>(
+    () =>
+      nextRows(
+        { seen: new Set(), open: new Set() },
+        draft.lines,
+        opensWhenSeen,
+      ) ?? { seen: new Set(), open: new Set() },
+  );
+  const next = nextRows(rows, draft.lines, opensWhenSeen);
+  if (next) setRows(next);
   const setOpen = (ids: string[], open: boolean) =>
     setRows((r) => {
       const next = new Set(r.open);
       for (const id of ids) open ? next.add(id) : next.delete(id);
       return { ...r, open: next };
     });
-  const isOpen = (line: DraftLine) =>
-    rows.open.has(line.id) || line.id === alone;
+  const isOpen = (line: DraftLine) => (next ?? rows).open.has(line.id);
 
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();

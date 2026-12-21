@@ -239,3 +239,33 @@ export function lineStatus(
     };
   return { kind: "ready", text: "Ready" };
 }
+
+// Which rows of the workload step are open: view state, never saved. From
+// the last state and the lines now, the next state, or null when nothing
+// changes: a line seen for the first time opens if `opens` says so, a line
+// left alone opens (and stays open in its own right), and removed lines are
+// forgotten. Only the visitor closes a row.
+export interface Rows {
+  seen: ReadonlySet<string>;
+  open: ReadonlySet<string>;
+}
+export function nextRows(
+  rows: Rows,
+  lines: DraftLine[],
+  opens: (line: DraftLine, index: number) => boolean,
+): Rows | null {
+  const ids = new Set(lines.map((l) => l.id));
+  const alone = lines.length === 1 ? lines[0].id : null;
+  const unseen = lines.some((l) => !rows.seen.has(l.id));
+  const stale =
+    [...rows.seen].some((id) => !ids.has(id)) ||
+    [...rows.open].some((id) => !ids.has(id));
+  if (!unseen && !stale && (alone === null || rows.open.has(alone)))
+    return null;
+  const open = new Set([...rows.open].filter((id) => ids.has(id)));
+  lines.forEach((l, i) => {
+    if (!rows.seen.has(l.id) && opens(l, i)) open.add(l.id);
+  });
+  if (alone !== null) open.add(alone);
+  return { seen: ids, open };
+}

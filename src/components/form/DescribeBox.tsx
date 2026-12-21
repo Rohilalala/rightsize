@@ -37,6 +37,7 @@ export function DescribeBox(props: {
   const [open, setOpen] = useState(false);
   const request = useRef<AbortController | null>(null);
   const filledRef = useRef<HTMLParagraphElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
   // The answer arrives seconds later; fill the form as it is then, not as it
   // was when the button was pressed.
   const onFill = useRef(props.onFill);
@@ -104,7 +105,22 @@ export function DescribeBox(props: {
     filledRef.current?.focus();
   }
 
-  const locked = open && (pending || failure !== undefined || filled !== "");
+  // Locked only while reading: closing then would hide the live region
+  // before the answer is announced. After an answer, Close dismisses it.
+  const locked = open && pending;
+  function toggle() {
+    if (locked) return;
+    if (!open) return setOpen(true);
+    // The message has been announced (and a success focused); closing
+    // dismisses it, so reopening shows only the typed text.
+    flushSync(() => {
+      setOpen(false);
+      setFailure(undefined);
+      setFilled("");
+    });
+    // Focus may have been on the message, now hidden: keep it on the toggle.
+    toggleRef.current?.focus();
+  }
   const length = text?.length ?? 0;
   const over = length > MAX_DESCRIPTION;
   return (
@@ -120,21 +136,27 @@ export function DescribeBox(props: {
           Describe your workload in your own words (optional)
         </label>
         <button
+          ref={toggleRef}
           type="button"
           aria-expanded={open}
           aria-controls={`${id}-body`}
-          // Not while reading or while a message shows: closing would hide
-          // the live region and the focused result.
           aria-disabled={locked || undefined}
-          onClick={() => {
-            if (!locked) setOpen(!open);
-          }}
+          aria-describedby={locked ? `${id}-wait` : undefined}
+          onClick={toggle}
           className={`min-h-11 min-w-16 shrink-0 rounded-full px-4 text-center text-sm font-name tracking-name transition-[color,background-color] duration-150 motion-reduce:transition-none ${secondary}`}
         >
           {open ? "Close" : "Open"}
           <span className="sr-only"> the description box</span>
         </button>
       </div>
+      {locked && (
+        <p
+          id={`${id}-wait`}
+          className="-mt-1 pb-2 text-right text-[13px] text-muted"
+        >
+          Wait for the AI helper to finish.
+        </p>
+      )}
       {/* Closed, everything below is `hidden`: out of the tab order and away
           from assistive technology. Messages only follow the button in here. */}
       <div id={`${id}-body`} hidden={!open}>

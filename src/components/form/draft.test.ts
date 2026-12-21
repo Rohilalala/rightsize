@@ -10,6 +10,7 @@ import {
   lineStatus,
   modelChoices,
   newId,
+  nextRows,
   setField,
   setTask,
   toWorkload,
@@ -284,5 +285,41 @@ describe("lineStatus", () => {
       kind: "ready",
       text: "Ready",
     });
+  });
+});
+
+describe("nextRows", () => {
+  const a = { ...emptyLine("a") };
+  const b = { ...emptyLine("b") };
+  const c = { ...emptyLine("c") };
+  const none = () => false;
+  const state = (seen: string[], open: string[]) => ({
+    seen: new Set(seen),
+    open: new Set(open),
+  });
+
+  it("opens a line seen for the first time when its rule says so", () => {
+    const next = nextRows(state(["a"], []), [a, b], (l) => l.id === "b");
+    expect(next).toEqual(state(["a", "b"], ["b"]));
+  });
+
+  it("opens a line left alone, and keeps it open in its own right", () => {
+    const alone = nextRows(state(["a", "b"], []), [a], none);
+    expect(alone).toEqual(state(["a"], ["a"]));
+    // Another line arrives: the first stays open.
+    expect(nextRows(state(["a"], ["a"]), [a, c], none)).toEqual(
+      state(["a", "c"], ["a"]),
+    );
+  });
+
+  it("forgets removed lines", () => {
+    expect(nextRows(state(["a", "b", "c"], ["b", "c"]), [a, c], none)).toEqual(
+      state(["a", "c"], ["c"]),
+    );
+  });
+
+  it("returns null when nothing changes, so the form does not re-render for it", () => {
+    expect(nextRows(state(["a", "b"], ["b"]), [a, b], none)).toBeNull();
+    expect(nextRows(state(["a"], ["a"]), [a], none)).toBeNull();
   });
 });

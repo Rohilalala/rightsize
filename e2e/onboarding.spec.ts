@@ -138,7 +138,7 @@ test("a line left alone opens and stays open when another line is added", async 
   await expect(label).toHaveValue(`Alone ${marker}`);
 });
 
-test("the helper's row cannot close while it reads or while it shows its answer", async ({
+test("the helper's row is locked only while it reads, says why, and closes after an answer or a failure with focus on its toggle", async ({
   page,
 }) => {
   let answer: () => void = () => {};
@@ -155,19 +155,90 @@ test("the helper's row cannot close while it reads or while it shows its answer"
   await text.fill("A support bot.");
   await page.getByRole("button", { name: "Fill the form from this" }).click();
 
+  // Reading: Close is unavailable and says why.
   const close = page.getByRole("button", { name: "Close the description box" });
   await expect(close).toHaveAttribute("aria-disabled", "true");
+  await expect(close).toHaveAccessibleDescription(
+    "Wait for the AI helper to finish.",
+  );
   // aria-disabled, so Playwright would not click it: press it as a keyboard
   // user can.
   await close.press("Enter");
   await expect(text).toBeVisible();
 
+  // An answer (here a failure) is showing: Close works, dismisses it, and
+  // leaves focus on the toggle.
   answer();
   const status = page.getByRole("status").filter({ hasText: "AI helper" });
   await expect(status).toHaveText(
     "The AI helper is switched off right now. The form below works without it.",
   );
-  await expect(close).toHaveAttribute("aria-disabled", "true");
-  await close.press("Enter");
-  await expect(status).toBeVisible();
+  await expect(close).not.toHaveAttribute("aria-disabled", "true");
+  await close.click();
+  await expect(text).toBeHidden();
+  const reopen = page.getByRole("button", { name: "Open the description box" });
+  await expect(reopen).toBeFocused();
+
+  // Reopened: the typed text, no stale message.
+  await reopen.click();
+  await expect(text).toHaveValue("A support bot.");
+  await expect(
+    page.getByRole("status").filter({ hasText: "AI helper" }),
+  ).toHaveCount(0);
+
+  // The browser's own "empty" failure closes the same way.
+  await text.fill("");
+  await page.getByRole("button", { name: "Fill the form from this" }).click();
+  await expect(
+    page.getByText("Type a description first, or fill the form below."),
+  ).toBeVisible();
+  await close.click();
+  await expect(text).toBeHidden();
+  await expect(reopen).toBeFocused();
+});
+
+test("closing the helper after it fills the form keeps focus on its toggle", async ({
+  page,
+}) => {
+  await page.route("**/api/intake", (route) =>
+    route.fulfill({
+      json: {
+        ok: true,
+        lines: [
+          {
+            id: randomUUID(),
+            label: "Bot",
+            modelId: "gpt-6.3-astra",
+            requestsPerMonth: 40_000,
+            task: "chat",
+            quality: "good_enough",
+            inputTokens: 1_500,
+            outputTokens: 400,
+            cachedPrefixShare: 0,
+            batchableShare: 0,
+            usesCaching: false,
+            usesBatch: false,
+            inferred: [],
+          },
+        ],
+      },
+    }),
+  );
+  await openForm(page);
+  await page.getByRole("button", { name: "Open the description box" }).click();
+  await page
+    .getByRole("textbox", { name: /describe your workload/i })
+    .fill("A support bot.");
+  await page.getByRole("button", { name: "Fill the form from this" }).click();
+  const filled = page.getByText(/^Found 1 line\./);
+  await expect(filled).toBeFocused();
+  // Close activated while the message keeps focus (as a screen reader can
+  // activate a control without moving focus to it).
+  await page
+    .getByRole("button", { name: "Close the description box" })
+    .dispatchEvent("click");
+  await expect(
+    page.getByRole("button", { name: "Open the description box" }),
+  ).toBeFocused();
+  await expect(filled).toBeHidden();
 });
