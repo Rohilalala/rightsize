@@ -38,7 +38,11 @@ export function HeroDemo(props: {
   const root = useRef<HTMLElement>(null);
   const [step, setStep] = useState(0);
   const [paused, setPaused] = useState(false);
-  const [held, setHeld] = useState(false);
+  // Held while either is true: a mouse passing over must not restart it under
+  // someone using the keyboard inside.
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const held = hovered || focused;
   const [seen, setSeen] = useState(true);
   useEffect(() => {
     const el = root.current;
@@ -75,10 +79,10 @@ export function HeroDemo(props: {
     <section
       ref={root}
       aria-label={w.caption}
-      onPointerEnter={(e) => e.pointerType === "mouse" && setHeld(true)}
-      onPointerLeave={() => setHeld(false)}
-      onFocus={() => setHeld(true)}
-      onBlur={() => setHeld(false)}
+      onPointerEnter={(e) => e.pointerType === "mouse" && setHovered(true)}
+      onPointerLeave={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
       style={
         {
           "--dwell": `${DWELL_MS}ms`,
