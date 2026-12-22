@@ -1790,7 +1790,11 @@ describe("a batch in use can give way to caching (real data)", () => {
       engineData,
     );
     expect(r.recommendedModelId).toBe("gpt-6-luna");
-    expect(r.notes).toContain(keep("OpenAI"));
+    // Luna caches by itself: there is nothing to turn on.
+    expect(r.notes).toContain(
+      "Keep your batch and check its cache hits: GPT-6 Luna caches repeated text automatically. OpenAI says cache prices also apply inside a batch but does not guarantee the hits. This figure is what these requests cost with caching in real time, so if the hits are poor, send them that way instead.",
+    );
+    expect(r.notes.join(" ")).not.toContain("Turn caching on");
   });
 
   it("never names the provider of a routed share", () => {

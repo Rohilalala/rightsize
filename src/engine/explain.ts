@@ -79,12 +79,17 @@ export function batchCacheProvider(m: ModelPrice): string | undefined {
     : undefined;
 }
 // The note for a plan priced in real time on a line that batches today. Where
-// the batch can keep its cache prices, stopping it would be the wrong advice:
-// the real-time figure stands as a ceiling.
-function batchNote(keepWith: string | undefined): string {
-  return keepWith === undefined
-    ? "This plan stops the batch you run today: with caching on, sending these requests in real time costs less than batching them without it."
-    : `Turn caching on, keep your batch, and check its cache hits. ${keepWith} says cache prices also apply inside a batch but does not guarantee the hits. This figure is what these requests cost with caching in real time, so if the hits are poor, send them that way instead.`;
+// `m`'s batch can keep its cache prices, stopping it would be the wrong advice:
+// keep the batch and watch the hits. A model that caches by itself has nothing
+// to turn on.
+function batchNote(m: ModelPrice, keepWith: string | undefined): string {
+  if (keepWith === undefined)
+    return "This plan stops the batch you run today: with caching on, sending these requests in real time costs less than batching them without it.";
+  const todo =
+    m.caching.kind === "automatic"
+      ? `Keep your batch and check its cache hits: ${m.name} caches repeated text automatically.`
+      : "Turn caching on, keep your batch, and check its cache hits.";
+  return `${todo} ${keepWith} says cache prices also apply inside a batch but does not guarantee the hits. This figure is what these requests cost with caching in real time, so if the hits are poor, send them that way instead.`;
 }
 // What a requirement accepts, in words: "top tier", "strong or better".
 function accepts(quality: QualityReq) {
@@ -333,7 +338,7 @@ export function notesFor(
       `${modelOf(newer.modelId, data).name}, the newer version of ${cur.name}, would cost ${formatUsd(newer.cost)} a month, but we rate it ${TIER_WORDS[rating]} for ${TASK_WORDS[line.task]}, below ${bar} this line asks for.`,
     );
   }
-  if (realTime) notes.push(batchNote(realTime.keepWith));
+  if (realTime) notes.push(batchNote(rec, realTime.keepWith));
   if (line.usesBatch && line.batchableShare > 0 && rec.batchDiscount === null)
     notes.push(
       `${rec.name} has no batch API, so these requests would run in real time.`,
