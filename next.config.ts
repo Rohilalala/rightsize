@@ -11,6 +11,9 @@ const nextConfig: NextConfig = {
   // (next-config-js/serverActions.md).
   experimental: { serverActions: { bodySizeLimit: "64kb" } },
   poweredByHeader: false,
+  // next/image is not used, yet /_next/image would still resize a report's
+  // preview image to any allowed width, with no rate limit.
+  images: { unoptimized: true },
   headers: async () => [
     {
       source: "/:path*",

@@ -159,6 +159,11 @@ test("the preview image answers 200 PNG with the success cache header, and 404 f
   expect(res.headers()["cache-control"]).toBe(CARD_CACHE);
   expect((await res.body()).subarray(1, 4).toString()).toBe("PNG");
 
+  // Next's image endpoint would make and keep a new file for every width.
+  const source = encodeURIComponent(new URL(image).pathname);
+  const resized = await request.get(`/_next/image?url=${source}&w=640&q=75`);
+  expect(resized.status()).toBe(404);
+
   for (const other of [unknownId(), "not-an-id"]) {
     const missing = await request.get(`/r/${other}/opengraph-image/card`);
     expect(missing.status(), other).toBe(404);
