@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, type MouseEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { secondary } from "@/components/control";
 import { RollLabel } from "@/components/motion/RollLabel";
@@ -22,6 +22,10 @@ import { LineEditor } from "./LineEditor";
 
 export const button =
   "min-h-11 rounded-full px-5 text-center font-name tracking-name transition-[color,background-color] duration-150 motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50";
+
+// A field shows its error when it is left, which pushes the buttons down: a
+// press on one keeps focus in the field, so the click lands where it was aimed.
+export const holdFocus = (e: MouseEvent) => e.preventDefault();
 
 // The workload step's rows: one row per line, then the add control; Calculate below. Which rows are open is view
 // state only, never saved: a row opens when it is the only line, when it is
@@ -146,7 +150,10 @@ export function WorkloadForm(props: {
             // so a keyboard user hears why it stopped working.
             aria-disabled={full || undefined}
             aria-describedby={full ? "line-limit" : undefined}
-            onClick={() => {
+            onMouseDown={holdFocus}
+            onClick={(e) => {
+              // Now that the click has landed, leave the field.
+              e.currentTarget.focus();
               if (full) return;
               const added = emptyLine();
               setOpen([added.id], true);
@@ -168,6 +175,7 @@ export function WorkloadForm(props: {
         <button
           type="submit"
           disabled={pending}
+          onMouseDown={holdFocus}
           className={`${button} bg-action text-on-action hover:bg-action-hover max-sm:w-full`}
         >
           <RollLabel>{pending ? "Calculating…" : "Calculate"}</RollLabel>

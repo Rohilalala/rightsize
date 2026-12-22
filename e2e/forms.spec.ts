@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import {
   createReport,
   expect,
@@ -453,4 +453,54 @@ test("the phone menu is 14 px and fits at 320 px", async ({ page }) => {
       .getByRole("list")
       .evaluate((e) => e.scrollWidth - e.clientWidth),
   ).toBeLessThanOrEqual(0);
+});
+
+// A real press and release where the button was before it: leaving the field
+// shows its error and moves everything under it.
+// One column (under 640 px): beside another field the error has room already.
+// Tall, so the page starts above the field and Chrome's scroll anchoring cannot
+// hold the button still for us (Safari has none).
+async function clickOnce(page: Page, target: Locator) {
+  await target.scrollIntoViewIfNeeded();
+  const box = await target.boundingBox();
+  if (!box) throw new Error(`${target} is not on screen`);
+  // Near its top edge: the part a button moving down slides out from under.
+  await page.mouse.move(box.x + box.width / 2, box.y + 8);
+  await page.mouse.down();
+  await page.mouse.up();
+}
+
+test("one click on Calculate straight from a field with a wrong value submits", async ({
+  page,
+  marker,
+}) => {
+  await page.setViewportSize({ width: 500, height: 2400 });
+  await openForm(page);
+  await fillLine(page, 1, `Once ${marker}`);
+  const requests = line(page, 1).getByLabel("Requests per month");
+  await requests.fill("abc");
+  await clickOnce(page, page.getByRole("button", { name: "Calculate" }));
+  await expect(requests).toHaveAccessibleDescription(/Enter a whole number/);
+  await expect(requests).toBeFocused();
+});
+
+test("one click on Add another line or Done straight from such a field works too", async ({
+  page,
+  marker,
+}) => {
+  await page.setViewportSize({ width: 500, height: 2400 });
+  await openForm(page);
+  await fillLine(page, 1, `Add ${marker}`);
+  await line(page, 1).getByLabel("Requests per month").fill("abc");
+  const add = page.getByRole("button", { name: "Add another line" });
+  await clickOnce(page, add);
+  await expect(line(page, 2)).toBeVisible();
+  await expect(add).toBeFocused();
+
+  await line(page, 1).getByLabel("Requests per month").fill("");
+  await line(page, 1).getByLabel("Requests per month").blur();
+  await line(page, 2).getByLabel("Requests per month").fill("abc");
+  const done = page.getByRole("button", { name: "Done with line 2" });
+  await clickOnce(page, done);
+  await expect(page.getByRole("button", { name: "Edit line 2" })).toBeFocused();
 });

@@ -149,7 +149,12 @@ export function LineEditor(props: {
             type="button"
             aria-expanded={open}
             aria-controls={id("body")}
-            onClick={onToggle}
+            // As the form's other buttons (WorkloadForm's holdFocus).
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={(e) => {
+              e.currentTarget.focus();
+              onToggle();
+            }}
             className={`min-h-11 min-w-16 rounded-full px-4 text-center text-sm font-name tracking-name transition-[color,background-color] duration-150 motion-reduce:transition-none ${secondary}`}
           >
             {open ? (
