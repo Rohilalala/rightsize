@@ -116,6 +116,13 @@ function batchLine(m: ModelPrice): string {
   return `- Batch: ${percent(m.batchDiscount)} off ${cite(m.batchSourceUrl ?? m.sourceUrl, m)}`;
 }
 
+function offPeakLines({ offPeak: o }: ModelPrice): string[] {
+  if (!o) return [];
+  return [
+    `- Off-peak: ${o.hours} of every ${o.ofHours} hours cost ${percent(o.priceX)} of the prices above — ${o.sourceUrl} — checked ${o.checkedOn}`,
+  ];
+}
+
 function modelBlock(m: ModelPrice): string {
   const older =
     m.role === "legacy"
@@ -127,6 +134,7 @@ function modelBlock(m: ModelPrice): string {
     `- ${m.name} (${code(m.id)}): input ${money(m.inputPerM)} / output ${money(m.outputPerM)} per 1M tokens ${cite(m.sourceUrl, m)}`,
     ...cachingLines(m),
     batchLine(m),
+    ...offPeakLines(m),
     ...limitLines(m),
   ];
   if (m.retiresOn) lines.push(`- Shutdown date: ${m.retiresOn}`);
@@ -164,6 +172,7 @@ export function pricingSourcesMd(data: EngineData): string {
       "## Assumptions\n",
       `- Meterline committed-capacity discount: Meterline's discount is assumed to be a flat ${percent(data.meterlineDiscount)} off list price.`,
       "- Prices are each provider's standard real-time rate. Where a provider charges more above a prompt length, the model's Long-prompt price band line gives the threshold and the higher prices: a line whose input tokens per request are past the threshold pays them on the whole request, batch and cache discounts applied to them, whether the model is the current one, the recommended one, the routing target or a listed option. The report says so when it is the current or recommended model.",
+      `- Off-peak prices (${names((m) => m.offPeak !== undefined)}). Peak is 01:00 to 04:00 and 06:00 to 10:00 UTC, Monday to Friday: 35 of 168 hours. Today's reading assumes traffic spread evenly over the week and multiplies every price by 1 − (133 ÷ 168) × (1 − 0.5) = 0.6042; a change is priced at the peak rate. Chinese public holidays are also off-peak and are not counted.`,
       "- A line whose requests do not fit today's model (its context window, or its maximum input where the page gives one) is refused: the form asks for a correction, and the server stores no report with such a line, so no stored report contains one. No model is recommended, routed to or listed for requests it does not fit.",
       "- Where a provider does not publish a value or words it two ways, today's bill is priced at its lowest reading and every alternative at a cautious reading, not a worst case. One exception: a recommended model that leaves the same things open as today's (the same provider and host, cache kind, lifetime, minimum wording and batch rule), on today's switches, takes today's reading, with its own prices and minimum, so that one unknown is not read two ways. A share routed to any model other than today's stays cautious. So an open value never makes today's bill look higher than its lowest reading, but an alternative can still turn out dearer than shown if a provider's real cache minimum is above 1,024 tokens or its cache lives under five minutes. Requests that stay on today's model with today's switches are priced at today's reading at their own, smaller volume, so where a cache lifetime is published they can cost more a request than today. Where none is published they keep a hit rate of 1 at any volume, although fewer requests may really hit the cache less often. So when part of such a line is routed away, the saving shown for that line can be high by up to about 5% of the caching discount today's bill gets on that line, a bound that holds because the engine routes at most 40% of a line away (the routing shares are in `src/data/defaults.ts`). The error is largest when the line sends about two to three requests in one real cache lifetime, and below about 1.1 to 1.3 requests the saving is understated instead. An option listed for such a line that routes the easy share to today's model can overstate its saving over today's bill by up to about 7% of the same discount. The readings are below.",
       `- Minimum cacheable prefix. A prefix shorter than the minimum gets no caching. Where none is published (${names((m) => m.caching.minPrefixAssumed)}), today's setup has no minimum and an alternative takes 1,024 tokens, OpenAI's published minimum for its current models and within the ${tokens(Math.min(...published))} to ${tokens(Math.max(...published))} tokens the other providers publish. Where the page words it both per request and per prefix (${providers((m) => m.caching.minPrefixOf === "unclear")}), today's setup counts the whole request's input tokens and an alternative counts only the prefix.`,

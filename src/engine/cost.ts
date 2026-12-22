@@ -92,6 +92,17 @@ export function pricesFor(m: ModelPrice, line: WorkloadLine) {
   };
 }
 
+// What today's bill pays on average against the peak prices, for traffic spread
+// evenly over the week: DeepSeek's off-peak hours. 1 for everyone else, and for
+// a change, which is priced at the peak (Chinese public holidays, also
+// off-peak, are not counted either way).
+export function offPeakFactor(m: ModelPrice, stance: Stance): number {
+  const o = m.offPeak;
+  return o && stance === "today"
+    ? 1 - (o.hours / o.ofHours) * (1 - o.priceX)
+    : 1;
+}
+
 // Batched requests get cache prices only on today's setup, and only where
 // the provider does not say the two discounts are separate.
 const cachesBatched = (m: ModelPrice, stance: Stance) =>
@@ -153,8 +164,9 @@ export function costOf(
       ? Math.min(perRequest, list)
       : list;
     total +=
-      requests * b * batchedPer * (1 - (m.batchDiscount ?? 0)) +
-      requests * (1 - b) * perRequest;
+      offPeakFactor(m, stance) *
+      (requests * b * batchedPer * (1 - (m.batchDiscount ?? 0)) +
+        requests * (1 - b) * perRequest);
   }
   return total;
 }

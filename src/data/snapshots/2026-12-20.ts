@@ -1,5 +1,15 @@
 import type { PriceSnapshot } from "@/data/types";
 
+// Peak is 01:00 to 04:00 and 06:00 to 10:00 UTC, Monday to Friday: 35 of 168
+// hours. The rest is half price.
+const DEEPSEEK_OFF_PEAK = {
+  hours: 133,
+  ofHours: 168,
+  priceX: 0.5,
+  sourceUrl: "https://api-docs.deepseek.com/quick_start/pricing",
+  checkedOn: "2026-12-22",
+};
+
 export const snapshot: PriceSnapshot = {
   id: "2026-12-20",
   models: [
@@ -773,6 +783,7 @@ export const snapshot: PriceSnapshot = {
         minPrefixAssumed: true,
         ttlAssumed: true,
       },
+      offPeak: DEEPSEEK_OFF_PEAK,
       batchDiscount: null,
       sourceUrl: "https://api-docs.deepseek.com/quick_start/pricing",
       checkedOn: "2026-12-20",
@@ -799,6 +810,7 @@ export const snapshot: PriceSnapshot = {
         minPrefixAssumed: true,
         ttlAssumed: true,
       },
+      offPeak: DEEPSEEK_OFF_PEAK,
       batchDiscount: null,
       sourceUrl: "https://api-docs.deepseek.com/quick_start/pricing",
       checkedOn: "2026-12-20",
@@ -825,6 +837,7 @@ export const snapshot: PriceSnapshot = {
         minPrefixAssumed: true,
         ttlAssumed: true,
       },
+      offPeak: DEEPSEEK_OFF_PEAK,
       batchDiscount: null,
       sourceUrl: "https://api-docs.deepseek.com/quick_start/pricing",
       checkedOn: "2026-12-20",

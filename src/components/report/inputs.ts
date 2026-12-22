@@ -14,6 +14,7 @@ export const INPUT_LABELS: Record<string, string> = {
   inputPerM: "Input price per 1M tokens",
   outputPerM: "Output price per 1M tokens",
   batchDiscount: "Batch discount",
+  offPeakFactor: "Price factor for off-peak hours",
   caching: "Prompt caching",
   cacheReadPerM: "Cache read price per 1M tokens",
   cacheWritePerM: "Cache write price per 1M tokens",

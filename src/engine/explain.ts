@@ -4,6 +4,7 @@ import {
   caches,
   cachingOn,
   minimumOn,
+  offPeakFactor,
   pastBand,
   prefixTokens,
   pricesFor,
@@ -57,7 +58,7 @@ function accepts(quality: QualityReq) {
 }
 
 const PRICING =
-  " Cost = Σ over models of requests × share × per-request cost. The prices are the ones shown with the inputs: a model's long-prompt rates where the input tokens are past its threshold. Per-request list cost = (input tokens × input $/1M + output tokens × output $/1M) ÷ 1M. With batch on, the batchable share pays list × (1 − batch discount); it gets cache prices only on today's bill, where the provider allows it. On the other requests, where caching applies, the cached prefix (input tokens × prefix share) pays hit rate × cache read $/1M + (1 − hit rate) × cache write $/1M; explicit caching is skipped if that costs more than list, and no caching applies to a prefix shorter than the model's minimum cacheable prefix, except on today's bill, which uses no minimum where none is published and counts the whole request where the provider words the minimum both ways. Hit rate = 1 − e^(−real-time requests per month ÷ 2,592,000 × cache lifetime in seconds).";
+  " Cost = Σ over models of requests × share × per-request cost. The prices are the ones shown with the inputs: a model's long-prompt rates where the input tokens are past its threshold. Where a model has an off-peak factor, its cost is multiplied by it: every price averaged over the week's peak and off-peak hours (1 − off-peak hours ÷ 168 × (1 − off-peak price ÷ peak price)), for evenly spread traffic, on today's bill only; a change pays the peak price. Per-request list cost = (input tokens × input $/1M + output tokens × output $/1M) ÷ 1M. With batch on, the batchable share pays list × (1 − batch discount); it gets cache prices only on today's bill, where the provider allows it. On the other requests, where caching applies, the cached prefix (input tokens × prefix share) pays hit rate × cache read $/1M + (1 − hit rate) × cache write $/1M; explicit caching is skipped if that costs more than list, and no caching applies to a prefix shorter than the model's minimum cacheable prefix, except on today's bill, which uses no minimum where none is published and counts the whole request where the provider words the minimum both ways. Hit rate = 1 − e^(−real-time requests per month ÷ 2,592,000 × cache lifetime in seconds).";
 // Where a provider leaves a value open (see PRICING_SOURCES.md, Assumptions).
 const TODAY =
   " Where a provider leaves a value open, today's bill takes the reading that makes it lowest: no cache minimum where none is published, a minimum worded both ways counted on the whole request, every request a cache hit where no lifetime is published, and cache prices on batched requests unless the provider says the two discounts are separate.";
@@ -103,6 +104,8 @@ function configInputs(
     put("inputPerM", rates.inputPerM);
     put("outputPerM", rates.outputPerM);
     put("batchDiscount", m.batchDiscount ?? "none");
+    const factor = offPeakFactor(m, stance);
+    if (factor !== 1) put("offPeakFactor", factor);
     put("caching", kind);
     // The minimum decides whether a prefix is cached: shown wherever caching
     // was considered and a minimum applies, with the cache prices only where
@@ -147,6 +150,7 @@ export function mathStep(
     pastBand(m, line) ? m.longPrompt?.sourceUrl : undefined,
     m.caching.sourceUrl,
     m.batchSourceUrl,
+    m.offPeak?.sourceUrl,
   ]);
   if (step === "routing") urls.push(data.routingSourceUrl);
   if (step === "downgrade")

@@ -40,6 +40,15 @@ export interface ModelPrice {
     withBatch?: "combines" | "unstated" | "separate";
     withBatchSourceUrl?: string;
   };
+  // Cheaper hours: `hours` of every `ofHours` cost `priceX` of the prices
+  // above, which are the peak ones.
+  offPeak?: {
+    hours: number;
+    ofHours: number;
+    priceX: number;
+    sourceUrl: string;
+    checkedOn: string;
+  };
   batchDiscount: number | null; // 0.5 = half price; null = none
   batchSourceUrl?: string;
   sourceUrl: string;

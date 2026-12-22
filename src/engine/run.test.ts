@@ -741,9 +741,11 @@ const deepseek = {
 } as const;
 
 test("real data: DeepSeek-V4-Pro today caches its 900-token prefix, every request a hit", () => {
-  // (100 × 1.32 + 900 × 0.044 + 200 × 3.96) / 1M = $0.0009636 a request.
+  // (100 × 1.32 + 900 × 0.044 + 200 × 3.96) / 1M = $0.0009636 a request,
+  // $963.60 at peak; today averages in the off-peak hours.
+  const today = 963.6 * (1 - (133 / 168) * 0.5); // $582.175
   const r = runLine(deepseek, engineData);
-  expect(r.currentCost).toBeCloseTo(963.6, 6);
+  expect(r.currentCost).toBeCloseTo(today, 6);
   // As an alternative, under the assumed 1,024: (1,000 × 1.32 + 200 × 3.96)
   // / 1M = $0.002112 a request.
   expect(
@@ -756,14 +758,14 @@ test("real data: DeepSeek-V4-Pro today caches its 900-token prefix, every reques
     ),
   ).toBeCloseTo(2_112, 6);
   // The share left on DeepSeek is today's own traffic at today's price (every
-  // request a hit, so the volume does not matter): 0.75 × 963.60 = 722.70.
+  // request a hit, so the volume does not matter): 0.75 × 582.175 = 436.63.
   // The quarter routed to Haiku 5.5, explicit caching on, 250,000 requests
   // (hit rate 1 − e^−28.9): (100 × 0.1 + 900 × 0.01 + 200 × 0.5) / 1M =
-  // $0.000119 a request, 29.75. Total 752.45.
+  // $0.000119 a request, 29.75. Total 466.38.
   expect(r.recommendedModelId).toBe("deepseek-v4-pro");
   expect(r.routedModelId).toBe("claude-haiku-5-5");
   expect(r.routedShare).toBe(0.25);
-  expect(r.optimisedCost).toBeCloseTo(752.45, 6);
+  expect(r.optimisedCost).toBeCloseTo(0.75 * today + 29.75, 6);
   for (const v of Object.values(r.savings)) expect(v).toBeGreaterThanOrEqual(0);
   // No step of the trail shows a cost above today's bill, and the batch step,
   // unchanged because the line has nothing batchable, shows no "if applied"
@@ -1655,7 +1657,7 @@ describe("the recommendation is read as today's model is (real data)", () => {
   it("moves DeepSeek-V4-Pro to V4.1-Flash", () => {
     // A 900-token prefix, every request a hit and no minimum on both, on
     // 1,000,000 requests. Flash: (100 × $0.30 + 900 × $0.006 + 200 × $1.20)
-    // / 1M = $275.40, less than Pro's $963.60.
+    // / 1M = $275.40 against Pro's $963.60, both × the off-peak factor.
     const r = real({
       modelId: "deepseek-v4-pro",
       task: "agentic",
@@ -1666,7 +1668,7 @@ describe("the recommendation is read as today's model is (real data)", () => {
       cachedPrefixShare: 0.9,
     });
     expect(r.recommendedModelId).toBe("deepseek-flash");
-    expect(r.optimisedCost).toBeCloseTo(275.4, 6);
+    expect(r.optimisedCost).toBeCloseTo(275.4 * (1 - (133 / 168) * 0.5), 6);
   });
 });
 
@@ -1730,4 +1732,32 @@ test("real data: retirement, shutdown and price changes are line cautions, not p
   );
   expect(opus?.note).not.toContain("no longer gives");
   expect(opus?.caching.minPrefixTokens).toBe(1_024);
+});
+
+// DeepSeek is half price for 133 of the week's 168 hours, so evenly spread
+// traffic pays 1 − 133/168 × 0.5 = 0.60417 of the peak price today.
+test("real data: today's DeepSeek bill averages the off-peak hours", () => {
+  // 20,000 in (19,000 repeated), 20 out: (1,000 × $0.30 + 19,000 × $0.006 +
+  // 20 × $1.20) / 1M = $0.000438, × 2,000,000 = $876 at peak; × 0.60417 =
+  // $529.25. GPT-6 Luna at (1,000 × $0.10 + 19,000 × $0.01 + 20 × $0.50) /
+  // 1M = $0.0003, $600, is no saving.
+  const r = runLine(
+    {
+      ...base,
+      modelId: "deepseek-flash",
+      task: "chat",
+      quality: "cheapest",
+      requestsPerMonth: 2_000_000,
+      inputTokens: 20_000,
+      outputTokens: 20,
+      cachedPrefixShare: 0.95,
+    },
+    engineData,
+  );
+  expect(r.currentCost).toBeCloseTo(529.25, 2);
+  expect(r.recommendedModelId).not.toBe("gpt-6-luna");
+  expect(r.math[0].inputs["deepseek-flash.offPeakFactor"]).toBeCloseTo(
+    1 - (133 / 168) * 0.5,
+    12,
+  );
 });
