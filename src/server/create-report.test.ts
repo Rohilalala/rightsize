@@ -114,6 +114,24 @@ test.each([
   expect(rows.size).toBe(0);
 });
 
+test("100,000 lines are invalid, and the engine never runs", async () => {
+  const { rows, store } = memoryStore();
+  // The engine reads more than the model list; any such read turns the
+  // answer into "server".
+  const data = new Proxy({} as EngineData, {
+    get: (_, key) => {
+      if (key === "snapshot") return engineData.snapshot;
+      throw new Error("engine ran");
+    },
+  });
+  const r = await createReportWith(
+    { lines: Array(100_000).fill(workload.lines[0]) },
+    deps({ store, data }),
+  );
+  expect(r).toEqual({ ok: false, error: "invalid" });
+  expect(rows.size).toBe(0);
+});
+
 // A request that does not fit its model leaves the line unassessed: no price,
 // no recommendation. The form refuses it first (the same fit rule); the
 // server refuses it too, so a stored report never holds an unassessed line.

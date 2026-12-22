@@ -7,6 +7,9 @@ const nextConfig: NextConfig = {
   // a lead's email and company, a workload's labels. Nothing typed may reach
   // a log (next-config-js/logging.md, "Server Functions").
   logging: { serverFunctions: false },
+  // A workload is a few KB; the default limit is 1 MB
+  // (next-config-js/serverActions.md).
+  experimental: { serverActions: { bodySizeLimit: "64kb" } },
   poweredByHeader: false,
   headers: async () => [
     {
