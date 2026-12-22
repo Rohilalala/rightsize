@@ -1,7 +1,9 @@
 // What a description already says, spotted in the browser as it is typed: plain
 // patterns, no AI and no request. A guide for the writer only: the AI helper
 // reads the text itself afterwards and nothing found here is sent or used.
-// A leaf (types only), so it costs the page almost nothing.
+// Its one import is a leaf, so it costs the page almost nothing.
+import { vagueQuality } from "@/schema/quality";
+import type { TaskType } from "@/schema/workload";
 
 export const SPOT_KEYS = [
   "model",
@@ -21,17 +23,50 @@ export const NEEDED: SpotKey[] = ["model", "requests"];
 export interface Spotted {
   // The words found, close to how they were written.
   found: Partial<Record<SpotKey, string>>;
-  // A model family without a version we price ("GPT-4-class", "Llama").
-  vagueModel: boolean;
+  // Mentioned, but not in a way we can use: a model family without a version
+  // we price ("GPT-4-class"), a quality given as an effort level ("medium").
+  unclear: SpotKey[];
+  // Versions named that are not one model of ours ("GPT 5.5"), as written.
+  odd: string[];
+  task: TaskType; // for the size of a "long" prompt; chat when none is found
 }
 
 export interface SpotModel {
   name: string;
   providerLabel: string;
+  legacy: boolean;
 }
 
 // The gap left in a sentence added for the writer to fill in.
 export const BLANK = "___";
+
+// Every sentence the box can write with a gap (app/prompt.ts; spot.test.ts
+// checks the list), and two an earlier version wrote.
+export const GAP_SENTENCES = [
+  "The model is ___.",
+  "The provider is ___.",
+  "It handles ___ requests a month.",
+  "The average prompt is ___ tokens.",
+  "The average answer is ___ tokens.",
+  "It is used for ___.",
+  "The quality needed is ___.",
+];
+
+// Drops those whose gap was never filled in: they say nothing. Only these
+// exact sentences, never the visitor's own words. `keep` stays.
+export function dropGaps(text: string, keep?: string): string {
+  let out = text;
+  for (const s of GAP_SENTENCES)
+    if (s !== keep) out = out.replaceAll(` ${s}`, "").replaceAll(s, "");
+  return out.replace(/ {2,}/g, " ").trimStart();
+}
+
+// Adds a sentence after the text, closing the last one first.
+export function addSentence(text: string, sentence: string): string {
+  const before = text.trimEnd();
+  if (before === "") return sentence;
+  return `${before}${/[.!?:;,…。]$/u.test(before) ? "" : "."} ${sentence}`;
+}
 
 const NUM = String.raw`(\d[\d,.]*\d|\d)(?:\s*(k|m|mn|bn|thousand|million|billion|lakhs?|crores?)\b)?`;
 const PERIOD = "month|mo|day|week|hour|hr|minute|min|second|sec|night|year|yr";
@@ -44,43 +79,55 @@ const PROVIDERS: [RegExp, string][] = [
   [/\bmi(ni)?stral\b/iu, "Mistral"],
   [/\bdeep\s?seek\b/iu, "DeepSeek"],
   [
-    /\btogether\s?ai\b|\bon together\b|\bopen[- ]weight|\bllama\b|\bqwen|\bmuse\b/iu,
+    /\btogether\s?ai\b|\b(?:on|via|is) together\b|\bopen[- ]weight|\bllama\b|\bqwen|\bmuse\b/iu,
     "Open-weight",
   ],
 ];
 const FAMILY =
   /\b(gpt|claude|gemini|mi(?:ni)?stral|deep\s?seek|llama|qwen|muse)(?![a-z])/iu;
 
-const TASKS: [RegExp, string][] = [
-  [/\bchat|\bsupport (bot|agent)|\bhelp\s?desk\b/iu, "Chat"],
-  [/\bsummar|\bdigests?\b|\brecaps?\b/iu, "Summarisation"],
+const TASKS: [RegExp, string, TaskType][] = [
+  [/\bchat|\bsupport (bot|agent)|\bhelp\s?desk\b/iu, "Chat", "chat"],
+  [/\bsummar|\bdigests?\b|\brecaps?\b/iu, "Summarisation", "summarisation"],
   [
     /\bclassif|\btag(s|ging|ged|ger)?\b|\blabel|\btriag|\bextract|\bcategori|\bmoderat|\bsentiment\b/iu,
     "Classification",
+    "classification",
   ],
-  [/\bcod(e|es|ing|ebase)\b|\bpull requests?\b|\bprs?\b|\brefactor/iu, "Code"],
+  [
+    /\bcod(e|es|ing|ebase)\b|\bdebug|\bprogramming\b|\bbug ?fix|\bpull requests?\b|\bprs?\b|\brefactor/iu,
+    "Code",
+    "code",
+  ],
   [
     /\brag\b|\bq\s?&\s?a\b|\bqa\b|\bknowledge base\b|\banswers? questions\b|\bdocs? (bot|search|assistant)\b/iu,
     "Q&A",
+    "rag",
   ],
-  [/\bagentic\b|\bmulti[- ]step\b|\b(ai )?agents\b/iu, "Agentic"],
+  [/\bagentic\b|\bmulti[- ]step\b|\b(ai )?agents\b/iu, "Agentic", "agentic"],
 ];
 const QUALITY: [RegExp, string][] = [
   [
     /\bfrontier\b|\btop[- ](quality|rated|tier|notch)\b|\b(best|highest) (possible )?(model|quality)\b|\bmust be (accurate|right|correct)\b/iu,
-    "Top",
+    "Frontier",
   ],
   [/\bcheap(est|er)?\b|\blowest cost\b/iu, "Cheapest"],
   [
-    /\bgood[- ]enough\b|\bdecent\b|\b(reasonable|medium|average) quality\b/iu,
+    /\bgood[- ]enough\b|\bstrong model\b|\b(decent|reasonable) (model|quality)\b/iu,
     "Good enough",
   ],
 ];
 const REPEATS =
   /\bsystem prompt\b|\b(same|shared) (system |long )?(prompt|context|instructions?|prefix|preamble)\b|\brepeat(s|ed|ing)?\b/iu;
+const NO_REPEATS =
+  /\b(no|nothing|none|not)\b[^.;\n]{0,30}\brepeat|\b(each|every) (prompt|request) is different\b/iu;
+// "Repeated prompts are not that much", "rarely repeats".
+const FEW_REPEATS =
+  /\brepeat\w*\b[^.;\n]{0,30}\b(not|rare|rarely|few|little|seldom)\b|\b(rarely|seldom|hardly)\b[^.;\n]{0,20}\brepeat/iu;
 const WAIT =
   /\bovernight\b|\bnightly\b|\bevery night\b|\bbatch(es|ed)?\b|\b(can|could) wait\b|\bnot urgent\b|\bno rush\b|\bwithin (a day|24 ?h)/iu;
-const LIVE = /\breal[- ]?time\b|\blive\b|\binstant(ly)?\b|\bright away\b/iu;
+const LIVE =
+  /\breal[- ]?time\b|\blive\b|\binstant(ly)?\b|\bright away\b|\bwaits? for (each|every|the|an) (answer|reply|response)\b/iu;
 
 const SIZE = "(very long|long|short|medium|large|big|huge|small|tiny)";
 const INPUT_WORDS = String.raw`(?:inputs?|prompts?|contexts?)`;
@@ -121,6 +168,9 @@ function models(text: string, all: SpotModel[]) {
   }
   return { hits, rest };
 }
+
+const VERSION =
+  /\b(?:gpt|claude|gemini|llama)(?:[\s-]+[a-z]+)?[\s-]*\d+(?:\.\d+)*(?![\w.]*\d)/giu;
 
 const tidy = (s: string) => s.replace(/\s+/g, " ").trim();
 const more = (n: number) => (n > 1 ? ` +${n - 1}` : "");
@@ -180,9 +230,9 @@ function size(text: string, words: string, side: "in" | "out") {
   return undefined;
 }
 
-const first = (text: string, list: [RegExp, string][]) =>
+const first = (text: string, list: [RegExp, string, TaskType?][]) =>
   list
-    .map(([r, label]) => ({ at: text.search(r), label }))
+    .map(([r, label, task]) => ({ at: text.search(r), label, task }))
     .filter((h) => h.at >= 0)
     .sort((a, b) => a.at - b.at);
 
@@ -206,7 +256,7 @@ export function spot(text: string, all: SpotModel[]): Spotted {
   const tasks =
     named.length > 0
       ? named
-      : first(plain, [[/\bassistant\b|\bbots?\b/iu, "Chat"]]);
+      : first(plain, [[/\bassistant\b|\bbots?\b/iu, "Chat", "chat"]]);
   const quality = first(plain, QUALITY)[0]?.label;
   const found: Spotted["found"] = {
     model: hits[0] && `${hits[0].name}${more(hits.length)}`,
@@ -216,8 +266,21 @@ export function spot(text: string, all: SpotModel[]): Spotted {
     input: size(plain, INPUT_WORDS, "in"),
     output: size(plain, OUTPUT_WORDS, "out"),
     quality,
-    repeats: REPEATS.test(plain) ? "Yes" : undefined,
+    repeats: NO_REPEATS.test(plain)
+      ? "No"
+      : FEW_REPEATS.test(plain)
+        ? "Little"
+        : REPEATS.test(plain)
+          ? "Yes"
+          : undefined,
     wait: WAIT.test(plain) ? "Yes" : LIVE.test(plain) ? "No" : undefined,
   };
-  return { found, vagueModel: hits.length === 0 && FAMILY.test(plain) };
+  const unclear: SpotKey[] = [];
+  if (!found.model && FAMILY.test(plain)) unclear.push("model");
+  if (!quality && vagueQuality(plain)) unclear.push("quality");
+  const compact = (t: string) => t.toLowerCase().replace(/[\s-]+/g, "");
+  const odd = [
+    ...new Set([...rest.matchAll(VERSION)].map((m) => tidy(m[0]))),
+  ].filter((v) => !hits.some((h) => compact(h.name).startsWith(compact(v))));
+  return { found, unclear, odd, task: tasks[0]?.task ?? "chat" };
 }

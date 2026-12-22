@@ -246,29 +246,98 @@ test("while the visitor types, the checklist shows what is covered and what is m
     if (r.method() !== "GET") sent.push(r.url());
   });
   const list = page.getByRole("list", { name: "What your description covers" });
-  const missing = (name: string) => list.getByRole("button", { name });
-  await expect(missing("Model")).toBeVisible();
-  await expect(missing("Requests")).toBeVisible();
+  const part = (name: string) =>
+    list.getByRole("button", { name: new RegExp(`^${name}`) });
+  await expect(part("Model")).toBeVisible();
+  await expect(part("Requests")).toBeVisible();
 
   await promptBox(page).click();
-  await page.keyboard.type("A support bot on Claude, about 40k chats a month.");
+  await page.keyboard.type(
+    "A support bot on Claude, about 40k chats a month, quality set to max.",
+  );
   await expect(list).toContainText("40k a month");
   await expect(list).toContainText("Anthropic");
-  await expect(missing("Requests")).toHaveCount(0);
-  // A family without a version is not a model yet.
-  await expect(missing("Model which version?")).toBeVisible();
+  // Said in the visitor's own words: nothing to press.
+  await expect(part("Requests")).toHaveCount(0);
+  // A family without a version, and an effort level, are not answers yet.
+  await expect(part("Model which one\\?")).toBeVisible();
+  await expect(part("Quality which one\\?")).toBeVisible();
   await expect(page.getByText("Still needed: model")).toBeVisible();
-
-  // Pressing a missing part adds a sentence with its gap selected.
-  await missing("Model").click();
-  await expect(promptBox(page)).toBeFocused();
-  await page.keyboard.type("Claude Sonnet 5.5");
-  await expect(promptBox(page)).toHaveValue(
-    "A support bot on Claude, about 40k chats a month. The model is Claude Sonnet 5.5.",
-  );
-  await expect(missing("Model")).toHaveCount(0);
-  await expect(page.getByText(/^Enough to grade\./)).toBeVisible();
   expect(sent).toEqual([]);
+});
+
+test("pressing a part shows its answers; picking writes one sentence, picking again replaces it, and pressing the picked one removes it", async ({
+  page,
+}) => {
+  await openForm(page);
+  const list = page.getByRole("list", { name: "What your description covers" });
+  const part = (name: string) =>
+    list.getByRole("button", { name: new RegExp(`^${name}`) });
+  const box = promptBox(page);
+  await box.fill("A support bot.");
+
+  await part("Quality").click();
+  await expect(part("Quality")).toHaveAttribute("aria-expanded", "true");
+  await expect(
+    page.getByText("Which models would you accept for this work?"),
+  ).toBeVisible();
+  await expect(page.getByText(/^This is not reasoning effort\./)).toBeVisible();
+  await page.getByRole("button", { name: /^Good enough is fine/ }).click();
+  const good = "A strong model below the very best is good enough.";
+  await expect(box).toHaveValue(`A support bot. ${good}`);
+  await expect(part("Quality")).toBeFocused();
+  await expect(part("Quality")).toHaveAttribute("aria-expanded", "false");
+  await expect(list).toContainText("Good enough");
+
+  // Again: replaced, not added.
+  await part("Quality").click();
+  await page.getByRole("button", { name: /^Must stay frontier/ }).click();
+  const best = "It needs the best model available.";
+  await expect(box).toHaveValue(`A support bot. ${best}`);
+  // The same one again: taken out.
+  await part("Quality").click();
+  await page.getByRole("button", { name: /^Must stay frontier/ }).click();
+  await expect(box).toHaveValue("A support bot. ");
+
+  // An exact number: one gap, however often it is asked for.
+  for (let i = 0; i < 3; i++) {
+    await part("Prompt size").click();
+    await page.getByRole("button", { name: "Type an exact number" }).click();
+    await expect(box).toBeFocused();
+  }
+  await expect(box).toHaveValue(
+    "A support bot. The average prompt is ___ tokens.",
+  );
+  await page.keyboard.type("1,500");
+  await expect(list).toContainText("1,500 tokens");
+
+  // The model list follows the provider; Escape closes and returns focus.
+  await part("Provider").click();
+  await page.getByRole("button", { name: "Anthropic", exact: true }).click();
+  await part("Model").click();
+  await expect(
+    page.getByRole("button", { name: /^Claude Opus 5\.6/ }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: /^GPT-/ })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(part("Model")).toBeFocused();
+  await expect(part("Model")).toHaveAttribute("aria-expanded", "false");
+});
+
+test("gaps left over in a saved description are dropped when the page opens", async ({
+  page,
+}) => {
+  await openForm(page);
+  await page.evaluate(() =>
+    localStorage.setItem(
+      "describe:v1",
+      "We debug with GPT 6.3 Astra. It is used for ___. The quality needed is ___. The work can wait overnight. It is used for ___. It is used for ___.",
+    ),
+  );
+  await page.reload();
+  await expect(promptBox(page)).toHaveValue(
+    "We debug with GPT 6.3 Astra. The work can wait overnight.",
+  );
 });
 
 test("an example fills the empty box, and the examples step aside for the visitor's own words", async ({

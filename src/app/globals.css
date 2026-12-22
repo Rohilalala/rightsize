@@ -1141,3 +1141,17 @@ input[type="checkbox"]:disabled {
     --spin: 360deg;
   }
 }
+
+/* A part's answers open under the checklist (home/PromptBox.tsx). */
+@media (prefers-reduced-motion: no-preference) {
+  .answers {
+    overflow: clip;
+    animation: answers-in 360ms var(--ease-roll);
+  }
+}
+@keyframes answers-in {
+  from {
+    height: 0;
+    padding-block: 0;
+  }
+}

@@ -1,5 +1,6 @@
 import { newId } from "@/components/form/draft";
 import { TOKEN_DEFAULTS } from "@/data/defaults";
+import { vagueQuality } from "@/schema/quality";
 import {
   type DraftLine,
   LIMITS,
@@ -87,6 +88,9 @@ export function normalize(
       l.outputTokens,
       tokens.output[l.responseLength ?? "medium"],
     );
+    // "Medium" or "high effort" is a setting of one model, not a requirement.
+    if (l.quality !== null && vagueQuality(description))
+      inferred.push("quality");
     if (unstated(l.inputTokens)) inferred.push("inputTokens");
     if (unstated(l.outputTokens)) inferred.push("outputTokens");
     // false means the user said "none" / "not waitable": 0, stated. null is 0, unconfirmed.

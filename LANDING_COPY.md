@@ -32,17 +32,47 @@ The first thing on the page is a box to write in, as in a chat app. Its button i
 
 The button sends the text once to an AI model, which fills in the form below. The visitor checks it there and presses **Calculate**.
 
-**The checklist.** As the visitor types, a list (named "What your description covers") lights up what the text already says and leaves the rest as buttons. It is plain pattern matching in the browser: Checked in your browser as you type, without AI. Pressing a missing part adds a sentence with a gap to fill:
+**The checklist.** As the visitor types, a list (named "What your description covers") lights up what the text already says and leaves the rest as buttons. It is plain pattern matching in the browser: Checked in your browser as you type, without AI. Pressing a part shows the answers the calculator can use, so nobody has to guess what "quality" means; picking one writes its sentence into the text, once. A part mentioned in a way we cannot use (a model without its version, a quality given as "medium" or "max") asks: which one?
 
-- Model: The model is ___. (a family without a version asks: which version?)
-- Requests: It handles ___ requests a month.
-- Provider: The provider is ___.
-- Task: It is used for ___.
-- Prompt size: The average prompt is ___ tokens.
-- Answer size: The average answer is ___ tokens.
-- Quality: The quality needed is ___.
-- Repeated prompt: Every request has the same system prompt.
-- Can wait: The work can wait overnight.
+Under the answers: Not sure? Skip it. We fill in a usual value and mark it for you to check. Sizes show "About ___ tokens" for the task. Parts with a number also offer: Type an exact number. The panel's button: Close.
+
+- **Model.** Which model do you run today? Not listed? Type its name and the AI picks the closest one for you to check.
+  - The models in the price list, each with its provider or "Older model": "The model is ___."
+- **Requests.** About how many requests a month?
+  - About 1,000: "About 1,000 requests a month."
+  - About 10,000: "About 10,000 requests a month."
+  - About 100,000: "About 100,000 requests a month."
+  - About 1,000,000: "About 1,000,000 requests a month."
+  - An exact number: "It handles ___ requests a month."
+- **Provider.** Who do you buy it from?
+  - The providers in the price list: "The provider is ___."
+- **Task.** What does it mostly do?
+  - Chat (Support bots, assistants): "It is a chat with people."
+  - Classification or extraction (Tagging, sorting, pulling out fields): "It classifies or extracts data."
+  - Summarisation (Calls, documents, threads): "It summarises text."
+  - Code generation (Writing or reviewing code): "It writes and reviews code."
+  - RAG or Q&A (Answers from your own documents): "It answers questions from our documents."
+  - Agentic or multi-step (Several steps, using tools): "It does multi-step work with tools."
+- **Prompt size.** How long is a typical prompt? Count everything you send: instructions, context and the question. 750 words is about 1,000 tokens.
+  - Short: "It uses short prompts."
+  - Medium: "It uses medium-length prompts."
+  - Long: "It uses long prompts."
+  - An exact number: "The average prompt is ___ tokens."
+- **Answer size.** How long is a typical answer?
+  - Short: "It gives short answers."
+  - Medium: "It gives medium-length answers."
+  - Long: "It gives long answers."
+  - An exact number: "The average answer is ___ tokens."
+- **Quality.** Which models would you accept for this work? This is not reasoning effort. Low, medium and high are settings of one model.
+  - Must stay frontier (Only top-rated models): "It needs the best model available."
+  - Good enough is fine (Top-rated or strong models): "A strong model below the very best is good enough."
+  - Cheapest that works (Anything rated adequate or better): "The cheapest model that does the job is fine."
+- **Repeated text.** Does the same long text go with every request?
+  - Yes (Long instructions, examples or a document): "The same long instructions go with every request."
+  - No (Each prompt is different): "Nothing long repeats between requests."
+- **Can wait.** Could the answers wait up to a day?
+  - Yes (Batch prices can apply): "It can wait overnight."
+  - No (Someone is waiting for each one): "Someone waits for each answer."
 
 One line sums it up:
 
@@ -50,6 +80,7 @@ One line sums it up:
 - Model or requests missing: "Still needed: model and requests" (or the one that is missing)
 - Both there: Enough to grade. Add more for a closer number.
 - All nine there: Everything is here.
+- Under it, when a version is named that is not one model of ours: "Model names to check: GPT 5.5"
 
 ## Live demo
 

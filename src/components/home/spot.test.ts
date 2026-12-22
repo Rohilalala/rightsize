@@ -4,7 +4,16 @@ import { DEMO_LINES, sampleSentence } from "@/app/demo";
 import { PROMPT_WORDS } from "@/app/prompt";
 import { modelChoices } from "@/components/form/draft";
 import { snapshot } from "@/data/snapshots/2026-12-22";
-import { BLANK, NEEDED, SPOT_KEYS, spot } from "./spot";
+import {
+  addSentence,
+  BLANK,
+  dropGaps,
+  GAP_SENTENCES,
+  NEEDED,
+  SPOT_KEYS,
+  type SpotKey,
+  spot,
+} from "./spot";
 
 const models = modelChoices(snapshot);
 const found = (text: string) => spot(text, models).found;
@@ -48,10 +57,10 @@ test("a model family we cannot price is a prompt for the version, not a find", (
   for (const text of ["GPT-4-class models", "Llama 3.1 70B", "we use Claude"]) {
     const s = spot(text, models);
     expect(s.found.model, text).toBeUndefined();
-    expect(s.vagueModel, text).toBe(true);
+    expect(s.unclear, text).toContain("model");
     expect(s.found.provider, text).toBeDefined();
   }
-  expect(spot("a support bot", models).vagueModel).toBe(false);
+  expect(spot("a support bot", models).unclear).toEqual([]);
 });
 
 test("volumes are found; money, tokens, users and version numbers are not volumes", () => {
@@ -142,26 +151,73 @@ test("the home page's own examples name everything needed", () => {
   }
 });
 
-test("a sentence added for a missing part has a gap, and filling the gap lights that part", () => {
-  const filled: Record<string, string> = {
-    model: "GPT-6 Luna",
-    requests: "20,000",
-    provider: "Google",
-    task: "support chat",
-    input: "1,500",
-    output: "300",
-    quality: "good enough",
-  };
+// What each answer in a menu must be read as, and nothing else but what comes
+// with it (a model brings its provider).
+const READ_AS: Partial<Record<SpotKey, string[]>> = {
+  requests: ["1,000", "10,000", "100,000", "1,000,000"].map(
+    (n) => `${n} a month`,
+  ),
+  task: ["Chat", "Classification", "Summarisation", "Code", "Q&A", "Agentic"],
+  input: ["short", "medium", "long"],
+  output: ["short", "medium", "long"],
+  quality: ["Frontier", "Good enough", "Cheapest"],
+  repeats: ["Yes", "No"],
+  wait: ["Yes", "No"],
+};
+
+test("every answer in a menu lights its own part, with its own meaning, and no other", () => {
   for (const key of SPOT_KEYS) {
-    const sentence = PROMPT_WORDS.parts[key].add;
-    if (!sentence.includes(BLANK)) {
-      expect(found(sentence)[key], sentence).toBeDefined();
+    const { options } = PROMPT_WORDS.parts[key];
+    if (key === "model" || key === "provider") {
+      expect(options).toEqual([]); // made from the price list, below
       continue;
     }
-    expect(found(sentence)[key], sentence).toBeUndefined();
-    const text = sentence.replace(BLANK, filled[key]);
-    expect(found(text)[key], text).toBeDefined();
+    expect(options.map((o) => found(o.add)[key])).toEqual(READ_AS[key]);
+    for (const o of options) {
+      const s = spot(o.add, models);
+      const lit = SPOT_KEYS.filter((k) => s.found[k]);
+      expect(lit, o.add).toEqual([key]);
+      expect(s.unclear, o.add).toEqual([]);
+    }
   }
+  for (const m of models) {
+    const f = found(PROMPT_WORDS.modelIs.replace(BLANK, m.name));
+    expect(f.model).toBe(m.name);
+    expect(m.providerLabel).toContain(f.provider);
+    const name = m.providerLabel.match(/\((.*)\)/)?.[1] ?? m.providerLabel;
+    const p = found(PROMPT_WORDS.providerIs.replace(BLANK, name));
+    expect(m.providerLabel, name).toContain(p.provider);
+  }
+});
+
+test("a sentence with a gap lights its part only once the gap is filled", () => {
+  for (const key of ["requests", "input", "output"] as const) {
+    const gap = PROMPT_WORDS.parts[key].gap ?? "";
+    expect(gap).toContain(BLANK);
+    expect(found(gap)[key], gap).toBeUndefined();
+    expect(found(gap.replace(BLANK, "1,500"))[key]).toMatch(/^1,500 /);
+  }
+});
+
+test("low, medium and high are effort levels, not a quality requirement: the part asks which one", () => {
+  for (const text of [
+    "GPT-6.2 Sol at medium",
+    "we use high effort",
+    "medium quality is fine",
+    "quality: high",
+    "reasoning set to low",
+  ]) {
+    const s = spot(text, models);
+    expect(s.found.quality, text).toBeUndefined();
+    expect(s.unclear, text).toContain("quality");
+  }
+  for (const text of [
+    "we run at high volume",
+    "a support bot",
+    "it must stay frontier",
+    "good enough, at medium effort",
+  ])
+    expect(spot(text, models).unclear, text).not.toContain("quality");
 });
 
 test("an assistant is what it is said to do; a bare one is a chat", () => {
@@ -169,4 +225,62 @@ test("an assistant is what it is said to do; a bare one is a chat", () => {
   expect(found("a docs Q&A bot").task).toBe("Q&A");
   expect(found("our writing assistant").task).toBe("Chat");
   expect(found("a support bot and a nightly tagger").task).toBe("Chat +1");
+});
+
+test("a rambling, dictated description is read for what it says", () => {
+  const s = spot(
+    "At our company, we use multiple models: GPT 5.5, GPT 6.2, GPT 6.3, Astra, and Sol. We do about 5,000 requests a month. The provider is, of course, OpenAI. The task is usually debugging. Prompt size is about 5,000 tokens. Answer size is about 12,000 tokens. Quality is usually set to max, and repeated prompts are not all that much. The work can wait overnight.",
+    models,
+  );
+  expect(s.found).toMatchObject({
+    requests: "5,000 a month",
+    provider: "OpenAI",
+    task: "Code",
+    input: "5,000 tokens",
+    output: "12,000 tokens",
+    repeats: "Little",
+    wait: "Yes",
+  });
+  expect(s.found.model).toBe("GPT-6.3 Astra");
+  // "Set to max" is a setting, not a requirement.
+  expect(s.found.quality).toBeUndefined();
+  expect(s.unclear).toEqual(["quality"]);
+  // Not one model of ours (5.5), or not enough to say which (6.2). 6.3 is
+  // covered by Astra.
+  expect(s.odd).toEqual(["GPT 5.5", "GPT 6.2"]);
+});
+
+test("names to check: versions that are not one of ours, never the ones found", () => {
+  expect(spot("GPT-6.3 Astra and Claude Opus 5.6", models).odd).toEqual([]);
+  expect(spot("Claude Opus 5 and Llama 3.1 70B", models).odd).toEqual([
+    "Claude Opus 5",
+    "Llama 3.1",
+  ]);
+});
+
+test("unfilled gaps are dropped, the visitor's words never", () => {
+  const { parts, modelIs, providerIs } = PROMPT_WORDS;
+  for (const gap of [
+    modelIs,
+    providerIs,
+    ...Object.values(parts).flatMap((p) => p.gap ?? []),
+  ])
+    expect(GAP_SENTENCES).toContain(gap);
+  // No full stop before the gap: what comes first stays.
+  expect(dropGaps("We use OpenAI The model is ___.")).toBe("We use OpenAI");
+  expect(
+    dropGaps("Bot. It is used for ___. It is used for ___. Runs nightly."),
+  ).toBe("Bot. Runs nightly.");
+  expect(dropGaps("My own ___ stays.")).toBe("My own ___ stays.");
+  expect(dropGaps("A. The model is ___.", "The model is ___.")).toBe(
+    "A. The model is ___.",
+  );
+});
+
+test("a sentence is added after a closed one", () => {
+  expect(addSentence("", "It can wait.")).toBe("It can wait.");
+  expect(addSentence("a support bot ", "It can wait.")).toBe(
+    "a support bot. It can wait.",
+  );
+  expect(addSentence("A bot.", "It can wait.")).toBe("A bot. It can wait.");
 });

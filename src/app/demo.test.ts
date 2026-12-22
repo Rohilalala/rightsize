@@ -64,7 +64,16 @@ test("LANDING_COPY.md holds the demo's and the prompt box's words", () => {
     ...Object.values(rest),
     ...Object.values(levers),
     ...Object.values(prompt),
-    ...Object.values(parts).flatMap((p) => [p.name, p.add]),
+    ...Object.values(parts).flatMap((p) => [
+      p.name,
+      p.ask,
+      ...[p.note, p.gap].filter((x) => x !== undefined),
+      ...p.options.flatMap((o) => [
+        o.label,
+        o.add,
+        ...(o.hint ? [o.hint] : []),
+      ]),
+    ]),
   ])
     expect(md).toContain(text);
   for (const { words } of DEMO_LINES)

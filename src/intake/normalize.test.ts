@@ -392,3 +392,40 @@ describe("normalize: rejected output", () => {
     });
   });
 });
+
+describe("normalize: a quality given as an effort level", () => {
+  const line = {
+    label: "Bot",
+    modelId: "gpt-6.2-sol",
+    modelStated: true,
+    requestsPerMonth: 5_000,
+    volumeAssumed: false,
+    inputTokens: null,
+    outputTokens: null,
+    promptLength: null,
+    responseLength: null,
+    task: "chat",
+    quality: "frontier",
+    hasLongSharedPrefix: null,
+    canWait: null,
+  };
+  const ids = ["gpt-6.2-sol"];
+  const inferred = (description: string) => {
+    const r = normalize({ lines: [line] }, ids, description);
+    return r.ok ? r.lines[0].inferred : [];
+  };
+
+  it("keeps the model's reading but marks it to be checked", () => {
+    expect(inferred("5,000 requests a month, quality set to max")).toContain(
+      "quality",
+    );
+    expect(inferred("5,000 requests a month at high effort")).toContain(
+      "quality",
+    );
+  });
+  it("leaves a stated requirement alone", () => {
+    expect(
+      inferred("5,000 requests a month, it needs the best model available"),
+    ).not.toContain("quality");
+  });
+});
