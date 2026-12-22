@@ -1684,3 +1684,24 @@ describe("a batch in use can give way to caching (real data)", () => {
     expect(r.math.at(-1)?.inputs.batch).toBe("on");
   });
 });
+
+test("real data: retirement, shutdown and price changes are line cautions, not pricing notes", () => {
+  const on = (modelId: string) =>
+    runLine({ ...base, modelId, quality: "cheapest" }, engineData);
+  const retired = on("gemini-2.5-pro");
+  expect(retired.notes).toContain(
+    "Google has retired Gemini 2.5 Pro: requests to it go to Gemini 3.8 Flash and are billed at its price.",
+  );
+  expect(retired.notes).toContain(
+    "Google doubles the price of Gemini 2.5 Pro on 2027-01-01, to $1.50 input, $7.50 output and $0.15 cached input per 1M tokens.",
+  );
+  expect(retired.priceNotes.join(" ")).not.toMatch(/retired|doubles/);
+  const deepseek = on("deepseek-v4-flash");
+  expect(deepseek.notes.join(" ")).toContain("DeepSeek has retired");
+  // Claude Opus 4.1's minimum is published: its note no longer says otherwise.
+  const opus = engineData.snapshot.models.find(
+    (m) => m.id === "claude-opus-4-1-20250805",
+  );
+  expect(opus?.note).not.toContain("no longer gives");
+  expect(opus?.caching.minPrefixTokens).toBe(1_024);
+});

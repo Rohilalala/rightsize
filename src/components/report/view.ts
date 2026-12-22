@@ -1,3 +1,4 @@
+import { engineData } from "@/data";
 import type { PriceSnapshot } from "@/data/types";
 import {
   EFFICIENT_BELOW,
@@ -31,6 +32,30 @@ export function standing({ grade, flags, totals }: EngineResult): Standing {
   return flags.efficient ? "small-stakes" : "savings";
 }
 
+// A model a line keeps that is shut down, or about to be: "nothing to change"
+// would then be untrue. The sentence naming them, or null when none is.
+export function changeComing(result: EngineResult): string | null {
+  const kept = new Set(
+    result.lines
+      .filter((l) => l.recommendedModelId === l.currentModelId)
+      .map((l) => l.currentModelId),
+  );
+  const going = engineData.snapshot.models.filter(
+    (m) => kept.has(m.id) && (m.retiresOn || m.retired),
+  );
+  const [first] = going;
+  if (!first) return null;
+  if (going.length === 1)
+    return first.retired
+      ? `${first.name} has already been retired by its provider, so pick its replacement now.`
+      : `${first.name} shuts down on ${first.retiresOn}, so pick its replacement now.`;
+  const each = going.map(
+    (m) =>
+      `${m.name} (${m.retired ? "already retired" : `shuts down on ${m.retiresOn}`})`,
+  );
+  return `${new Intl.ListFormat("en").format(each)} are going away, so pick their replacements now.`;
+}
+
 // One honest sentence under the grade. The score is rounded, so a cut that
 // rounds to 0% while money is still left reads "under 1%".
 // "savings": the model switch moves requests only to a model that meets the
@@ -50,11 +75,14 @@ export function verdict(result: EngineResult, workload: Workload): string {
       ? "under 1%"
       : `about ${cut}%`;
   const left = formatUsd(totals.monthlySavings);
+  const coming = changeComing(result);
   switch (standing(result)) {
     case "efficient":
-      return "Already efficient: there is nothing meaningful left to fix yourself.";
+      return coming
+        ? `Nothing to save, but a change is coming: ${coming}`
+        : "Already efficient: there is nothing meaningful left to fix yourself.";
     case "nearly":
-      return `Nearly efficient: ${pct} of this spend, ${left}/month, is still left to save.`;
+      return `Nearly efficient: ${pct} of this spend, ${left}/month, is still left to save.${coming ? ` ${coming}` : ""}`;
     case "small-stakes":
       return `This setup could cost ${pct} less, but only ${left}/month is at stake, so it is not worth your time yet.`;
     case "savings": {

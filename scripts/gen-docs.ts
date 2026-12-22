@@ -130,6 +130,8 @@ function modelBlock(m: ModelPrice): string {
     ...limitLines(m),
   ];
   if (m.retiresOn) lines.push(`- Shutdown date: ${m.retiresOn}`);
+  if (m.retired) lines.push(`- Retired: ${m.retired}`);
+  if (m.priceChange) lines.push(`- Price change: ${m.priceChange}`);
   if (m.note) lines.push(`- Note: ${m.note}`);
   return `### ${m.name}${older}\n\n${lines.join("\n")}`;
 }

@@ -832,7 +832,9 @@ export const snapshot: PriceSnapshot = {
       contextSourceUrl: "https://api-docs.deepseek.com/quick_start/pricing",
       contextPublishedAs: "1M",
       limitsCheckedOn: "2026-12-21",
-      note: "Retired model whose ID is served by DeepSeek-V4.1-Flash-1214 at Flash peak-hour rates (off-peak is half); cache lifetime and minimum cacheable prefix not published: today's bill counts every request as a cache hit with no minimum; a change assumes 300 s (the shortest any provider documents) and 1,024 tokens.",
+      retired:
+        "DeepSeek has retired DeepSeek-V4-Flash: requests to its ID are served by DeepSeek-V4.1-Flash-1214 and billed at Flash rates.",
+      note: "Peak-hour rates (off-peak is half); cache lifetime and minimum cacheable prefix not published: today's bill counts every request as a cache hit with no minimum; a change assumes 300 s (the shortest any provider documents) and 1,024 tokens.",
     },
 
     // Open weight: Together AI serverless; no batch discount on chat models.

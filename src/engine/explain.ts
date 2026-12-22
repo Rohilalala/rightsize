@@ -215,8 +215,14 @@ export function unfitReason(
   return `No recommendation: these requests (${count(over.tokens)} ${unit}) would not fit ${m.name}'s ${over.of} of ${count(over.limit)} tokens, so this line cannot be priced.`;
 }
 
-export const shutdownNote = (m: ModelPrice) =>
-  `${m.name} has a provider-published shutdown date: ${m.retiresOn}.`;
+// What the provider has announced about a model a line runs or is moved to.
+export const cautions = (m: ModelPrice): string[] =>
+  [
+    m.retired,
+    m.priceChange,
+    m.retiresOn &&
+      `${m.name} has a provider-published shutdown date: ${m.retiresOn}.`,
+  ].filter((x): x is string => !!x);
 
 // `paid.costlier`: the steps that raised the cost (the model switch, routing);
 // `paid.by`: the later levers that absorbed it. `hasOptions`: at least one
@@ -290,8 +296,7 @@ export function notesFor(
         ? `${rec.name} caches only requests of at least ${min} input tokens, and this line's are ${count(line.inputTokens)}, so no caching is counted on ${rec.name}.`
         : `${rec.name} caches only prefixes of at least ${min} tokens${rec.caching.minPrefixAssumed ? " (assumed: none is published)" : ""}, and this line's repeated prefix is ${count(Math.floor(prefixTokens(line)))}, so no caching is counted on ${rec.name}.`,
     );
-  for (const m of new Set([cur, rec]))
-    if (m.retiresOn) notes.push(shutdownNote(m));
+  for (const m of new Set([cur, rec])) notes.push(...cautions(m));
   return notes;
 }
 

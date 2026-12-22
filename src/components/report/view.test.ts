@@ -13,8 +13,10 @@ import {
   type Workload,
   type WorkloadLine,
 } from "@/schema/workload";
+import { EfficientBlock } from "./HonestBlocks";
 import { Summary } from "./Summary";
 import {
+  changeComing,
   figureSize,
   formulas,
   hasLeverSavings,
@@ -791,4 +793,48 @@ test("tiles on a mixed report: each step's net change over every line", () => {
     "Batch Still to save $88.00 /month Cuts 24% of the cost at this step",
   );
   expect(text.match(/Part of this pays/g)).toHaveLength(1);
+});
+
+// A line that keeps a model its provider is ending: the report must not say
+// nothing needs changing.
+const keeping = (r: EngineResult, ...ids: string[]): EngineResult => ({
+  ...r,
+  lines: ids.map((id) => ({
+    ...mixed.lines[0],
+    currentModelId: id,
+    recommendedModelId: id,
+  })),
+});
+
+test("a kept model that is ending is named in place of 'nothing to change'", () => {
+  const efficient = graded("A", 99, true, 12);
+  const one = keeping(efficient, "gpt-4o-mini");
+  const said =
+    "GPT-4o mini shuts down on 2027-01-14, so pick its replacement now.";
+  expect(changeComing(one)).toBe(said);
+  expect(verdict(one, mixedWorkload)).toBe(
+    `Nothing to save, but a change is coming: ${said}`,
+  );
+  expect(
+    verdict(keeping(graded("A", 95, true, 60), "gpt-4o-mini"), mixedWorkload),
+  ).toContain(`$60.00/month, is still left to save. ${said}`);
+  expect(
+    changeComing(keeping(efficient, "gpt-4o-mini", "gemini-2.5-pro")),
+  ).toBe(
+    "GPT-4o mini (shuts down on 2027-01-14) and Gemini 2.5 Pro (already retired) are going away, so pick their replacements now.",
+  );
+  expect(changeComing(keeping(efficient, "gpt-6-luna"))).toBeNull();
+  // A line that moves off the model is not keeping it.
+  const [line0] = one.lines;
+  const moved = { ...line0, recommendedModelId: "gpt-6-luna" };
+  expect(changeComing({ ...one, lines: [moved] })).toBeNull();
+  const block = (standing: "efficient" | "nearly") =>
+    renderToStaticMarkup(
+      createElement(EfficientBlock, { standing, coming: said, idPrefix: "p" }),
+    );
+  expect(block("efficient")).toContain(
+    "Nothing to save, but a change is coming",
+  );
+  expect(block("efficient")).not.toContain("needs changing");
+  expect(block("nearly")).toContain("Nearly efficient, and a change is coming");
 });

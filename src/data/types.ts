@@ -46,6 +46,10 @@ export interface ModelPrice {
   checkedOn: string;
   retiresOn?: string; // YYYY-MM-DD, the provider's published shutdown date
   note?: string; // one sentence: any judgment or caveat behind this entry
+  // The provider has retired the model: one sentence naming it and saying what
+  // happens to requests. A line caution, not a pricing note.
+  retired?: string;
+  priceChange?: string; // a published future price change, one sentence
   // The higher price band: a request with more than `above` input tokens pays
   // it whole. `inputX` multiplies input, cached-read and cache-write prices,
   // `outputX` the output price.

@@ -7,10 +7,10 @@ import {
   type Stance,
 } from "@/engine/cost";
 import {
+  cautions,
   mathStep,
   notesFor,
   reasonFor,
-  shutdownNote,
   tradeOff,
   unfitReason,
 } from "@/engine/explain";
@@ -417,7 +417,7 @@ function unassessed(
     savings: { ...zero },
     costEntering: { ...zero },
     reason: unfitReason(m, over),
-    notes: m.retiresOn ? [shutdownNote(m)] : [],
+    notes: cautions(m),
     priceNotes: m.note ? [m.note] : [],
     options: [],
     math: [],

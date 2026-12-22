@@ -480,7 +480,8 @@ Every price the engine uses is listed below with the official page it was read f
 - Caching on batched requests: the two discounts combine — https://platform.claude.com/docs/en/about-claude/pricing — checked 2026-12-22
 - Batch: 50% off — https://platform.claude.com/docs/en/about-claude/pricing#batch-processing — checked 2026-12-22
 - Context window: 200,000 tokens (published as "200K tokens", rounded) — https://platform.claude.com/docs/en/about-claude/models/overview — checked 2026-12-22
-- Note: Retired on Anthropic's own API on 2026-08-05; still served on Google Cloud (Google managed) and Amazon Bedrock, which sets its own bill. The price is Anthropic's list price. The caching page no longer gives this model's minimum prefix: today's bill counts none, a change assumes 1,024 tokens.
+- Retired: Anthropic retired Claude Opus 4.1 on its own API on 2026-08-05; it is still served on Google Cloud (Google managed) and Amazon Bedrock, which sets its own bill.
+- Note: The price is Anthropic's list price.
 
 ### Claude Opus 4 (older model)
 
@@ -491,7 +492,8 @@ Every price the engine uses is listed below with the official page it was read f
 - Caching on batched requests: the two discounts combine — https://platform.claude.com/docs/en/about-claude/pricing — checked 2026-12-22
 - Batch: 50% off — https://platform.claude.com/docs/en/about-claude/pricing#batch-processing — checked 2026-12-22
 - Context window: 200,000 tokens (published as "200K tokens", rounded) — https://platform.claude.com/docs/en/about-claude/models/overview — checked 2026-12-22
-- Note: Retired on Anthropic's own API on 2026-06-15; still served on Google Cloud (Google managed), which sets its own bill. The price is Anthropic's list price. The caching page no longer gives this model's minimum prefix: today's bill counts none, a change assumes 1,024 tokens.
+- Retired: Anthropic retired Claude Opus 4 on its own API on 2026-06-15; it is still served on Google Cloud (Google managed), which sets its own bill.
+- Note: The price is Anthropic's list price. The caching page no longer gives this model's minimum prefix: today's bill counts none, a change assumes 1,024 tokens.
 
 ### Claude Sonnet 5 (older model)
 
@@ -512,7 +514,8 @@ Every price the engine uses is listed below with the official page it was read f
 - Caching on batched requests: the two discounts combine — https://platform.claude.com/docs/en/about-claude/pricing — checked 2026-12-22
 - Batch: 50% off — https://platform.claude.com/docs/en/about-claude/pricing#batch-processing — checked 2026-12-22
 - Context window: 200,000 tokens (published as "200K tokens", rounded) — https://platform.claude.com/docs/en/about-claude/models/overview — checked 2026-12-22
-- Note: Retired on Anthropic's own API on 2026-11-30; still served on Amazon Bedrock, which sets its own bill. The price is Anthropic's list price. The caching page no longer gives this model's minimum prefix: today's bill counts none, a change assumes 1,024 tokens.
+- Retired: Anthropic retired Claude Sonnet 4.5 on its own API on 2026-11-30; it is still served on Amazon Bedrock, which sets its own bill.
+- Note: The price is Anthropic's list price. The caching page no longer gives this model's minimum prefix: today's bill counts none, a change assumes 1,024 tokens.
 
 ### Claude Sonnet 4 (older model)
 
@@ -523,7 +526,8 @@ Every price the engine uses is listed below with the official page it was read f
 - Caching on batched requests: the two discounts combine — https://platform.claude.com/docs/en/about-claude/pricing — checked 2026-12-22
 - Batch: 50% off — https://platform.claude.com/docs/en/about-claude/pricing#batch-processing — checked 2026-12-22
 - Context window: 200,000 tokens (published as "200K tokens", rounded) — https://platform.claude.com/docs/en/about-claude/models/overview — checked 2026-12-22
-- Note: Retired on Anthropic's own API on 2026-06-15; still served on Google Cloud (Google managed), which sets its own bill. The price is Anthropic's list price. The caching page no longer gives this model's minimum prefix: today's bill counts none, a change assumes 1,024 tokens.
+- Retired: Anthropic retired Claude Sonnet 4 on its own API on 2026-06-15; it is still served on Google Cloud (Google managed), which sets its own bill.
+- Note: The price is Anthropic's list price. The caching page no longer gives this model's minimum prefix: today's bill counts none, a change assumes 1,024 tokens.
 
 ### Claude Sonnet 4.6 (older model)
 
@@ -611,7 +615,8 @@ Every price the engine uses is listed below with the official page it was read f
 - Caching on batched requests: the two discounts combine — https://aistudio.google.com/docs/batch-api — checked 2026-12-22
 - Batch: 50% off — https://aistudio.google.com/docs/batch-api — checked 2026-12-22
 - Context window: 1,048,576 tokens (published as the input token limit) — https://aistudio.google.com/docs/models/gemini-3.8-flash — checked 2026-12-22
-- Note: Cache lifetime not published: today's bill counts every request as a cache hit; a change assumes 300 s (the shortest any provider documents). Google doubles this price on 2027-01-01: $1.50 input, $7.50 output and $0.15 cached input per 1M tokens.
+- Price change: Google doubles the price of Gemini 3.8 Flash on 2027-01-01, to $1.50 input, $7.50 output and $0.15 cached input per 1M tokens.
+- Note: Cache lifetime not published: today's bill counts every request as a cache hit; a change assumes 300 s (the shortest any provider documents).
 
 ### Gemini 3.6 Flash (older model)
 
@@ -622,7 +627,8 @@ Every price the engine uses is listed below with the official page it was read f
 - Caching on batched requests: the two discounts combine — https://aistudio.google.com/docs/batch-api — checked 2026-12-22
 - Batch: 50% off — https://aistudio.google.com/docs/batch-api — checked 2026-12-22
 - Context window: 1,048,576 tokens (published as the input token limit) — https://aistudio.google.com/docs/models/gemini-3.6-flash — checked 2026-12-22
-- Note: Cache lifetime not published: today's bill counts every request as a cache hit; a change assumes 300 s (the shortest any provider documents). Google doubles this price on 2027-01-01: $1.50 input, $7.50 output and $0.15 cached input per 1M tokens.
+- Price change: Google doubles the price of Gemini 3.6 Flash on 2027-01-01, to $1.50 input, $7.50 output and $0.15 cached input per 1M tokens.
+- Note: Cache lifetime not published: today's bill counts every request as a cache hit; a change assumes 300 s (the shortest any provider documents).
 
 ### Gemini 3.1 Pro Preview (not rated)
 
@@ -657,7 +663,9 @@ Every price the engine uses is listed below with the official page it was read f
 - Caching on batched requests: the two discounts combine — https://aistudio.google.com/docs/batch-api — checked 2026-12-22
 - Batch: 50% off — https://aistudio.google.com/docs/batch-api — checked 2026-12-22
 - Context window: 1,048,576 tokens (published as the input token limit) — https://aistudio.google.com/docs/models/gemini-3.8-flash — checked 2026-12-22
-- Note: Cache lifetime not published: today's bill counts every request as a cache hit; a change assumes 300 s (the shortest any provider documents). Google has retired this model: requests to it go to Gemini 3.8 Flash and are billed at its price. Google doubles this price on 2027-01-01: $1.50 input, $7.50 output and $0.15 cached input per 1M tokens.
+- Retired: Google has retired Gemini 3.7 Flash: requests to it go to Gemini 3.8 Flash and are billed at its price.
+- Price change: Google doubles the price of Gemini 3.7 Flash on 2027-01-01, to $1.50 input, $7.50 output and $0.15 cached input per 1M tokens.
+- Note: Cache lifetime not published: today's bill counts every request as a cache hit; a change assumes 300 s (the shortest any provider documents).
 
 ### Gemini 3.5 Flash (older model)
 
@@ -668,7 +676,9 @@ Every price the engine uses is listed below with the official page it was read f
 - Caching on batched requests: the two discounts combine — https://aistudio.google.com/docs/batch-api — checked 2026-12-22
 - Batch: 50% off — https://aistudio.google.com/docs/batch-api — checked 2026-12-22
 - Context window: 1,048,576 tokens (published as the input token limit) — https://aistudio.google.com/docs/models/gemini-3.6-flash — checked 2026-12-22
-- Note: Cache lifetime not published: today's bill counts every request as a cache hit; a change assumes 300 s (the shortest any provider documents). Google has retired this model: requests to it go to Gemini 3.6 Flash and are billed at its price. Google doubles this price on 2027-01-01: $1.50 input, $7.50 output and $0.15 cached input per 1M tokens.
+- Retired: Google has retired Gemini 3.5 Flash: requests to it go to Gemini 3.6 Flash and are billed at its price.
+- Price change: Google doubles the price of Gemini 3.5 Flash on 2027-01-01, to $1.50 input, $7.50 output and $0.15 cached input per 1M tokens.
+- Note: Cache lifetime not published: today's bill counts every request as a cache hit; a change assumes 300 s (the shortest any provider documents).
 
 ### Gemini 2.5 Pro (older model)
 
@@ -679,7 +689,9 @@ Every price the engine uses is listed below with the official page it was read f
 - Caching on batched requests: the two discounts combine — https://aistudio.google.com/docs/batch-api — checked 2026-12-22
 - Batch: 50% off — https://aistudio.google.com/docs/batch-api — checked 2026-12-22
 - Context window: 1,048,576 tokens (published as the input token limit) — https://aistudio.google.com/docs/models/gemini-3.8-flash — checked 2026-12-22
-- Note: Cache lifetime not published: today's bill counts every request as a cache hit; a change assumes 300 s (the shortest any provider documents). Google has retired this model: requests to it go to Gemini 3.8 Flash and are billed at its price. Google doubles this price on 2027-01-01: $1.50 input, $7.50 output and $0.15 cached input per 1M tokens.
+- Retired: Google has retired Gemini 2.5 Pro: requests to it go to Gemini 3.8 Flash and are billed at its price.
+- Price change: Google doubles the price of Gemini 2.5 Pro on 2027-01-01, to $1.50 input, $7.50 output and $0.15 cached input per 1M tokens.
+- Note: Cache lifetime not published: today's bill counts every request as a cache hit; a change assumes 300 s (the shortest any provider documents).
 
 ### Gemini 2.5 Flash (older model)
 
@@ -690,7 +702,8 @@ Every price the engine uses is listed below with the official page it was read f
 - Caching on batched requests: the two discounts combine — https://aistudio.google.com/docs/batch-api — checked 2026-12-22
 - Batch: 50% off — https://aistudio.google.com/docs/batch-api — checked 2026-12-22
 - Context window: 1,048,576 tokens (published as the input token limit) — https://aistudio.google.com/docs/models/gemini-3.5-flash-lite — checked 2026-12-22
-- Note: Cache lifetime not published: today's bill counts every request as a cache hit; a change assumes 300 s (the shortest any provider documents). Google has retired this model: requests to it go to Gemini 3.5 Flash-Lite and are billed at its price.
+- Retired: Google has retired Gemini 2.5 Flash: requests to it go to Gemini 3.5 Flash-Lite and are billed at its price.
+- Note: Cache lifetime not published: today's bill counts every request as a cache hit; a change assumes 300 s (the shortest any provider documents).
 
 ### Gemini 3 Flash Preview (older model)
 
@@ -845,7 +858,8 @@ Every price the engine uses is listed below with the official page it was read f
 - Minimum cacheable prefix: 1,024 tokens, assumed (none is published) — https://api-docs.deepseek.com/guides/kv_cache/ — checked 2026-12-21
 - Batch: not available
 - Context window: 1,000,000 tokens (published as "1M", rounded) — https://api-docs.deepseek.com/quick_start/pricing — checked 2026-12-21
-- Note: Retired model whose ID is served by DeepSeek-V4.1-Flash-1214 at Flash peak-hour rates (off-peak is half); cache lifetime and minimum cacheable prefix not published: today's bill counts every request as a cache hit with no minimum; a change assumes 300 s (the shortest any provider documents) and 1,024 tokens.
+- Retired: DeepSeek has retired DeepSeek-V4-Flash: requests to its ID are served by DeepSeek-V4.1-Flash-1214 and billed at Flash rates.
+- Note: Peak-hour rates (off-peak is half); cache lifetime and minimum cacheable prefix not published: today's bill counts every request as a cache hit with no minimum; a change assumes 300 s (the shortest any provider documents) and 1,024 tokens.
 
 ## Open-weight (hosted on Together)
 

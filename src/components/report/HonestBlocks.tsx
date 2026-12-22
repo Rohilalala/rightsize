@@ -25,9 +25,18 @@ const EFFICIENT: Record<
 
 export function EfficientBlock(props: {
   standing: Exclude<Standing, "savings">;
+  coming?: string | null; // view.ts changeComing
   idPrefix: string;
 }) {
-  const { title, body } = EFFICIENT[props.standing];
+  let { title, body } = EFFICIENT[props.standing];
+  if (props.coming && props.standing === "efficient") {
+    title = "Nothing to save, but a change is coming";
+    body = props.coming;
+  } else if (props.coming && props.standing === "nearly") {
+    // Something is left to save, so this one does not say otherwise.
+    title = "Nearly efficient, and a change is coming";
+    body = `${body} ${props.coming}`;
+  }
   return (
     <section
       aria-labelledby={`${props.idPrefix}-efficient`}

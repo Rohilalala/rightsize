@@ -218,8 +218,23 @@ function claude(
 const K200 = { contextWindow: 200_000 };
 const LIMITED =
   "Limited availability: only for organizations Anthropic has verified.";
-const elsewhere = (on: string, where: string) =>
-  `Retired on Anthropic's own API on ${on}; still served on ${where}, which sets its own bill. The price is Anthropic's list price. The caching page no longer gives this model's minimum prefix: today's bill counts none, a change assumes 1,024 tokens.`;
+// Retired on Anthropic's own API, still sold by a cloud provider. `noMinimum`:
+// the caching page no longer gives the model's minimum prefix.
+const elsewhere = (
+  name: string,
+  on: string,
+  where: string,
+  noMinimum = false,
+) => ({
+  retired: `Anthropic retired ${name} on its own API on ${on}; it is still served on ${where}, which sets its own bill.`,
+  note: [
+    "The price is Anthropic's list price.",
+    noMinimum &&
+      "The caching page no longer gives this model's minimum prefix: today's bill counts none, a change assumes 1,024 tokens.",
+  ]
+    .filter(Boolean)
+    .join(" "),
+});
 
 const anthropicNew: ModelPrice[] = [
   claude("claude-opus-5-6", "Claude Opus 5.6", [4, 20, 0.2], 512, {
@@ -252,14 +267,20 @@ const anthropicOther: ModelPrice[] = [
   }),
   claude("claude-opus-4-1-20250805", "Claude Opus 4.1", [15, 75, 1.5], 1_024, {
     ...K200,
-    note: elsewhere(
+    ...elsewhere(
+      "Claude Opus 4.1",
       "2026-08-05",
       "Google Cloud (Google managed) and Amazon Bedrock",
     ),
   }),
   claude("claude-opus-4-20250514", "Claude Opus 4", [15, 75, 1.5], null, {
     ...K200,
-    note: elsewhere("2026-06-15", "Google Cloud (Google managed)"),
+    ...elsewhere(
+      "Claude Opus 4",
+      "2026-06-15",
+      "Google Cloud (Google managed)",
+      true,
+    ),
   }),
   claude("claude-sonnet-5", "Claude Sonnet 5", [2, 10, 0.2], 1_024),
   claude(
@@ -269,12 +290,17 @@ const anthropicOther: ModelPrice[] = [
     null,
     {
       ...K200,
-      note: elsewhere("2026-11-30", "Amazon Bedrock"),
+      ...elsewhere("Claude Sonnet 4.5", "2026-11-30", "Amazon Bedrock", true),
     },
   ),
   claude("claude-sonnet-4-20250514", "Claude Sonnet 4", [3, 15, 0.3], null, {
     ...K200,
-    note: elsewhere("2026-06-15", "Google Cloud (Google managed)"),
+    ...elsewhere(
+      "Claude Sonnet 4",
+      "2026-06-15",
+      "Google Cloud (Google managed)",
+      true,
+    ),
   }),
 ];
 
@@ -302,8 +328,8 @@ function gemini(
     note: [GEMINI_CACHE, note].filter(Boolean).join(" "),
   });
 }
-const DOUBLES =
-  "Google doubles this price on 2027-01-01: $1.50 input, $7.50 output and $0.15 cached input per 1M tokens.";
+const doubles = (name: string) =>
+  `Google doubles the price of ${name} on 2027-01-01, to $1.50 input, $7.50 output and $0.15 cached input per 1M tokens.`;
 // Names people still use whose requests Google now sends to another model and
 // bills at that model's price.
 const rerouted = (
@@ -311,15 +337,13 @@ const rerouted = (
   name: string,
   to: { id: string; name: string },
   prices: number[],
-  more: string[] = [],
+  more: Partial<ModelPrice> = {},
 ) =>
   gemini(id, name, prices, {
     sourceUrl: `${GOOGLE}/deprecations`,
     contextSourceUrl: `${GOOGLE}/models/${to.id}`,
-    note: [
-      `Google has retired this model: requests to it go to ${to.name} and are billed at its price.`,
-      ...more,
-    ].join(" "),
+    retired: `Google has retired ${name}: requests to it go to ${to.name} and are billed at its price.`,
+    ...more,
   });
 const FLASH = [0.75, 3.75, 0.075];
 
@@ -330,9 +354,11 @@ const google: ModelPrice[] = [
   }),
   gemini("gemini-3.8-flash", "Gemini 3.8 Flash", FLASH, {
     role: "other",
-    note: DOUBLES,
+    priceChange: doubles("Gemini 3.8 Flash"),
   }),
-  gemini("gemini-3.6-flash", "Gemini 3.6 Flash", FLASH, { note: DOUBLES }),
+  gemini("gemini-3.6-flash", "Gemini 3.6 Flash", FLASH, {
+    priceChange: doubles("Gemini 3.6 Flash"),
+  }),
   gemini("gemini-3.1-pro-preview", "Gemini 3.1 Pro Preview", [2, 12, 0.2], {
     role: "other",
     longPrompt: {
@@ -352,21 +378,21 @@ const google: ModelPrice[] = [
     "Gemini 3.7 Flash",
     { id: "gemini-3.8-flash", name: "Gemini 3.8 Flash" },
     FLASH,
-    [DOUBLES],
+    { priceChange: doubles("Gemini 3.7 Flash") },
   ),
   rerouted(
     "gemini-3.5-flash",
     "Gemini 3.5 Flash",
     { id: "gemini-3.6-flash", name: "Gemini 3.6 Flash" },
     FLASH,
-    [DOUBLES],
+    { priceChange: doubles("Gemini 3.5 Flash") },
   ),
   rerouted(
     "gemini-2.5-pro",
     "Gemini 2.5 Pro",
     { id: "gemini-3.8-flash", name: "Gemini 3.8 Flash" },
     FLASH,
-    [DOUBLES],
+    { priceChange: doubles("Gemini 2.5 Pro") },
   ),
   rerouted(
     "gemini-2.5-flash",
