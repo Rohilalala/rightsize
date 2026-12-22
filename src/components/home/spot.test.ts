@@ -163,3 +163,10 @@ test("a sentence added for a missing part has a gap, and filling the gap lights 
     expect(found(text)[key], text).toBeDefined();
   }
 });
+
+test("an assistant is what it is said to do; a bare one is a chat", () => {
+  expect(found("a coding assistant").task).toBe("Code");
+  expect(found("a docs Q&A bot").task).toBe("Q&A");
+  expect(found("our writing assistant").task).toBe("Chat");
+  expect(found("a support bot and a nightly tagger").task).toBe("Chat +1");
+});

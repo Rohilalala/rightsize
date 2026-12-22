@@ -52,10 +52,7 @@ const FAMILY =
   /\b(gpt|claude|gemini|mi(?:ni)?stral|deep\s?seek|llama|qwen|muse)(?![a-z])/iu;
 
 const TASKS: [RegExp, string][] = [
-  [
-    /\bchat|\bsupport (bot|agent)|\bassistant\b|\bbots?\b|\bhelp\s?desk\b/iu,
-    "Chat",
-  ],
+  [/\bchat|\bsupport (bot|agent)|\bhelp\s?desk\b/iu, "Chat"],
   [/\bsummar|\bdigests?\b|\brecaps?\b/iu, "Summarisation"],
   [
     /\bclassif|\btag(s|ging|ged|ger)?\b|\blabel|\btriag|\bextract|\bcategori|\bmoderat|\bsentiment\b/iu,
@@ -204,7 +201,12 @@ export function spot(text: string, all: SpotModel[]): Spotted {
       ...first(plain, PROVIDERS).map((h) => h.label),
     ]),
   ];
-  const tasks = first(plain, TASKS);
+  const named = first(plain, TASKS);
+  // A bare "bot" or "assistant" is a chat only if nothing says what it does.
+  const tasks =
+    named.length > 0
+      ? named
+      : first(plain, [[/\bassistant\b|\bbots?\b/iu, "Chat"]]);
   const quality = first(plain, QUALITY)[0]?.label;
   const found: Spotted["found"] = {
     model: hits[0] && `${hits[0].name}${more(hits.length)}`,
