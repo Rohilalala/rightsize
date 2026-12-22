@@ -51,7 +51,11 @@ export const metadata: Metadata = {
     siteName: SITE_NAME,
     type: "website",
   },
-  twitter: { card: "summary", title: HEADLINE, description: SUBHEADLINE },
+  twitter: {
+    card: "summary_large_image",
+    title: HEADLINE,
+    description: SUBHEADLINE,
+  },
 };
 
 const h2 =

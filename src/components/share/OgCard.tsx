@@ -28,7 +28,9 @@ const LIT: Record<Letter, string> = {
 // The grade as the report's segmented dial: 48 segments on a ring, lit to
 // the score (a segment whose middle the score passes), drawn as plain
 // rotated bars. `size` is the dial's width in px.
-function Dial(props: { letter: Letter; score: number; size: number }) {
+// With no letter (the home page's card, which grades nothing) it is lit in
+// white with an empty middle.
+export function Dial(props: { letter?: Letter; score: number; size: number }) {
   const { size } = props;
   const length = size * (9 / 80);
   const width = size * (2.875 / 80);
@@ -54,7 +56,9 @@ function Dial(props: { letter: Letter; score: number; size: number }) {
             borderRadius: width,
             background:
               (i + 0.5) / 48 < props.score / 100
-                ? LIT[props.letter]
+                ? props.letter
+                  ? LIT[props.letter]
+                  : C.ink
                 : C.hairline,
             transform: `rotate(${(360 * i) / 48}deg)`,
             transformOrigin: `${width / 2}px ${size / 2 - size * (3 / 80)}px`,

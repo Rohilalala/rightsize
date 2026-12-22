@@ -5,6 +5,7 @@ import {
   expect,
   fillLine,
   line,
+  meta,
   openForm,
   REPORT_URL,
   test,
@@ -383,4 +384,22 @@ test("a pointer resting on a summary tile does not dim the other tiles", async (
     "opacity",
     "0.35",
   );
+});
+
+test("a shared link to the home page has a large preview image", async ({
+  request,
+}) => {
+  // As a link-preview bot reads it: the server's HTML.
+  const html = await (
+    await request.get("/", { headers: { "user-agent": "Twitterbot/1.0" } })
+  ).text();
+  expect(meta(html, "twitter:card")).toBe("summary_large_image");
+  expect(meta(html, "og:image:alt")).toBe(
+    "Rightsize: Grade your LLM bill. Then check our math.",
+  );
+  const image = new URL(meta(html, "og:image") ?? "");
+  expect(meta(html, "twitter:image")).toContain(image.pathname);
+  const file = await request.get(image.pathname + image.search);
+  expect(file.status()).toBe(200);
+  expect(file.headers()["content-type"]).toBe("image/png");
 });
