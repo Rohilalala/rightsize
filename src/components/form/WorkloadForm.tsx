@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, type ReactNode, useRef, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { secondary } from "@/components/control";
 import { RollLabel } from "@/components/motion/RollLabel";
@@ -23,8 +23,7 @@ import { LineEditor } from "./LineEditor";
 export const button =
   "min-h-11 rounded-full px-5 text-center font-name tracking-name transition-[color,background-color] duration-150 motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50";
 
-// The workload step's rows: the plain-English helper (`helper`), one row per
-// line, then the add control; Calculate below. Which rows are open is view
+// The workload step's rows: one row per line, then the add control; Calculate below. Which rows are open is view
 // state only, never saved: a row opens when it is the only line, when it is
 // first seen with an error or an unconfirmed value (a reload, the helper's
 // lines), when it was just added or filled by the helper, and when
@@ -36,7 +35,6 @@ export function WorkloadForm(props: {
   onCalculate: (w: Workload) => void;
   pending?: boolean;
   formError?: string;
-  helper?: ReactNode;
   // Line IDs the plain-English helper filled; they open when first seen.
   filled?: ReadonlySet<string>;
 }) {
@@ -110,7 +108,6 @@ export function WorkloadForm(props: {
   return (
     <form noValidate onSubmit={submit} className="flex flex-col gap-5">
       <ul className="divide-y divide-hairline rounded-surface shadow-surface">
-        {props.helper && <li className={row}>{props.helper}</li>}
         {draft.lines.map((line, i) => (
           <li key={line.id} className={row}>
             <LineEditor
@@ -154,7 +151,7 @@ export function WorkloadForm(props: {
             Add another line
           </button>
           {full && (
-            <p id="line-limit" className="text-[13px] text-muted">
+            <p id="line-limit" className="text-[15px] text-muted">
               Up to {LIMITS.lines} lines
             </p>
           )}
@@ -175,7 +172,7 @@ export function WorkloadForm(props: {
           id="form-error"
           role="alert"
           tabIndex={-1}
-          className="text-[13px] font-medium text-danger"
+          className="text-[15px] font-medium text-danger"
         >
           {props.formError}
         </p>

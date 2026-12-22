@@ -50,7 +50,7 @@ export function CopyLink({ url }: { url: string }) {
           {state === "copied" ? "Copied" : "Copy link"}
         </button>
       </div>
-      <p aria-live="polite" className="mt-1.5 min-h-5 text-[13px] text-muted">
+      <p aria-live="polite" className="mt-1.5 min-h-5 text-[15px] text-muted">
         {state === "copied" && "Link copied."}
         {state === "manual" && "Select the link and copy it."}
       </p>

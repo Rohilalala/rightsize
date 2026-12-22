@@ -22,10 +22,6 @@ export interface DemoStep {
   savings: { lever: Lever; value: number }[];
 }
 
-// Sent by the sample sentence, heard by the plain-English box
-// (form/DescribeBox.tsx): open, start from this text, take focus.
-export const DESCRIBE_EVENT = "rightsize:describe";
-
 const DWELL_MS = 4200;
 // The sentence changes first, then the read-out answers it.
 const AT = { word: 70, figures: 180, ring: 180, letter: 280, strip: 240 };
@@ -57,10 +53,9 @@ export function HeroDemo(props: {
   const word = (value: string, n: number) => (
     <RollingWord value={value} delay={n * AT.word} className="text-ink" />
   );
-  const sentence = `${a} ${s.words.task} ${b} ${s.words.model}${c} ${s.words.volume} ${d} ${s.words.detail}${end}`;
   const figure = (label: string, value: number, n: number, unit = "") => (
     <div>
-      <p className="text-[13px] text-muted">{label}</p>
+      <p className="text-[15px] text-muted">{label}</p>
       <p
         className={`mt-1 flex items-baseline text-[clamp(1.75rem,2.6vw,2.75rem)] font-medium tracking-figure ${n === 2 && value > 0.005 ? "text-accent" : ""}`}
       >
@@ -92,30 +87,16 @@ export function HeroDemo(props: {
       }
     >
       <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-12 gap-y-8 border-t border-hairline py-10 max-sm:gap-x-6 lg:grid-cols-[minmax(0,1fr)_auto_auto]">
-        <button
-          type="button"
-          onClick={() => {
-            window.dispatchEvent(
-              new CustomEvent(DESCRIBE_EVENT, { detail: sentence }),
-            );
-          }}
-          className="group col-span-2 block cursor-pointer rounded-row text-left lg:col-span-1"
-        >
-          <span className="block min-h-[4lh] text-[clamp(1.375rem,2.3vw,2.25rem)]/[1.3] tracking-name text-muted max-lg:min-h-[2lh] max-sm:min-h-[6lh] xl:min-h-[3lh]">
-            {a} {word(s.words.task, 0)} {b} {word(s.words.model, 1)}
-            {c} {word(s.words.volume, 2)} {d}{" "}
-            <RollingWord
-              value={`${s.words.detail}${end}`}
-              delay={3 * AT.word}
-              block
-              className="text-ink"
-            />
-          </span>
-          <span className="mt-4 inline-flex min-h-11 items-center gap-2 border-b border-control text-sm font-name tracking-name transition-[border-color] duration-150 group-hover:border-ink motion-reduce:transition-none">
-            <span aria-hidden="true" className="caret" />
-            {w.cue}
-          </span>
-        </button>
+        <p className="col-span-2 lg:col-span-1 min-h-[4lh] text-[clamp(1.375rem,2.3vw,2.25rem)]/[1.3] tracking-name text-muted max-lg:min-h-[2lh] max-sm:min-h-[6lh] xl:min-h-[3lh]">
+          {a} {word(s.words.task, 0)} {b} {word(s.words.model, 1)}
+          {c} {word(s.words.volume, 2)} {d}{" "}
+          <RollingWord
+            value={`${s.words.detail}${end}`}
+            delay={3 * AT.word}
+            block
+            className="text-ink"
+          />
+        </p>
         <GradeRing
           score={s.score}
           letter={s.letter}
@@ -130,7 +111,7 @@ export function HeroDemo(props: {
               delay={AT.letter}
               className="text-[80px] font-semibold tracking-figure max-lg:text-[56px]"
             />
-            <span className="-mt-3 flex items-baseline gap-1 font-mono text-[13px] text-muted">
+            <span className="-mt-3 flex items-baseline gap-1 font-mono text-[15px] text-muted">
               <RollingNumber
                 value={String(s.score)}
                 delay={AT.letter}
@@ -163,7 +144,7 @@ export function HeroDemo(props: {
       />
 
       <div className="mt-2 flex flex-col gap-2">
-        <ul className="flex flex-wrap gap-x-6 gap-y-1 text-[13px] max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-3">
+        <ul className="flex flex-wrap gap-x-6 gap-y-1 text-[15px] max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-3">
           {[
             { key: "kept", name: w.kept, value: s.optimised, bg: "bg-ink" },
             ...s.savings.map((x) => ({
@@ -187,7 +168,7 @@ export function HeroDemo(props: {
           ))}
         </ul>
         <div className="flex items-center gap-1.5">
-          <p className="mr-auto text-[13px] text-muted max-sm:sr-only">
+          <p className="mr-auto text-[15px] text-muted max-sm:sr-only">
             {w.caption}
           </p>
           {steps.map((x, i) => (

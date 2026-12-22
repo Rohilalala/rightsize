@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import { engineData } from "@/data";
-import { DEMO_LINES, DEMO_WORDS, demoSteps } from "./demo";
+import { DEMO_LINES, DEMO_WORDS, demoSteps, sampleSentence } from "./demo";
+import { PROMPT_WORDS } from "./prompt";
 
 const TASKS: Record<string, string> = {
   "support bot": "chat",
@@ -52,16 +53,20 @@ test("the samples show an A, a D or F, at least three letters, and every lever's
     ).toBeCloseTo(s.current, 6);
 });
 
-test("LANDING_COPY.md holds the demo's words", () => {
+test("LANDING_COPY.md holds the demo's and the prompt box's words", () => {
   const md = readFileSync(
     new URL("../../LANDING_COPY.md", import.meta.url),
     "utf8",
   );
-  const { sentence, levers, ...rest } = DEMO_WORDS;
-  for (const s of [...Object.values(rest), ...Object.values(levers)])
-    expect(md).toContain(s);
-  for (const { words: w } of DEMO_LINES)
-    expect(md).toContain(
-      `${sentence[0]} ${w.task} ${sentence[1]} ${w.model}${sentence[2]} ${w.volume} ${sentence[3]} ${w.detail}${sentence[4]}`,
-    );
+  const { sentence: _, levers, ...rest } = DEMO_WORDS;
+  const { parts, ...prompt } = PROMPT_WORDS;
+  for (const text of [
+    ...Object.values(rest),
+    ...Object.values(levers),
+    ...Object.values(prompt),
+    ...Object.values(parts).flatMap((p) => [p.name, p.add]),
+  ])
+    expect(md).toContain(text);
+  for (const { words } of DEMO_LINES)
+    expect(md).toContain(sampleSentence(words));
 });

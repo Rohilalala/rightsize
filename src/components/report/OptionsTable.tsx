@@ -16,11 +16,11 @@ export function OptionsTable(props: {
   if (props.options.length === 0) return null;
   return (
     <table className="w-full text-sm">
-      <caption className="mb-2 text-left text-[13px] font-medium text-muted">
+      <caption className="mb-2 text-left text-[15px] font-medium text-muted">
         Cheapest models that qualify
       </caption>
       <thead>
-        <tr className="whitespace-nowrap border-b border-hairline text-[13px] text-muted">
+        <tr className="whitespace-nowrap border-b border-hairline text-[15px] text-muted">
           <th scope="col" className="py-2 pr-3 text-left font-medium">
             Model
           </th>
@@ -56,7 +56,7 @@ export function OptionsTable(props: {
                 <td
                   colSpan={3}
                   headers={id}
-                  className="pt-1 pb-3 text-[13px] text-muted"
+                  className="pt-1 pb-3 text-[15px] text-muted"
                 >
                   {o.modelId === props.recommendedId && (
                     <span className="mr-2 inline-flex h-5 items-center justify-center rounded-full px-2 ring-1 ring-inset ring-teal text-center align-[1px] text-xs font-medium text-accent">

@@ -2,7 +2,13 @@ import { expect, test } from "vitest";
 import { engineData } from "@/data";
 import { runEngine } from "@/engine";
 import type { WorkloadLine } from "@/schema/workload";
-import { INPUT_LABELS, inputLabel, splitInputs } from "./inputs";
+import {
+  constantTables,
+  INPUT_LABELS,
+  inputLabel,
+  splitInputs,
+  stepRows,
+} from "./inputs";
 import { modelNamesFrom } from "./view";
 
 const names = modelNamesFrom(engineData.snapshot);
@@ -120,4 +126,36 @@ test("splitInputs: nothing lost, nothing shown twice, constants found from the d
         ["applied", "costBefore", "meterlineDiscount"].includes(k),
       ),
     ).toBe(false);
+});
+
+test("the pivoted tables hold every input once, under its own step or model", () => {
+  for (const l of result.lines) {
+    const { constants, perStep } = splitInputs(l.math);
+    const { line, models, terms } = constantTables(constants);
+    const back = [
+      ...line,
+      ...terms.flatMap((r) =>
+        r.cells.flatMap((v, i) =>
+          v === undefined ? [] : [[`${models[i]}.${r.key}`, v]],
+        ),
+      ),
+    ];
+    expect(back).toHaveLength(constants.length);
+    expect(new Map(back as [string, number | string][])).toEqual(
+      new Map(constants),
+    );
+    const rows = stepRows(perStep);
+    perStep.forEach((entries, i) => {
+      expect(
+        new Map(
+          rows.flatMap((r) =>
+            r.cells[i] === undefined ? [] : [[r.key, r.cells[i]] as const],
+          ),
+        ),
+      ).toEqual(new Map(entries));
+    });
+    expect(new Set(rows.map((r) => r.key)).size).toBe(rows.length);
+    // The answer first.
+    expect(rows[0].key).toBe("applied");
+  }
 });

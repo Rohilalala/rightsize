@@ -126,7 +126,7 @@ export function Summary(props: {
     <div className="depth-summary">
       <Bento
         columns={4}
-        rowHeight={200}
+        rowHeight={220}
         items={[
           {
             id: "grade",

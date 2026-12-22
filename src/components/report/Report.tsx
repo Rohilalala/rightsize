@@ -52,7 +52,7 @@ export function Report(props: {
         className="flex flex-col gap-4"
       >
         {/* A chapter break: room for the dial to turn behind the heading. */}
-        <div className="relative isolate py-28 max-lg:py-14">
+        <div className="relative isolate py-20 max-lg:py-10">
           <DepthDial
             bleed
             className="-top-40 -right-32 size-[680px] max-lg:size-[380px]"
@@ -73,13 +73,14 @@ export function Report(props: {
             index={i}
             names={props.modelNames}
             idPrefix={idPrefix}
+            open={result.lines.length === 1}
           />
         ))}
       </section>
 
       <HowPriced result={result} idPrefix={idPrefix} />
 
-      <p className="mt-2 text-[13px] text-muted">
+      <p className="mt-2 text-[15px] text-muted">
         Prices as of{" "}
         <span className="font-mono tabular-nums">{result.snapshotId}</span> ·
         engine v{result.engineVersion} · every price and tier placement is

@@ -20,13 +20,36 @@ See what your workload costs today, what cheaper models and discounts would save
 
 (25 words; limit 25)
 
-## Primary CTA
+## Prompt box and primary CTA
 
-Button: **Grade my LLM bill**
+The first thing on the page is a box to write in, as in a chat app. Its button is the primary CTA.
 
-Under it: Free. No sign-up, no API key.
+- Button: **Grade my LLM bill** (while waiting: Reading…)
+- Text box name: Describe your workload in your own words
+- Placeholder: What do you use an LLM for, on which model, and how many requests a month?
+- Under the box: "Try an example" with the live demo's five workloads, then: Free. No sign-up, no API key.
+- The way round it: Fill in the form yourself
 
-The button jumps to the form directly below the hero; there is no second page. The form's own submit button stays **Calculate**, because by then the reader is doing the work, not being invited to.
+The button sends the text once to an AI model, which fills in the form below. The visitor checks it there and presses **Calculate**.
+
+**The checklist.** As the visitor types, a list (named "What your description covers") lights up what the text already says and leaves the rest as buttons. It is plain pattern matching in the browser: Checked in your browser as you type, without AI. Pressing a missing part adds a sentence with a gap to fill:
+
+- Model: The model is ___. (a family without a version asks: which version?)
+- Requests: It handles ___ requests a month.
+- Provider: The provider is ___.
+- Task: It is used for ___.
+- Prompt size: The average prompt is ___ tokens.
+- Answer size: The average answer is ___ tokens.
+- Quality: The quality needed is ___.
+- Repeated prompt: Every request has the same system prompt.
+- Can wait: The work can wait overnight.
+
+One line sums it up:
+
+- Empty: Start with what it does, the model and the monthly requests.
+- Model or requests missing: "Still needed: model and requests" (or the one that is missing)
+- Both there: Enough to grade. Add more for a closer number.
+- All nine there: Everything is here.
 
 ## Live demo
 
@@ -38,25 +61,23 @@ Under the hero, five sample workloads follow each other. Each is priced by the e
 - We run a coding assistant on Claude Sonnet 5.5, about 100,000 requests a month, with medium-length prompts.
 - We run a sales chatbot on DeepSeek-V4-Pro, about 250,000 requests a month, with a long shared system prompt.
 
-Pressing the sentence (cue: "Click to write your own") opens the plain-English box in the form with that sentence selected, ready to be replaced.
-
 Around it: Today, Could be and Saved a year, with "/month" after the monthly figures and "/ 100" after the score; the bill's parts, Still paid, Model switch, Routing, Caching and Batch; the caption "Sample workloads, priced by the same engine as your report."; and controls named "Sample 1: support bot" and so on, "Pause the samples" and "Play the samples".
 
 ## Workload step
 
-The form sits in one card, the first of two steps (the report is the second, reached by **Calculate**). Above the form's rows:
+The form sits in one card, the second of three steps (the box is the first; the report is the third, reached by **Calculate**). Above the form's rows:
 
-- Step label: Step 1 of 2
-- Heading: Add your workloads
-- Help line: One row per model you call. Fill in what you know, check the values marked •, then press Calculate.
+- Step label: Step 2 of 3
+- Heading: Check the details
+- Help line: One row per model you call. The box above fills these in, or you can. Check the values marked •, then press Calculate.
 
-The rows themselves (the plain-English helper, one row per workload, the add control) use the form's own words, which live with the form, not here.
+The rows themselves (one row per workload, the add control) use the form's own words, which live with the form, not here.
 
 ## How it works
 
 Section heading: How it works
 
-1. **Describe your workload.** For each line: the model, requests a month, average tokens in and out, the task, and the quality you need. Or write it in plain English and an AI model fills in the form for you to check.
+1. **Describe your workload.** Write it in plain English and an AI model fills in the form for you to check. Or fill it in yourself: the model, requests a month, average tokens in and out, the task, and the quality you need.
 2. **Get a grade.** The score is what your bill could be as a share of what it is now, so 100 means nothing to cut. 90 or more is an A; under 35 is an F.
 3. **Check the math.** Each line shows what a model switch, routing, caching and batch would save. Open it for the inputs used and the price pages, with the date they were read.
 
@@ -84,11 +105,11 @@ Two questions are the brief's. The other three are what this reader asks next: w
 
 ### Is my data stored?
 
-The form saves itself in your browser's local storage, so a reload keeps your work. Nothing leaves your browser until you press Calculate or “Fill the form from this”.
+The form saves itself in your browser's local storage, so a reload keeps your work. Nothing leaves your browser until you press “Grade my LLM bill” in the box at the top, or Calculate.
 
 Calculate sends the workload to our server, which recalculates it and stores the workload and its result under a random 12-character ID. That ID is your report's link. Anyone with the link sees everything you entered for the workload, labels included, and the results. The report is not listed anywhere, asks search engines not to index it, and has no expiry date or delete button.
 
-“Fill the form from this” sends your description once to OpenAI's API, which turns it into form fields. Our server does not save the description, and we ask OpenAI not to store it; OpenAI may still keep it in its abuse-monitoring logs for up to 30 days, or longer if the law requires it or it is needed to protect its services or others from harm.
+“Grade my LLM bill” sends your description once to OpenAI's API, which turns it into form fields. Our server does not save the description, and we ask OpenAI not to store it; OpenAI may still keep it in its abuse-monitoring logs for up to 30 days, or longer if the law requires it or it is needed to protect its services or others from harm.
 
 Your email, and any company, role, monthly spend or call request you add, go to a private table that Meterline reads; the public report never reads it. We try to email you your report's link, through our email provider, Resend. Price-drop requests are stored; nothing sends price-change emails yet. If you ask for a call, you get a link to book it, or the request is saved for a person at Meterline to follow up by email; the tool does not send that itself. To cap emails per address, a hashed form of your address is kept as a rate-limit key in Upstash Redis for up to about two days.
 
@@ -118,7 +139,7 @@ The grade and the headline savings never include Meterline. Its discount is a se
 
 No. Rightsize never connects to your provider account, and it asks for the length of your prompts in tokens, not their text.
 
-If you use the plain-English box, describe the workload rather than pasting real prompts: that text goes to a language model.
+If you use the box at the top, describe the workload rather than pasting real prompts: that text goes to a language model.
 
 ### Which providers and models does it cover?
 

@@ -78,3 +78,54 @@ export function splitInputs(steps: MathStep[]): {
     ),
   };
 }
+
+// One row of a pivoted table: the input's key and its value in each column
+// (undefined where that column has none).
+export interface PivotRow {
+  key: string;
+  cells: (number | string | undefined)[];
+}
+
+function pivot(columns: Entry[][]): PivotRow[] {
+  const keys = [...new Set(columns.flatMap((c) => c.map(([key]) => key)))];
+  const maps = columns.map((c) => new Map(c));
+  return keys.map((key) => ({ key, cells: maps.map((m) => m.get(key)) }));
+}
+
+// What a reader looks for first: was it applied, and what did it do to the
+// cost. Everything else follows in the engine's order.
+const FIRST = ["applied", "costBefore", "costIfApplied", "cost"];
+const rank = (key: string) => {
+  const i = FIRST.indexOf(key);
+  return i === -1 ? FIRST.length : i;
+};
+
+// The inputs each step has of its own, as one table: a row per input, a
+// column per step.
+export const stepRows = (perStep: Entry[][]): PivotRow[] =>
+  pivot(perStep).sort((a, b) => rank(a.key) - rank(b.key));
+
+// The inputs that stay the same: the line's own, and the models' terms as one
+// table with a row per term and a column per model.
+export function constantTables(constants: Entry[]): {
+  line: Entry[];
+  models: string[]; // model IDs, one per column
+  terms: PivotRow[]; // keys without the model prefix
+} {
+  const byModel = new Map<string, Entry[]>();
+  const line: Entry[] = [];
+  for (const [key, value] of constants) {
+    const dot = key.lastIndexOf(".");
+    if (dot === -1) {
+      line.push([key, value]);
+      continue;
+    }
+    const id = key.slice(0, dot);
+    byModel.set(id, [...(byModel.get(id) ?? []), [key.slice(dot + 1), value]]);
+  }
+  return {
+    line,
+    models: [...byModel.keys()],
+    terms: pivot([...byModel.values()]),
+  };
+}

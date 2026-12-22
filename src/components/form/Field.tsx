@@ -166,7 +166,7 @@ export function QualityField(props: {
           </label>
         ))}
       </div>
-      <p aria-hidden="true" className="mt-1.5 text-[13px] text-muted">
+      <p aria-hidden="true" className="mt-1.5 text-[15px] text-muted">
         {QUALITY_TEXT[props.value][1]}
       </p>
     </fieldset>

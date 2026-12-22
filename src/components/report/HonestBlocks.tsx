@@ -110,7 +110,7 @@ export function MeterlineBlock(props: {
             </>
           )}
         </p>
-        <p className="mt-1 text-[13px] text-muted">
+        <p className="mt-1 text-[15px] text-muted">
           Assumes Meterline's discount is a flat {pct} off list price.
         </p>
       </div>{" "}

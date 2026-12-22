@@ -252,7 +252,7 @@ export function LeadForm(props: {
           </div>
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-[13px] text-muted">
+            <p className="text-[15px] text-muted">
               Your email and company are never shown on the public report.
             </p>
             <button
@@ -268,7 +268,7 @@ export function LeadForm(props: {
               ref={alert}
               role="alert"
               tabIndex={-1}
-              className="rounded text-[13px] font-medium text-danger"
+              className="rounded text-[15px] font-medium text-danger"
             >
               {formError}
             </p>

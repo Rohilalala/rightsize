@@ -25,7 +25,7 @@ export const HEADINGS = {
 export const STEPS: { title: string; body: string }[] = [
   {
     title: "Describe your workload",
-    body: "For each line: the model, requests a month, average tokens in and out, the task, and the quality you need. Or write it in plain English and an AI model fills in the form for you to check.",
+    body: "Write it in plain English and an AI model fills in the form for you to check. Or fill it in yourself: the model, requests a month, average tokens in and out, the task, and the quality you need.",
   },
   {
     title: "Get a grade",
@@ -59,9 +59,9 @@ export const FAQ: { q: string; a: string[] }[] = [
   {
     q: "Is my data stored?",
     a: [
-      "The form saves itself in your browser's local storage, so a reload keeps your work. Nothing leaves your browser until you press Calculate or “Fill the form from this”.",
+      "The form saves itself in your browser's local storage, so a reload keeps your work. Nothing leaves your browser until you press “Grade my LLM bill” in the box at the top, or Calculate.",
       "Calculate sends the workload to our server, which recalculates it and stores the workload and its result under a random 12-character ID. That ID is your report's link. Anyone with the link sees everything you entered for the workload, labels included, and the results. The report is not listed anywhere, asks search engines not to index it, and has no expiry date or delete button.",
-      "“Fill the form from this” sends your description once to OpenAI's API, which turns it into form fields. Our server does not save the description, and we ask OpenAI not to store it; OpenAI may still keep it in its abuse-monitoring logs for up to 30 days, or longer if the law requires it or it is needed to protect its services or others from harm.",
+      "“Grade my LLM bill” sends your description once to OpenAI's API, which turns it into form fields. Our server does not save the description, and we ask OpenAI not to store it; OpenAI may still keep it in its abuse-monitoring logs for up to 30 days, or longer if the law requires it or it is needed to protect its services or others from harm.",
       "Your email, and any company, role, monthly spend or call request you add, go to a private table that Meterline reads; the public report never reads it. We try to email you your report's link, through our email provider, Resend. Price-drop requests are stored; nothing sends price-change emails yet. If you ask for a call, you get a link to book it, or the request is saved for a person at Meterline to follow up by email; the tool does not send that itself. To cap emails per address, a hashed form of your address is kept as a rate-limit key in Upstash Redis for up to about two days.",
       "There is no account. To stop abuse, your IP address is the key for rate-limit counters, which expire within about two days.",
     ],
@@ -88,7 +88,7 @@ export const FAQ: { q: string; a: string[] }[] = [
     q: "Do I need to share an API key or my prompts?",
     a: [
       "No. Rightsize never connects to your provider account, and it asks for the length of your prompts in tokens, not their text.",
-      "If you use the plain-English box, describe the workload rather than pasting real prompts: that text goes to a language model.",
+      "If you use the box at the top, describe the workload rather than pasting real prompts: that text goes to a language model.",
     ],
   },
   {
@@ -102,9 +102,9 @@ export const FAQ: { q: string; a: string[] }[] = [
 
 // The workload step around the form: step 1 of 2 (the report is step 2).
 export const STEP = {
-  label: "Step 1 of 2",
-  title: "Add your workloads",
-  help: "One row per model you call. Fill in what you know, check the values marked •, then press Calculate.",
+  label: "Step 2 of 3",
+  title: "Check the details",
+  help: "One row per model you call. The box above fills these in, or you can. Check the values marked •, then press Calculate.",
 };
 
 // The section menu in the sticky header (components/SiteHeader.tsx), in page

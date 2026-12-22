@@ -74,7 +74,7 @@ export function Field(props: {
       >
         <label
           htmlFor={id}
-          className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-name tracking-name"
+          className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px] font-name tracking-name"
         >
           {label}
           {inferred && <Unconfirmed />}
@@ -83,7 +83,7 @@ export function Field(props: {
       </div>
       {props.children}
       <div
-        className={`flex flex-col gap-1 text-[13px] empty:hidden ${flush ? "" : "pt-1.5"}`}
+        className={`flex flex-col gap-1 text-[15px] empty:hidden ${flush ? "" : "pt-1.5"}`}
       >
         {readout && (
           <p id={readoutId(id)} className="font-mono tabular-nums text-muted">
@@ -133,7 +133,7 @@ export function Check(props: {
         {inferred && <Unconfirmed />}
       </label>
       {help && (
-        <p id={helpId(id)} className="text-[13px] text-muted">
+        <p id={helpId(id)} className="text-[15px] text-muted">
           {help}
         </p>
       )}

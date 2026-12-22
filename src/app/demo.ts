@@ -14,7 +14,6 @@ import type { TaskType } from "@/schema/workload";
 export const DEMO_WORDS = {
   // The sample sentence around its four changing parts.
   sentence: ["We run a", "on", ", about", "requests a month,", "."],
-  cue: "Click to write your own",
   caption: "Sample workloads, priced by the same engine as your report.",
   today: "Today",
   could: "Could be",
@@ -116,6 +115,18 @@ export const DEMO_LINES: {
     batchableShare: 0,
   },
 ];
+
+export function sampleSentence(w: (typeof DEMO_LINES)[number]["words"]) {
+  const [a, b, c, d, end] = DEMO_WORDS.sentence;
+  return `${a} ${w.task} ${b} ${w.model}${c} ${w.volume} ${d} ${w.detail}${end}`;
+}
+
+// The prompt box's examples: the same sentences.
+export const promptExamples = () =>
+  DEMO_LINES.map(({ words }) => ({
+    label: words.task.charAt(0).toUpperCase() + words.task.slice(1),
+    text: sampleSentence(words),
+  }));
 
 export function demoSteps(): DemoStep[] {
   return DEMO_LINES.map(({ words, length, ...line }, i) => {

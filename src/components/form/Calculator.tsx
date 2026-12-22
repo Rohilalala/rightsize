@@ -5,9 +5,9 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { flushSync } from "react-dom";
 import { createReport } from "@/app/actions";
 import type { DraftLine, DraftWorkload, Workload } from "@/schema/workload";
-import { DescribeBox } from "./DescribeBox";
 import { clearUnknownModels, emptyLine, type ModelChoice } from "./draft";
-import { mergeLines } from "./merge";
+import { useFill } from "./fill";
+import { filledMessage, mergeLines } from "./merge";
 import { reportOutcome } from "./outcome";
 import { forSave, parseSaved, STORAGE_KEY, serialize } from "./saved";
 import { WorkloadForm } from "./WorkloadForm";
@@ -26,6 +26,8 @@ export function Calculator({ models }: { models: ModelChoice[] }) {
   const [filledIds, setFilledIds] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
+  // Said once above the rows, after the helper filled them.
+  const [filled, setFilled] = useState("");
   // What storage holds now; null until it has been read.
   const saved = useRef<DraftWorkload | null>(null);
 
@@ -58,19 +60,35 @@ export function Calculator({ models }: { models: ModelChoice[] }) {
     }
   }
 
-  // Lines read by the AI helper go into the form; nothing is calculated.
-  function fill(lines: DraftLine[]): number {
-    if (draft === null) return lines.length;
-    const merged = mergeLines(draft, lines, models);
-    const before = new Set(draft.lines.map((l) => l.id));
-    setFilledIds(
-      new Set(
-        merged.draft.lines.filter((l) => !before.has(l.id)).map((l) => l.id),
-      ),
-    );
-    change(merged.draft);
-    return merged.leftOut;
-  }
+  // Lines read by the AI helper (the prompt box at the top of the page) go
+  // into the form; nothing is calculated. The page moves here and the message
+  // takes focus, so it is read out once and Tab goes on to the lines.
+  const fill = useFill();
+  useEffect(() => {
+    fill.current = (lines) => {
+      if (draft === null) return;
+      const merged = mergeLines(draft, lines, models);
+      const before = new Set(draft.lines.map((l) => l.id));
+      flushSync(() => {
+        setFilledIds(
+          new Set(
+            merged.draft.lines
+              .filter((l) => !before.has(l.id))
+              .map((l) => l.id),
+          ),
+        );
+        change(merged.draft);
+        setFilled(filledMessage(lines.length, merged.leftOut));
+      });
+      const message = document.getElementById("form-filled");
+      message?.focus({ preventScroll: true });
+      const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      message?.scrollIntoView({ behavior: still ? "auto" : "smooth" });
+    };
+    return () => {
+      fill.current = null;
+    };
+  });
 
   function calculate(workload: Workload) {
     setFormError(undefined);
@@ -91,8 +109,16 @@ export function Calculator({ models }: { models: ModelChoice[] }) {
       aria-busy={pending}
       className="flex flex-col gap-6"
     >
+      {filled && (
+        <p
+          id="form-filled"
+          tabIndex={-1}
+          className="scroll-mt-28 rounded-row px-4 py-3 ring-1 ring-inset ring-teal"
+        >
+          {filled}
+        </p>
+      )}
       <WorkloadForm
-        helper={<DescribeBox onFill={fill} />}
         filled={filledIds}
         draft={draft ?? FIRST_RENDER}
         onChange={change}

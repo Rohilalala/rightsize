@@ -3,13 +3,13 @@ import type { LineResult } from "@/engine";
 import { QUALITY_TEXT, TASK_LABELS } from "@/schema/labels";
 import type { WorkloadLine } from "@/schema/workload";
 import { formatPct, isZeroUsd, plural } from "./format";
-import { MathDetails } from "./MathDetails";
+import { foldSummary, MathDetails } from "./MathDetails";
 import { Money } from "./Money";
 import { OptionsTable } from "./OptionsTable";
 import { Swatch } from "./Swatch";
 import { LEVER_NAMES, LEVERS, lineTitle, modelName } from "./view";
 
-const label = "text-[13px] font-medium text-muted";
+const label = "text-[15px] font-medium text-muted";
 
 // One workload line: what changes, why, the options, and the math. `input`
 // is the workload line it came from, if found.
@@ -19,6 +19,7 @@ export function LineBreakdown(props: {
   index: number;
   names: Record<string, string>;
   idPrefix: string;
+  open: boolean; // the comparison starts open (a report with one line)
 }) {
   const { line, input } = props;
   const name = (id: string) => modelName(props.names, id);
@@ -41,7 +42,7 @@ export function LineBreakdown(props: {
           <p className="mt-1 text-sm text-muted">
             {TASK_LABELS[input.task]} · {QUALITY_TEXT[input.quality][0]}
           </p>
-          <p className="mt-0.5 text-[13px] tabular-nums text-muted">
+          <p className="mt-0.5 text-[15px] tabular-nums text-muted">
             {[
               `${plural(input.requestsPerMonth, "request")} a month`,
               `${plural(input.inputTokens, "token")} in`,
@@ -120,44 +121,50 @@ export function LineBreakdown(props: {
         </div>
       )}
 
-      <div className="mt-6 grid gap-6 sm:grid-cols-[minmax(0,2fr)_minmax(0,5fr)] sm:gap-8 xl:gap-16">
-        <table className="w-full self-start text-sm">
-          <caption className={`mb-2 text-left ${label}`}>
-            Saving by lever
-          </caption>
-          <thead className="sr-only">
-            <tr>
-              <th scope="col">Lever</th>
-              <th scope="col">Saving a month</th>
-            </tr>
-          </thead>
-          <tbody>
-            {LEVERS.map((lever) => (
-              <tr
-                key={lever}
-                data-lever={lever}
-                className="border-b border-hairline last:border-0"
-              >
-                <th scope="row" className="py-2 pr-3 text-left font-normal">
-                  <span className="inline-flex items-center gap-2">
-                    <Swatch lever={lever} />
-                    {LEVER_NAMES[lever]}
-                  </span>
-                </th>
-                <td className="py-2 text-right">
-                  <Money value={line.savings[lever]} saving />
-                </td>
+      <details open={props.open} className="mt-6 border-t border-hairline">
+        <summary className={foldSummary}>
+          Savings by lever and other models
+          <span className="sr-only"> for {title}</span>
+        </summary>
+        <div className="grid gap-8 pt-2 pb-6 sm:grid-cols-[minmax(0,2fr)_minmax(0,5fr)] sm:gap-8 xl:gap-16">
+          <table className="w-full self-start text-sm">
+            <caption className={`mb-2 text-left ${label}`}>
+              Saving by lever
+            </caption>
+            <thead className="sr-only">
+              <tr>
+                <th scope="col">Lever</th>
+                <th scope="col">Saving a month</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-        <OptionsTable
-          options={line.options}
-          recommendedId={line.recommendedModelId}
-          names={props.names}
-          idPrefix={id}
-        />
-      </div>
+            </thead>
+            <tbody>
+              {LEVERS.map((lever) => (
+                <tr
+                  key={lever}
+                  data-lever={lever}
+                  className="border-b border-hairline last:border-0"
+                >
+                  <th scope="row" className="py-2 pr-3 text-left font-normal">
+                    <span className="inline-flex items-center gap-2">
+                      <Swatch lever={lever} />
+                      {LEVER_NAMES[lever]}
+                    </span>
+                  </th>
+                  <td className="py-2 text-right">
+                    <Money value={line.savings[lever]} saving />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <OptionsTable
+            options={line.options}
+            recommendedId={line.recommendedModelId}
+            names={props.names}
+            idPrefix={id}
+          />
+        </div>
+      </details>
 
       <MathDetails
         steps={line.math}

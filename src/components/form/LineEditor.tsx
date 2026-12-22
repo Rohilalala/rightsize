@@ -126,7 +126,7 @@ export function LineEditor(props: {
     >
       <div className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 py-1.5">
         <div className="min-w-0 flex-1">
-          <h3 id={id("heading")} className="text-[13px] font-medium text-muted">
+          <h3 id={id("heading")} className="text-[15px] font-medium text-muted">
             Line {index + 1}
           </h3>
           {summary.length > 0 && (
@@ -164,7 +164,7 @@ export function LineEditor(props: {
           from assistive technology; their values stay in the draft. */}
       <div id={id("body")} hidden={!open} className="pt-2">
         {toCheck > 0 && (
-          <p className="mb-4 flex flex-wrap items-center gap-x-1.5 text-[13px] text-muted">
+          <p className="mb-4 flex flex-wrap items-center gap-x-1.5 text-[15px] text-muted">
             {toCheck} {toCheck === 1 ? "value" : "values"} to check, marked
             <Dot />
             <span className="sr-only">"please check"</span>
@@ -274,7 +274,7 @@ export function LineEditor(props: {
             // the line crosses the limit). The two colours are the theme's
             // surface (black) and ink (white). Left-aligned in the card.
             <div className="sm:col-span-2 xl:col-span-6">
-              <p className="mb-1.5 text-[13px] text-muted">
+              <p className="mb-1.5 text-[15px] text-muted">
                 How much of {model.name}'s {meter.of} one request uses.
               </p>
               <ContextMeter

@@ -18,7 +18,7 @@ export function GradeBadge(props: {
       <div>
         <h2
           id={`${props.idPrefix}-grade`}
-          className="text-[13px] font-medium text-muted"
+          className="text-[15px] font-medium text-muted"
         >
           LLM spend grade
         </h2>

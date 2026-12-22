@@ -24,7 +24,7 @@ export function ShareBar(props: {
       >
         <h2
           id={`${props.idPrefix}-share`}
-          className="text-[13px] font-medium text-muted"
+          className="text-[15px] font-medium text-muted"
         >
           Share this report
         </h2>
@@ -47,7 +47,7 @@ export function ShareBar(props: {
             Share on LinkedIn{newTab}
           </a>
         </div>
-        <p className="mt-4 text-[13px] text-muted">
+        <p className="mt-4 text-[15px] text-muted">
           This link shows everything entered for the workload, labels included,
           and the results. It never shows the email, company or role from the
           email form.

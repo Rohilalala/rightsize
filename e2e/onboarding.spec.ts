@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { Page } from "@playwright/test";
 import {
   expect,
   fillLine,
@@ -8,6 +9,12 @@ import {
   reportsWith,
   test,
 } from "./fixtures";
+
+const GRADE = "Grade my LLM bill";
+const promptBox = (page: Page) =>
+  page.getByRole("textbox", {
+    name: "Describe your workload in your own words",
+  });
 
 // The workload step's rows (WorkloadForm.tsx): which open, and what a closed
 // one hides. Open state is view state; the saved draft keeps its shape.
@@ -100,11 +107,8 @@ test("every line the plain-English helper fills opens for review", async ({
     }),
   );
   await openForm(page);
-  await page.getByRole("button", { name: "Open the description box" }).click();
-  await page
-    .getByRole("textbox", { name: /describe your workload/i })
-    .fill("A support bot and a nightly tagger.");
-  await page.getByRole("button", { name: "Fill the form from this" }).click();
+  await promptBox(page).fill("A support bot and a nightly tagger.");
+  await page.getByRole("button", { name: GRADE }).click();
 
   // They replaced the untouched first line; both are open (their fields
   // visible, not only present), complete or not.
@@ -157,66 +161,49 @@ test("a line left alone opens and stays open when another line is added", async 
   await expect(label).toHaveValue(`Alone ${marker}`);
 });
 
-test("the helper's row is locked only while it reads, says why, and closes after an answer or a failure with focus on its toggle", async ({
+test("the prompt box says it is reading, then why it could not, and keeps the text", async ({
   page,
 }) => {
   let answer: () => void = () => {};
   const answered = new Promise<void>((resolve) => {
     answer = resolve;
   });
+  let sent = 0;
   await page.route("**/api/intake", async (route) => {
+    sent++;
     await answered;
     await route.fulfill({ json: { ok: false, reason: "disabled" } });
   });
   await openForm(page);
-  await page.getByRole("button", { name: "Open the description box" }).click();
-  const text = page.getByRole("textbox", { name: /describe your workload/i });
-  await text.fill("A support bot.");
-  await page.getByRole("button", { name: "Fill the form from this" }).click();
-
-  // Reading: Close is unavailable and says why.
-  const close = page.getByRole("button", { name: "Close the description box" });
-  await expect(close).toHaveAttribute("aria-disabled", "true");
-  await expect(close).toHaveAccessibleDescription(
-    "Wait for the AI helper to finish.",
-  );
-  // aria-disabled, so Playwright would not click it: press it as a keyboard
-  // user can.
-  await close.press("Enter");
-  await expect(text).toBeVisible();
-
-  // An answer (here a failure) is showing: Close works, dismisses it, and
-  // leaves focus on the toggle.
-  answer();
-  const status = page.getByRole("status").filter({ hasText: "AI helper" });
-  await expect(status).toHaveText(
-    "The AI helper is switched off right now. The form below works without it.",
-  );
-  await expect(close).not.toHaveAttribute("aria-disabled", "true");
-  await close.click();
-  await expect(text).toBeHidden();
-  const reopen = page.getByRole("button", { name: "Open the description box" });
-  await expect(reopen).toBeFocused();
-
-  // Reopened: the typed text, no stale message.
-  await reopen.click();
-  await expect(text).toHaveValue("A support bot.");
-  await expect(
-    page.getByRole("status").filter({ hasText: "AI helper" }),
-  ).toHaveCount(0);
-
-  // The browser's own "empty" failure closes the same way.
-  await text.fill("");
-  await page.getByRole("button", { name: "Fill the form from this" }).click();
+  // Empty: it says so, takes focus, and sends nothing.
+  await page.getByRole("button", { name: GRADE }).click();
+  await expect(promptBox(page)).toBeFocused();
   await expect(
     page.getByText("Type a description first, or fill the form below."),
   ).toBeVisible();
-  await close.click();
-  await expect(text).toBeHidden();
-  await expect(reopen).toBeFocused();
+  expect(sent).toBe(0);
+
+  // Enter sends; pressing again while it reads sends nothing more.
+  await page.keyboard.type("A support bot.");
+  await page.keyboard.press("Enter");
+  const reading = page.getByRole("button", { name: "Reading…" });
+  await expect(reading).toHaveAttribute("aria-disabled", "true");
+  await page.keyboard.press("Enter");
+
+  answer();
+  await expect(
+    page.getByRole("status").filter({ hasText: "AI helper" }),
+  ).toHaveText(
+    "The AI helper is switched off right now. The form below works without it.",
+  );
+  await expect(promptBox(page)).toHaveValue("A support bot.");
+  expect(sent).toBe(1);
+  // Kept for a reload, too.
+  await page.reload();
+  await expect(promptBox(page)).toHaveValue("A support bot.");
 });
 
-test("closing the helper after it fills the form keeps focus on its toggle", async ({
+test("after the helper fills the form, focus moves to its message above the lines", async ({
   page,
 }) => {
   await page.route("**/api/intake", (route) =>
@@ -244,22 +231,59 @@ test("closing the helper after it fills the form keeps focus on its toggle", asy
     }),
   );
   await openForm(page);
-  await page.getByRole("button", { name: "Open the description box" }).click();
-  await page
-    .getByRole("textbox", { name: /describe your workload/i })
-    .fill("A support bot.");
-  await page.getByRole("button", { name: "Fill the form from this" }).click();
-  const filled = page.getByText(/^Found 1 line\./);
-  await expect(filled).toBeFocused();
-  // Close activated while the message keeps focus (as a screen reader can
-  // activate a control without moving focus to it).
-  await page
-    .getByRole("button", { name: "Close the description box" })
-    .dispatchEvent("click");
-  await expect(
-    page.getByRole("button", { name: "Open the description box" }),
-  ).toBeFocused();
-  await expect(filled).toBeHidden();
+  await promptBox(page).fill("A support bot.");
+  await page.getByRole("button", { name: GRADE }).click();
+  await expect(page.getByText(/^Found 1 line\./)).toBeFocused();
+  await expect(line(page, 1).getByLabel("Label (optional)")).toHaveValue("Bot");
+});
+
+test("while the visitor types, the checklist shows what is covered and what is missing, without any request", async ({
+  page,
+}) => {
+  await openForm(page);
+  const sent: string[] = [];
+  page.on("request", (r) => {
+    if (r.method() !== "GET") sent.push(r.url());
+  });
+  const list = page.getByRole("list", { name: "What your description covers" });
+  const missing = (name: string) => list.getByRole("button", { name });
+  await expect(missing("Model")).toBeVisible();
+  await expect(missing("Requests")).toBeVisible();
+
+  await promptBox(page).click();
+  await page.keyboard.type("A support bot on Claude, about 40k chats a month.");
+  await expect(list).toContainText("40k a month");
+  await expect(list).toContainText("Anthropic");
+  await expect(missing("Requests")).toHaveCount(0);
+  // A family without a version is not a model yet.
+  await expect(missing("Model which version?")).toBeVisible();
+  await expect(page.getByText("Still needed: model")).toBeVisible();
+
+  // Pressing a missing part adds a sentence with its gap selected.
+  await missing("Model").click();
+  await expect(promptBox(page)).toBeFocused();
+  await page.keyboard.type("Claude Sonnet 5.5");
+  await expect(promptBox(page)).toHaveValue(
+    "A support bot on Claude, about 40k chats a month. The model is Claude Sonnet 5.5.",
+  );
+  await expect(missing("Model")).toHaveCount(0);
+  await expect(page.getByText(/^Enough to grade\./)).toBeVisible();
+  expect(sent).toEqual([]);
+});
+
+test("an example fills the empty box, and the examples step aside for the visitor's own words", async ({
+  page,
+}) => {
+  await openForm(page);
+  const example = page.getByRole("button", {
+    name: "Support bot",
+    exact: true,
+  });
+  await example.click();
+  await expect(promptBox(page)).toHaveValue(/^We run a support bot on /);
+  await expect(promptBox(page)).toBeFocused();
+  await page.keyboard.type(" Mine.");
+  await expect(example).toBeHidden();
 });
 
 test("a request that does not fit a real model's context window is an error at the token fields that names the model and the window, and Calculate stays on the form", async ({
@@ -326,25 +350,4 @@ test("an ordinary line shows no context meter: it appears only from a quarter of
   await expect(
     l.getByText("How much of GPT-6.3 Astra's maximum input one request uses."),
   ).toBeVisible();
-});
-
-test("pressing the demo's sentence opens the description box with that sentence selected, and never replaces typed text", async ({
-  page,
-}) => {
-  await openForm(page);
-  const demo = page.getByRole("region", { name: "Sample workloads" });
-  const sentence = demo.getByRole("button", {
-    name: "Click to write your own",
-  });
-  const box = page.getByRole("textbox", { name: "Describe your workload" });
-  await expect(box).toBeHidden();
-  await sentence.click();
-  await expect(box).toBeFocused();
-  await expect(box).toHaveValue(/^We run a .+ requests a month, .+\.$/);
-  // Selected: typing replaces the sample.
-  await page.keyboard.type("Mine");
-  await expect(box).toHaveValue("Mine");
-  await sentence.click();
-  await expect(box).toBeFocused();
-  await expect(box).toHaveValue("Mine");
 });

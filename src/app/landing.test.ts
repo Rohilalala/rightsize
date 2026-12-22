@@ -10,6 +10,10 @@ import Home, { metadata } from "./page";
 vi.mock("@/components/form/Calculator", () => ({ Calculator: () => null }));
 // So is the live demo; its words are checked in demo.test.ts.
 vi.mock("@/components/home/HeroDemo", () => ({ HeroDemo: () => null }));
+vi.mock("@/components/home/PromptBox", () => ({
+  PromptBox: (p: { cta: string; note: string }) =>
+    createElement("div", null, createElement("p", null, p.cta), p.note),
+}));
 vi.mock("@/components/motion/RollingNumber", () => ({
   RollingNumber: (p: { value: string }) => p.value,
 }));
@@ -82,7 +86,7 @@ test("the FAQ states the email, long-prompt and caching rules as the code has th
   // deployment's setup (src/intake/call.ts), with store: false; abuse
   // monitoring is OpenAI's own and is not turned off by it.
   expect(stored).toContain(
-    "“Fill the form from this” sends your description once to OpenAI's API, which turns it into form fields. Our server does not save the description, and we ask OpenAI not to store it; OpenAI may still keep it in its abuse-monitoring logs for up to 30 days, or longer if the law requires it or it is needed to protect its services or others from harm.",
+    "“Grade my LLM bill” sends your description once to OpenAI's API, which turns it into form fields. Our server does not save the description, and we ask OpenAI not to store it; OpenAI may still keep it in its abuse-monitoring logs for up to 30 days, or longer if the law requires it or it is needed to protect its services or others from harm.",
   );
   expect(stored).not.toMatch(/gateway/i);
   const accuracy = answer("How accurate is this?");

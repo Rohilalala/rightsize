@@ -75,7 +75,7 @@ test("when the app's scripts never load, the report's summary still becomes visi
   expect(outside, "requests to outside services").toEqual([]);
 });
 
-test("before any script runs, the first screen of the home page is visible: the header, the headline, the call to action and the workload step", async ({
+test("before any script runs, the first screen of the home page is visible: the header, the headline, the prompt box and its button", async ({
   browser,
   baseURL,
 }) => {
@@ -92,8 +92,8 @@ test("before any script runs, the first screen of the home page is visible: the 
     for (const target of [
       page.getByRole("banner"),
       page.getByRole("heading", { level: 1 }),
-      page.getByRole("link", { name: "Grade my LLM bill" }),
-      page.getByRole("region", { name: "Add your workloads" }),
+      page.getByRole("button", { name: "Grade my LLM bill" }),
+      page.getByRole("textbox", { name: /describe your workload/i }),
     ]) {
       const hidden = await target.evaluate((e) => {
         for (let n: Element | null = e; n; n = n.parentElement)

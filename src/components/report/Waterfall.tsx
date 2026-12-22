@@ -46,7 +46,7 @@ export function Waterfall(props: { totals: Totals; idPrefix: string }) {
         </summary>
         <table className="mt-2 w-full text-sm">
           <thead>
-            <tr className="border-b border-hairline text-[13px] text-muted">
+            <tr className="border-b border-hairline text-[15px] text-muted">
               <th scope="col" className="py-2 pr-3 text-left font-medium">
                 Step
               </th>
