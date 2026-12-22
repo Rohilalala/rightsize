@@ -10,7 +10,7 @@ import {
 } from "@/engine/cost";
 import { fixtureData } from "@/engine/fixture";
 import { letterFor } from "@/engine/grade";
-import { tolerance } from "@/engine/select";
+import { candidates, tolerance } from "@/engine/select";
 import { QUALITIES, TASKS, type WorkloadLine } from "@/schema/workload";
 
 const base = {
@@ -93,9 +93,9 @@ test("zero volume: score 100, A, every number finite", () => {
 test("inefficient setup: totals, F, gauges per lever", () => {
   const r = run(inefficient);
   expect(r.snapshotId).toBe("fixture");
-  // 2: the long-prompt, cache-minimum and context-window rules and the
-  // open-value readings. Reports stored under "1" keep their own version.
-  expect(r.engineVersion).toBe("2");
+  // 3: the advice and pricing rules of design points 35 to 42. Reports stored
+  // under an earlier version keep their own.
+  expect(r.engineVersion).toBe("3");
   expect(r.totals.current).toBeCloseTo(1_600, 6);
   expect(r.totals.optimised).toBeCloseTo(176, 6);
   expect(r.totals.monthlySavings).toBeCloseTo(1_424, 6);
@@ -462,3 +462,59 @@ test(
     expect(problems).toEqual([]);
   },
 );
+
+// The properties every plan must have, over random valid workloads: any model,
+// task and requirement, any volume and length, every switch. Seeded, so a
+// failure names a line that can be run again.
+test("real data: 5,000 random workloads never cost more, and never drop below the requirement unsaid", () => {
+  let seed = 1;
+  const random = () => {
+    seed = (seed * 48_271) % 2_147_483_647;
+    return seed / 2_147_483_647;
+  };
+  const pick = <T>(xs: readonly T[]) => xs[Math.floor(random() * xs.length)];
+  // Spread over the orders of magnitude, not bunched at the top.
+  const upTo = (max: number) => Math.floor(max ** random());
+  const share = () => pick([0, 1, random()]);
+  const { models } = engineData.snapshot;
+  const problems: string[] = [];
+  for (let i = 0; i < 5_000; i++) {
+    const line: WorkloadLine = {
+      id: `r${i}`,
+      label: "",
+      modelId: pick(models).id,
+      task: pick(TASKS),
+      quality: pick(QUALITIES),
+      requestsPerMonth: upTo(1_000_000_000),
+      inputTokens: upTo(1_100_000),
+      outputTokens: upTo(200_000),
+      cachedPrefixShare: share(),
+      batchableShare: share(),
+      usesCaching: random() < 0.5,
+      usesBatch: random() < 0.5,
+    };
+    const r = runEngine({ lines: [line] }, engineData);
+    const [l] = r.lines;
+    const at = `${i}: ${JSON.stringify(line)}`;
+    if (numbers(r).some((n) => !Number.isFinite(n)))
+      problems.push(`${at}: non-finite number`);
+    if (l.optimisedCost > l.currentCost + tolerance(l.currentCost))
+      problems.push(`${at}: costs more than today`);
+    const levers = Object.values(l.savings);
+    if (levers.some((v) => v < 0)) problems.push(`${at}: a negative lever`);
+    const gap = levers.reduce((a, b) => a + b, 0);
+    if (
+      Math.abs(gap - (l.currentCost - l.optimisedCost)) >
+      tolerance(l.currentCost)
+    )
+      problems.push(`${at}: levers do not sum to the saving`);
+    const moved = l.recommendedModelId !== line.modelId;
+    if (
+      moved &&
+      !l.newerVersion &&
+      !candidates(line, engineData).includes(l.recommendedModelId)
+    )
+      problems.push(`${at}: ${l.recommendedModelId} misses the requirement`);
+  }
+  expect(problems).toEqual([]);
+});
