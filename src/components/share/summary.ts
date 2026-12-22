@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { formatUsd } from "@/components/report/format";
-import { keepsEnding, savingsLeft } from "@/components/report/view";
+import { changeComing, savingsLeft } from "@/components/report/view";
 import { EFFICIENT_BELOW, type EngineResult, type Letter } from "@/engine";
 
 // The words a shared report shows: on its preview card, in its link preview
@@ -21,6 +21,8 @@ export function shareSummary(result: EngineResult): ShareSummary {
   const year = formatUsd(annualSavings);
   const today = `${formatUsd(current)}/month today`;
   const worthActing = monthlySavings >= EFFICIENT_BELOW;
+  // The page's own question: is a model it runs ending or getting dearer?
+  const coming = changeComing(result) !== null;
   if (letter === "A")
     return worthActing
       ? {
@@ -34,8 +36,8 @@ export function shareSummary(result: EngineResult): ShareSummary {
           letter,
           score,
           standing: "efficient",
-          // Nothing to save is not "efficient" when a kept model is ending.
-          headline: keepsEnding(result)
+          // Not "efficient" while a change is coming.
+          headline: coming
             ? savingsLeft(result)
               ? "Little to save today"
               : "Nothing to save today"
@@ -54,8 +56,10 @@ export function shareSummary(result: EngineResult): ShareSummary {
         letter,
         score,
         standing: "small",
-        headline: `${year} a year at stake`,
-        sub: `Inefficient, but not worth fixing yet · ${today}`,
+        headline: coming
+          ? `Small savings: ${year} a year`
+          : `${year} a year at stake`,
+        sub: `${coming ? "A change is coming" : "Inefficient, but not worth fixing yet"} · ${today}`,
       };
 }
 
@@ -93,7 +97,10 @@ export function shareText(result: EngineResult): string {
     savings: `${got}: ${year} a year could be saved.`,
     nearly: `${got}: nearly efficient, ${year} a year still to save.`,
     efficient: `${got}: ${s.headline.charAt(0).toLowerCase()}${s.headline.slice(1)}.`,
-    small: `${got}, but only ${year} a year is at stake.`,
+    small:
+      changeComing(result) === null
+        ? `${got}, but only ${year} a year is at stake.`
+        : `${got}: small savings, ${year} a year, and a change is coming.`,
   }[s.standing];
   return `${said} Graded with Rightsize.`;
 }

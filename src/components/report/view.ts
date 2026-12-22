@@ -109,16 +109,6 @@ export function changeComing(
     : `${names} are going away, so plan their replacements now.`;
 }
 
-// Whether some line keeps a model that is ending.
-export const keepsEnding = (result: EngineResult): boolean =>
-  result.lines.some(
-    (l) =>
-      l.recommendedModelId === l.currentModelId &&
-      engineData.snapshot.models.some(
-        (m) => m.id === l.currentModelId && ending(m),
-      ),
-  );
-
 // One honest sentence under the grade. The score is rounded, so a cut that
 // rounds to 0% while money is still left reads "under 1%".
 // "savings": the model switch moves requests only to a model that meets the

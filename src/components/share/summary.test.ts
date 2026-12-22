@@ -450,3 +450,49 @@ it("says little, not nothing, when something is left on an ending model", () => 
     "My LLM bill got an A: little to save today. Graded with Rightsize.",
   );
 });
+
+// The card asks the page's own question (view.ts changeComing), so a kept and
+// a moved-off ending model both count.
+const miniReport = () =>
+  runEngine(
+    {
+      lines: [
+        {
+          id: "a",
+          label: "",
+          modelId: "gpt-4o-mini",
+          requestsPerMonth: 40_000,
+          inputTokens: 1_200,
+          outputTokens: 300,
+          task: "chat",
+          quality: "good_enough",
+          cachedPrefixShare: 0,
+          batchableShare: 1,
+          usesCaching: false,
+          usesBatch: false,
+        },
+      ],
+    },
+    engineData,
+  );
+
+it("small savings on an ending model: not 'not worth fixing'", () => {
+  const result = miniReport();
+  const s = shareSummary(result);
+  expect(s.standing).toBe("small");
+  expect(s.headline).toBe("Small savings: $91.80 a year");
+  expect(s.sub).toBe("A change is coming · $14.40/month today");
+  expect(shareText(result)).toBe(
+    "My LLM bill got a D: small savings, $91.80 a year, and a change is coming. Graded with Rightsize.",
+  );
+});
+
+it("a line that moves off an ending model is not 'Already efficient'", () => {
+  const r = miniReport();
+  const moved = {
+    ...r,
+    grade: { ...r.grade, letter: "A" as const },
+    lines: r.lines.map((l) => ({ ...l, recommendedModelId: "gpt-6-luna" })),
+  };
+  expect(shareSummary(moved).headline).toBe("Little to save today");
+});
