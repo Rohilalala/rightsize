@@ -12,7 +12,7 @@ Every price the engine uses is listed below with the official page it was read f
 - Minimum cacheable prefix: 1,024 tokens — https://developers.openai.com/api/docs/guides/prompt-caching — checked 2026-12-21
 - Caching on batched requests: the two discounts combine — https://developers.openai.com/api/docs/pricing — checked 2026-12-21
 - Batch: 50% off — https://developers.openai.com/api/docs/models/gpt-6.3-astra — checked 2026-12-20
-- Long-prompt price band: above 272,000 input tokens a request — https://developers.openai.com/api/docs/pricing — checked 2026-12-21
+- Long-prompt price band: above 272,000 input tokens a request; the whole request then pays input $16.00 / output $60.00 per 1M tokens (cache prices × 2) — https://developers.openai.com/api/docs/pricing — checked 2026-12-22
 - Context window: 1,050,000 tokens — https://developers.openai.com/api/docs/models/gpt-6.3-astra — checked 2026-12-21
 - Maximum input: 922,000 tokens — https://developers.openai.com/api/docs/models/gpt-6.3-astra — checked 2026-12-21
 - Note: Requests over 272,000 input tokens are billed entirely at Long rates (2x input, cached input and cache writes; 1.5x output), and the model page caps input at 922,000 tokens within the 1,050,000-token context window.
@@ -25,7 +25,7 @@ Every price the engine uses is listed below with the official page it was read f
 - Minimum cacheable prefix: 1,024 tokens — https://developers.openai.com/api/docs/guides/prompt-caching — checked 2026-12-21
 - Caching on batched requests: the two discounts combine — https://developers.openai.com/api/docs/pricing — checked 2026-12-21
 - Batch: 50% off — https://developers.openai.com/api/docs/models/gpt-6.2-sol — checked 2026-12-20
-- Long-prompt price band: above 272,000 input tokens a request — https://developers.openai.com/api/docs/pricing — checked 2026-12-21
+- Long-prompt price band: above 272,000 input tokens a request; the whole request then pays input $4.00 / output $15.00 per 1M tokens (cache prices × 2) — https://developers.openai.com/api/docs/pricing — checked 2026-12-22
 - Context window: 1,050,000 tokens — https://developers.openai.com/api/docs/models/gpt-6.2-sol — checked 2026-12-21
 - Maximum input: 922,000 tokens — https://developers.openai.com/api/docs/models/gpt-6.2-sol — checked 2026-12-21
 - Note: Requests over 272,000 input tokens are billed entirely at Long rates (2x input, cached input and cache writes; 1.5x output), and the model page caps input at 922,000 tokens within the 1,050,000-token context window.
@@ -38,7 +38,7 @@ Every price the engine uses is listed below with the official page it was read f
 - Minimum cacheable prefix: 1,024 tokens — https://developers.openai.com/api/docs/guides/prompt-caching — checked 2026-12-21
 - Caching on batched requests: the two discounts combine — https://developers.openai.com/api/docs/pricing — checked 2026-12-21
 - Batch: 50% off — https://developers.openai.com/api/docs/pricing — checked 2026-12-20
-- Long-prompt price band: above 272,000 input tokens a request — https://developers.openai.com/api/docs/pricing — checked 2026-12-21
+- Long-prompt price band: above 272,000 input tokens a request; the whole request then pays input $2.00 / output $7.50 per 1M tokens (cache prices × 2) — https://developers.openai.com/api/docs/pricing — checked 2026-12-22
 - Context window: 1,050,000 tokens — https://developers.openai.com/api/docs/models/gpt-6.1-terra — checked 2026-12-21
 - Note: Requests over 272,000 input tokens are billed entirely at Long rates (2x input, cached input and cache writes; 1.5x output).
 
@@ -50,7 +50,7 @@ Every price the engine uses is listed below with the official page it was read f
 - Minimum cacheable prefix: 1,024 tokens — https://developers.openai.com/api/docs/guides/prompt-caching — checked 2026-12-21
 - Caching on batched requests: the two discounts combine — https://developers.openai.com/api/docs/pricing — checked 2026-12-21
 - Batch: 50% off — https://developers.openai.com/api/docs/models/gpt-6-luna — checked 2026-12-20
-- Long-prompt price band: above 272,000 input tokens a request — https://developers.openai.com/api/docs/pricing — checked 2026-12-21
+- Long-prompt price band: above 272,000 input tokens a request; the whole request then pays input $0.20 / output $0.75 per 1M tokens (cache prices × 2) — https://developers.openai.com/api/docs/pricing — checked 2026-12-22
 - Context window: 1,050,000 tokens — https://developers.openai.com/api/docs/models/gpt-6-luna — checked 2026-12-21
 - Note: Requests over 272,000 input tokens are billed entirely at Long rates (2x input, cached input and cache writes; 1.5x output).
 
@@ -62,7 +62,7 @@ Every price the engine uses is listed below with the official page it was read f
 - Minimum cacheable prefix: 1,024 tokens — https://developers.openai.com/api/docs/guides/prompt-caching — checked 2026-12-22
 - Caching on batched requests: the two discounts combine — https://developers.openai.com/api/docs/pricing — checked 2026-12-22
 - Batch: 50% off — https://developers.openai.com/api/docs/models/gpt-6.2-astra — checked 2026-12-22
-- Long-prompt price band: above 272,000 input tokens a request — https://developers.openai.com/api/docs/pricing — checked 2026-12-22
+- Long-prompt price band: above 272,000 input tokens a request; the whole request then pays input $16.00 / output $60.00 per 1M tokens (cache prices × 2) — https://developers.openai.com/api/docs/pricing — checked 2026-12-22
 - Context window: 1,050,000 tokens — https://developers.openai.com/api/docs/models/gpt-6.2-astra — checked 2026-12-22
 - Maximum input: 922,000 tokens — https://developers.openai.com/api/docs/models/gpt-6.2-astra — checked 2026-12-22
 - Note: Requests over 272,000 input tokens are billed entirely at Long rates (2x input and cached input; 1.5x output). The model page caps input at 922,000 tokens within the 1,050,000-token context window.
@@ -75,7 +75,7 @@ Every price the engine uses is listed below with the official page it was read f
 - Minimum cacheable prefix: 1,024 tokens — https://developers.openai.com/api/docs/guides/prompt-caching — checked 2026-12-22
 - Caching on batched requests: the two discounts combine — https://developers.openai.com/api/docs/pricing — checked 2026-12-22
 - Batch: 50% off — https://developers.openai.com/api/docs/models/gpt-6-astra — checked 2026-12-22
-- Long-prompt price band: above 272,000 input tokens a request — https://developers.openai.com/api/docs/pricing — checked 2026-12-22
+- Long-prompt price band: above 272,000 input tokens a request; the whole request then pays input $20.00 / output $75.00 per 1M tokens (cache prices × 2) — https://developers.openai.com/api/docs/pricing — checked 2026-12-22
 - Context window: 1,050,000 tokens — https://developers.openai.com/api/docs/models/gpt-6-astra — checked 2026-12-22
 - Maximum input: 922,000 tokens — https://developers.openai.com/api/docs/models/gpt-6-astra — checked 2026-12-22
 - Note: Requests over 272,000 input tokens are billed entirely at Long rates (2x input and cached input; 1.5x output). The model page caps input at 922,000 tokens within the 1,050,000-token context window.
@@ -88,7 +88,7 @@ Every price the engine uses is listed below with the official page it was read f
 - Minimum cacheable prefix: 1,024 tokens — https://developers.openai.com/api/docs/guides/prompt-caching — checked 2026-12-22
 - Caching on batched requests: the two discounts combine — https://developers.openai.com/api/docs/pricing — checked 2026-12-22
 - Batch: 50% off — https://developers.openai.com/api/docs/models/gpt-6.1-sol — checked 2026-12-22
-- Long-prompt price band: above 272,000 input tokens a request — https://developers.openai.com/api/docs/pricing — checked 2026-12-22
+- Long-prompt price band: above 272,000 input tokens a request; the whole request then pays input $4.00 / output $15.00 per 1M tokens (cache prices × 2) — https://developers.openai.com/api/docs/pricing — checked 2026-12-22
 - Context window: 1,050,000 tokens — https://developers.openai.com/api/docs/models/gpt-6.1-sol — checked 2026-12-22
 - Maximum input: 922,000 tokens — https://developers.openai.com/api/docs/models/gpt-6.1-sol — checked 2026-12-22
 - Note: Requests over 272,000 input tokens are billed entirely at Long rates (2x input and cached input; 1.5x output). The model page caps input at 922,000 tokens within the 1,050,000-token context window.
@@ -101,7 +101,7 @@ Every price the engine uses is listed below with the official page it was read f
 - Minimum cacheable prefix: 1,024 tokens — https://developers.openai.com/api/docs/guides/prompt-caching — checked 2026-12-22
 - Caching on batched requests: the two discounts combine — https://developers.openai.com/api/docs/pricing — checked 2026-12-22
 - Batch: 50% off — https://developers.openai.com/api/docs/models/gpt-6-sol — checked 2026-12-22
-- Long-prompt price band: above 272,000 input tokens a request — https://developers.openai.com/api/docs/pricing — checked 2026-12-22
+- Long-prompt price band: above 272,000 input tokens a request; the whole request then pays input $4.00 / output $15.00 per 1M tokens (cache prices × 2) — https://developers.openai.com/api/docs/pricing — checked 2026-12-22
 - Context window: 1,050,000 tokens — https://developers.openai.com/api/docs/models/gpt-6-sol — checked 2026-12-22
 - Maximum input: 922,000 tokens — https://developers.openai.com/api/docs/models/gpt-6-sol — checked 2026-12-22
 - Note: Requests over 272,000 input tokens are billed entirely at Long rates (2x input and cached input; 1.5x output). The model page caps input at 922,000 tokens within the 1,050,000-token context window.
@@ -114,7 +114,7 @@ Every price the engine uses is listed below with the official page it was read f
 - Minimum cacheable prefix: 1,024 tokens — https://developers.openai.com/api/docs/guides/prompt-caching — checked 2026-12-22
 - Caching on batched requests: the two discounts combine — https://developers.openai.com/api/docs/pricing — checked 2026-12-22
 - Batch: 50% off — https://developers.openai.com/api/docs/models/gpt-5.6-sol — checked 2026-12-22
-- Long-prompt price band: above 272,000 input tokens a request — https://developers.openai.com/api/docs/pricing — checked 2026-12-22
+- Long-prompt price band: above 272,000 input tokens a request; the whole request then pays input $10.00 / output $45.00 per 1M tokens (cache prices × 2) — https://developers.openai.com/api/docs/pricing — checked 2026-12-22
 - Context window: 1,050,000 tokens — https://developers.openai.com/api/docs/models/gpt-5.6-sol — checked 2026-12-22
 - Maximum input: 922,000 tokens — https://developers.openai.com/api/docs/models/gpt-5.6-sol — checked 2026-12-22
 - Note: Requests over 272,000 input tokens are billed entirely at Long rates (2x input and cached input; 1.5x output). The model page caps input at 922,000 tokens within the 1,050,000-token context window.
@@ -127,7 +127,7 @@ Every price the engine uses is listed below with the official page it was read f
 - Minimum cacheable prefix: 1,024 tokens — https://developers.openai.com/api/docs/guides/prompt-caching — checked 2026-12-22
 - Caching on batched requests: the two discounts combine — https://developers.openai.com/api/docs/pricing — checked 2026-12-22
 - Batch: 50% off — https://developers.openai.com/api/docs/models/gpt-5.6-terra — checked 2026-12-22
-- Long-prompt price band: above 272,000 input tokens a request — https://developers.openai.com/api/docs/pricing — checked 2026-12-22
+- Long-prompt price band: above 272,000 input tokens a request; the whole request then pays input $4.00 / output $18.00 per 1M tokens (cache prices × 2) — https://developers.openai.com/api/docs/pricing — checked 2026-12-22
 - Context window: 1,050,000 tokens — https://developers.openai.com/api/docs/models/gpt-5.6-terra — checked 2026-12-22
 - Maximum input: 922,000 tokens — https://developers.openai.com/api/docs/models/gpt-5.6-terra — checked 2026-12-22
 - Note: Requests over 272,000 input tokens are billed entirely at Long rates (2x input and cached input; 1.5x output). The model page caps input at 922,000 tokens within the 1,050,000-token context window.
@@ -140,7 +140,7 @@ Every price the engine uses is listed below with the official page it was read f
 - Minimum cacheable prefix: 1,024 tokens — https://developers.openai.com/api/docs/guides/prompt-caching — checked 2026-12-22
 - Caching on batched requests: the two discounts combine — https://developers.openai.com/api/docs/pricing — checked 2026-12-22
 - Batch: 50% off — https://developers.openai.com/api/docs/models/gpt-5.6-luna — checked 2026-12-22
-- Long-prompt price band: above 272,000 input tokens a request — https://developers.openai.com/api/docs/pricing — checked 2026-12-22
+- Long-prompt price band: above 272,000 input tokens a request; the whole request then pays input $0.40 / output $1.80 per 1M tokens (cache prices × 2) — https://developers.openai.com/api/docs/pricing — checked 2026-12-22
 - Context window: 1,050,000 tokens — https://developers.openai.com/api/docs/models/gpt-5.6-luna — checked 2026-12-22
 - Maximum input: 922,000 tokens — https://developers.openai.com/api/docs/models/gpt-5.6-luna — checked 2026-12-22
 - Note: Requests over 272,000 input tokens are billed entirely at Long rates (2x input and cached input; 1.5x output). The model page caps input at 922,000 tokens within the 1,050,000-token context window.
@@ -153,7 +153,7 @@ Every price the engine uses is listed below with the official page it was read f
 - Minimum cacheable prefix: 1,024 tokens, assumed (none is published) — https://developers.openai.com/api/docs/guides/prompt-caching — checked 2026-12-22
 - Caching on batched requests: the two discounts combine — https://developers.openai.com/api/docs/pricing — checked 2026-12-22
 - Batch: 50% off — https://developers.openai.com/api/docs/models/gpt-5.5 — checked 2026-12-22
-- Long-prompt price band: above 272,000 input tokens a request — https://developers.openai.com/api/docs/pricing — checked 2026-12-22
+- Long-prompt price band: above 272,000 input tokens a request; the whole request then pays input $10.00 / output $45.00 per 1M tokens (cache prices × 2) — https://developers.openai.com/api/docs/pricing — checked 2026-12-22
 - Context window: 1,050,000 tokens — https://developers.openai.com/api/docs/models/gpt-5.5 — checked 2026-12-22
 - Note: Requests over 272,000 input tokens are billed entirely at Long rates (2x input and cached input; 1.5x output). The docs give the cache lifetime only as typically 5 to 10 minutes of inactivity, or up to 24 hours with extended retention, and the minimum cacheable prefix only as varying by request settings: today's bill counts every request as a cache hit with no minimum; a change assumes 300 s (the lower bound) and 1,024 tokens.
 
@@ -162,7 +162,7 @@ Every price the engine uses is listed below with the official page it was read f
 - GPT-5.5 Pro (`gpt-5.5-pro`): input $30.00 / output $180.00 per 1M tokens — https://developers.openai.com/api/docs/pricing — checked 2026-12-22
 - Prompt caching: not available
 - Batch: 50% off — https://developers.openai.com/api/docs/models/gpt-5.5-pro — checked 2026-12-22
-- Long-prompt price band: above 272,000 input tokens a request — https://developers.openai.com/api/docs/pricing — checked 2026-12-22
+- Long-prompt price band: above 272,000 input tokens a request; the whole request then pays input $60.00 / output $270.00 per 1M tokens (cache prices × 2) — https://developers.openai.com/api/docs/pricing — checked 2026-12-22
 - Context window: 1,050,000 tokens — https://developers.openai.com/api/docs/models/gpt-5.5-pro — checked 2026-12-22
 - Note: Requests over 272,000 input tokens are billed entirely at Long rates (2x input and cached input; 1.5x output).
 
@@ -174,7 +174,7 @@ Every price the engine uses is listed below with the official page it was read f
 - Minimum cacheable prefix: 1,024 tokens, assumed (none is published) — https://developers.openai.com/api/docs/guides/prompt-caching — checked 2026-12-22
 - Caching on batched requests: the two discounts combine — https://developers.openai.com/api/docs/pricing — checked 2026-12-22
 - Batch: 50% off — https://developers.openai.com/api/docs/models/gpt-5.4 — checked 2026-12-22
-- Long-prompt price band: above 272,000 input tokens a request — https://developers.openai.com/api/docs/pricing — checked 2026-12-22
+- Long-prompt price band: above 272,000 input tokens a request; the whole request then pays input $5.00 / output $22.50 per 1M tokens (cache prices × 2) — https://developers.openai.com/api/docs/pricing — checked 2026-12-22
 - Context window: 1,050,000 tokens — https://developers.openai.com/api/docs/models/gpt-5.4 — checked 2026-12-22
 - Note: Requests over 272,000 input tokens are billed entirely at Long rates (2x input and cached input; 1.5x output). The docs give the cache lifetime only as typically 5 to 10 minutes of inactivity, or up to 24 hours with extended retention, and the minimum cacheable prefix only as varying by request settings: today's bill counts every request as a cache hit with no minimum; a change assumes 300 s (the lower bound) and 1,024 tokens.
 
@@ -183,7 +183,7 @@ Every price the engine uses is listed below with the official page it was read f
 - GPT-5.4 Pro (`gpt-5.4-pro`): input $30.00 / output $180.00 per 1M tokens — https://developers.openai.com/api/docs/pricing — checked 2026-12-22
 - Prompt caching: not available
 - Batch: not available
-- Long-prompt price band: above 272,000 input tokens a request — https://developers.openai.com/api/docs/pricing — checked 2026-12-22
+- Long-prompt price band: above 272,000 input tokens a request; the whole request then pays input $60.00 / output $270.00 per 1M tokens (cache prices × 2) — https://developers.openai.com/api/docs/pricing — checked 2026-12-22
 - Context window: 1,050,000 tokens — https://developers.openai.com/api/docs/models/gpt-5.4-pro — checked 2026-12-22
 - Note: Requests over 272,000 input tokens are billed entirely at Long rates (2x input and cached input; 1.5x output). The pricing page lists a batch price but the model page says the Batch API is not supported, so no batch discount is counted.
 
@@ -363,7 +363,7 @@ Every price the engine uses is listed below with the official page it was read f
 - Minimum cacheable prefix: 512 tokens, worded both per request and per prefix — https://platform.claude.com/docs/en/build-with-claude/prompt-caching#cache-limitations — checked 2026-12-21
 - Caching on batched requests: the two discounts combine — https://platform.claude.com/docs/en/about-claude/pricing — checked 2026-12-21
 - Batch: 50% off — https://platform.claude.com/docs/en/about-claude/pricing#batch-processing — checked 2026-12-20
-- Long-prompt price band: above 100,000 input tokens a request — https://platform.claude.com/docs/en/about-claude/pricing#long-context-pricing — checked 2026-12-21
+- Long-prompt price band: above 100,000 input tokens a request; the whole request then pays input $0.50 / output $2.50 per 1M tokens (cache prices × 5) — https://platform.claude.com/docs/en/about-claude/pricing#long-context-pricing — checked 2026-12-22
 - Context window: 1,000,000 tokens (published as "1M tokens", rounded) — https://platform.claude.com/docs/en/about-claude/models/overview — checked 2026-12-21
 - Note: Requests over 100,000 prompt tokens (cache reads and writes count) are billed at the higher band ($0.50 input, $0.05 cache read, $0.625 5-minute cache write, $2.50 output per 1M).
 
@@ -632,7 +632,7 @@ Every price the engine uses is listed below with the official page it was read f
 - Minimum cacheable prefix: 4,096 tokens, worded both per request and per prefix — https://aistudio.google.com/docs/caching#limitations — checked 2026-12-22
 - Caching on batched requests: the two discounts combine — https://aistudio.google.com/docs/batch-api — checked 2026-12-22
 - Batch: 50% off — https://aistudio.google.com/docs/batch-api — checked 2026-12-22
-- Long-prompt price band: above 200,000 input tokens a request — https://aistudio.google.com/docs/pricing#gemini-3.1-pro-preview — checked 2026-12-22
+- Long-prompt price band: above 200,000 input tokens a request; the whole request then pays input $4.00 / output $18.00 per 1M tokens (cache prices × 2) — https://aistudio.google.com/docs/pricing#gemini-3.1-pro-preview — checked 2026-12-22
 - Context window: 1,048,576 tokens (published as the input token limit) — https://aistudio.google.com/docs/models/gemini-3.1-pro-preview — checked 2026-12-22
 - Note: Cache lifetime not published: today's bill counts every request as a cache hit; a change assumes 300 s (the shortest any provider documents). Requests over 200,000 prompt tokens are billed at a higher band ($4 input, $18 output, $0.40 cached input per 1M). Cached input in a batch costs the same as outside one; today's bill counts the lower, halved price.
 
@@ -999,7 +999,7 @@ Every price the engine uses is listed below with the official page it was read f
 ## Assumptions
 
 - Meterline committed-capacity discount: Meterline's discount is assumed to be a flat 20% off list price.
-- Prices are each provider's standard real-time rate at the base prompt-size band. Where a provider charges more above a prompt length, the model's Long-prompt price band line gives the threshold. The engine never recommends a model, routes to it or lists it as an option for a line whose prompts are past its threshold. A current model past its threshold is priced at its base rate, and the report says that line's cost and savings are understated.
+- Prices are each provider's standard real-time rate. Where a provider charges more above a prompt length, the model's Long-prompt price band line gives the threshold and the higher prices: a line whose input tokens per request are past the threshold pays them on the whole request, batch and cache discounts applied to them, whether the model is the current one, the recommended one, the routing target or a listed option. The report says so when it is the current or recommended model.
 - A line whose requests do not fit today's model (its context window, or its maximum input where the page gives one) is refused: the form asks for a correction, and the server stores no report with such a line, so no stored report contains one. No model is recommended, routed to or listed for requests it does not fit.
 - Where a provider does not publish a value or words it two ways, today's bill is priced at its lowest reading and every alternative at a cautious reading, not a worst case. So an open value never makes today's bill look higher than its lowest reading, but an alternative can still turn out dearer than shown if a provider's real cache minimum is above 1,024 tokens or its cache lives under five minutes. Requests that stay on today's model with today's switches are priced at today's reading at their own, smaller volume, so where a cache lifetime is published they can cost more a request than today. Where none is published they keep a hit rate of 1 at any volume, although fewer requests may really hit the cache less often. So when part of such a line is routed away, the saving shown for that line can be high by up to about 5% of the caching discount today's bill gets on that line, a bound that holds because the engine routes at most 40% of a line away (the routing shares are in `src/data/defaults.ts`). The error is largest when the line sends about two to three requests in one real cache lifetime, and below about 1.1 to 1.3 requests the saving is understated instead. An option listed for such a line that routes the easy share to today's model can overstate its saving over today's bill by up to about 7% of the same discount. The readings are below.
 - Minimum cacheable prefix. A prefix shorter than the minimum gets no caching. Where none is published (GPT-5.5, GPT-5.4, GPT-5.4 mini, GPT-5.4 nano, GPT-5.3-Codex, GPT-5.2, GPT-5.1, GPT-4.1, GPT-4.1 mini, GPT-4o, GPT-4o mini, Claude Opus 4, Claude Sonnet 4.5, Claude Sonnet 4, DeepSeek-V4-Pro, DeepSeek-V4.1-Flash, DeepSeek-V4-Flash, Muse Spark Open 816B A42B, Muse Glimmer 30B, Kimi K3.1 Pro, Kimi K3, GLM-5.3, GLM-5.3 Flash, GLM-5.2, MiniMax M3.1 Flash, Step 5, Hy4, Inkling 2 Small, Nemotron 3.5 Super VL, Glimpse 1.0, and Ripple 65B Preview), today's setup has no minimum and an alternative takes 1,024 tokens, OpenAI's published minimum for its current models and within the 64 to 4,096 tokens the other providers publish. Where the page words it both per request and per prefix (Anthropic and Google), today's setup counts the whole request's input tokens and an alternative counts only the prefix.

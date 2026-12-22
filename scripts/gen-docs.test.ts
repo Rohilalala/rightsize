@@ -76,10 +76,10 @@ test("each model's block shows its cache minimum, long-prompt band and context w
           ],
     );
     expect(linesOf(block, /^- Long-prompt price band: /), m.id).toEqual(
-      m.longPromptAbove === undefined
+      m.longPrompt === undefined
         ? []
         : [
-            `- Long-prompt price band: above ${n(m.longPromptAbove)} input tokens a request — ${m.longPromptSourceUrl} — ${date}`,
+            `- Long-prompt price band: above ${n(m.longPrompt.above)} input tokens a request; the whole request then pays input ${money(m.inputPerM * m.longPrompt.inputX)} / output ${money(m.outputPerM * m.longPrompt.outputX)} per 1M tokens (cache prices × ${m.longPrompt.inputX}) — ${m.longPrompt.sourceUrl} — checked ${m.longPrompt.checkedOn}`,
           ],
     );
     const label = m.contextIsInputLimit

@@ -30,8 +30,13 @@ export const snapshot: PriceSnapshot = {
         "https://developers.openai.com/api/docs/models/gpt-6.3-astra",
       sourceUrl: "https://developers.openai.com/api/docs/pricing",
       checkedOn: "2026-12-20",
-      longPromptAbove: 272_000,
-      longPromptSourceUrl: "https://developers.openai.com/api/docs/pricing",
+      longPrompt: {
+        above: 272_000,
+        inputX: 2,
+        outputX: 1.5,
+        sourceUrl: "https://developers.openai.com/api/docs/pricing",
+        checkedOn: "2026-12-22",
+      },
       contextWindow: 1_050_000,
       contextSourceUrl:
         "https://developers.openai.com/api/docs/models/gpt-6.3-astra",
@@ -67,8 +72,13 @@ export const snapshot: PriceSnapshot = {
         "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
       sourceUrl: "https://developers.openai.com/api/docs/pricing",
       checkedOn: "2026-12-20",
-      longPromptAbove: 272_000,
-      longPromptSourceUrl: "https://developers.openai.com/api/docs/pricing",
+      longPrompt: {
+        above: 272_000,
+        inputX: 2,
+        outputX: 1.5,
+        sourceUrl: "https://developers.openai.com/api/docs/pricing",
+        checkedOn: "2026-12-22",
+      },
       contextWindow: 1_050_000,
       contextSourceUrl:
         "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
@@ -103,8 +113,13 @@ export const snapshot: PriceSnapshot = {
       batchSourceUrl: "https://developers.openai.com/api/docs/pricing",
       sourceUrl: "https://developers.openai.com/api/docs/pricing",
       checkedOn: "2026-12-20",
-      longPromptAbove: 272_000,
-      longPromptSourceUrl: "https://developers.openai.com/api/docs/pricing",
+      longPrompt: {
+        above: 272_000,
+        inputX: 2,
+        outputX: 1.5,
+        sourceUrl: "https://developers.openai.com/api/docs/pricing",
+        checkedOn: "2026-12-22",
+      },
       contextWindow: 1_050_000,
       contextSourceUrl:
         "https://developers.openai.com/api/docs/models/gpt-6.1-terra",
@@ -137,8 +152,13 @@ export const snapshot: PriceSnapshot = {
         "https://developers.openai.com/api/docs/models/gpt-6-luna",
       sourceUrl: "https://developers.openai.com/api/docs/pricing",
       checkedOn: "2026-12-20",
-      longPromptAbove: 272_000,
-      longPromptSourceUrl: "https://developers.openai.com/api/docs/pricing",
+      longPrompt: {
+        above: 272_000,
+        inputX: 2,
+        outputX: 1.5,
+        sourceUrl: "https://developers.openai.com/api/docs/pricing",
+        checkedOn: "2026-12-22",
+      },
       contextWindow: 1_050_000,
       contextSourceUrl:
         "https://developers.openai.com/api/docs/models/gpt-6-luna",
@@ -340,9 +360,14 @@ export const snapshot: PriceSnapshot = {
       sourceUrl:
         "https://platform.claude.com/docs/en/about-claude/pricing#model-pricing",
       checkedOn: "2026-12-20",
-      longPromptAbove: 100_000,
-      longPromptSourceUrl:
-        "https://platform.claude.com/docs/en/about-claude/pricing#long-context-pricing",
+      longPrompt: {
+        above: 100_000,
+        inputX: 5,
+        outputX: 5,
+        sourceUrl:
+          "https://platform.claude.com/docs/en/about-claude/pricing#long-context-pricing",
+        checkedOn: "2026-12-22",
+      },
       contextWindow: 1_000_000,
       contextSourceUrl:
         "https://platform.claude.com/docs/en/about-claude/models/overview",

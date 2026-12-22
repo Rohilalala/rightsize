@@ -73,6 +73,25 @@ export function caches(
 const batchedShare = (m: ModelPrice, line: WorkloadLine, opts: CostOptions) =>
   opts.batch && m.batchDiscount !== null ? line.batchableShare : 0;
 
+// Whether the line's prompts are in `m`'s higher price band.
+export const pastBand = (m: ModelPrice, line: WorkloadLine) =>
+  line.inputTokens > (m.longPrompt?.above ?? Number.POSITIVE_INFINITY);
+
+// The prices per 1M tokens a request of the line is billed at: past the band
+// threshold the whole request pays the band. Rounded, so the math trail shows
+// $1.80, not $1.7999999999999998.
+export function pricesFor(m: ModelPrice, line: WorkloadLine) {
+  const band = pastBand(m, line) ? m.longPrompt : undefined;
+  const times = (price: number, x = 1) => Number((price * x).toFixed(6));
+  const { readPerM, writePerM } = m.caching;
+  return {
+    inputPerM: times(m.inputPerM, band?.inputX),
+    outputPerM: times(m.outputPerM, band?.outputX),
+    readPerM: times(readPerM ?? m.inputPerM, band?.inputX),
+    writePerM: times(writePerM ?? m.inputPerM, band?.inputX),
+  };
+}
+
 // Batched requests get cache prices only on today's setup, and only where
 // the provider does not say the two discounts are separate.
 const cachesBatched = (m: ModelPrice, stance: Stance) =>
@@ -112,21 +131,18 @@ export function costOf(
 
     const requests = line.requestsPerMonth * share;
     const b = batchedShare(m, line, opts);
-    const list =
-      (inputTokens * m.inputPerM + outputTokens * m.outputPerM) / 1e6;
-    const { kind, readPerM, writePerM } = m.caching;
+    const { inputPerM, outputPerM, readPerM, writePerM } = pricesFor(m, line);
+    const list = (inputTokens * inputPerM + outputTokens * outputPerM) / 1e6;
+    const { kind } = m.caching;
     let perRequest = list;
     if (caches(m, line, opts.explicitCaching, stance)) {
       const prefix = prefixTokens(line);
       const h = hitRate(m, line, share, opts, stance);
-      // kind !== "none" guarantees readPerM and ttlSeconds
-      // (src/data/snapshot.test.ts); the fallbacks only keep the types honest.
-      const prefixPerM =
-        h * (readPerM ?? m.inputPerM) + (1 - h) * (writePerM ?? m.inputPerM);
+      const prefixPerM = h * readPerM + (1 - h) * writePerM;
       const cached =
-        ((inputTokens - prefix) * m.inputPerM +
+        ((inputTokens - prefix) * inputPerM +
           prefix * prefixPerM +
-          outputTokens * m.outputPerM) /
+          outputTokens * outputPerM) /
         1e6;
       // Automatic caching happens anyway; explicit is skipped if it costs more.
       perRequest = kind === "automatic" ? cached : Math.min(cached, list);

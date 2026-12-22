@@ -78,12 +78,12 @@ test("an assumed cache minimum is 1,024 tokens and the model's note says so", ()
   }
 });
 
-// Pins the transcription of the pricing pages read on 2026-12-21.
+// Pins the transcription of the pricing pages read on 2026-12-22.
 test("long-prompt bands: GPT-5.4 and later above 272,000 tokens, Haiku 5.5 above 100,000, Gemini Pro above 200,000, no other", () => {
   const banded = Object.fromEntries(
-    models
-      .filter((m) => m.longPromptAbove !== undefined)
-      .map((m) => [m.id, m.longPromptAbove]),
+    models.flatMap(({ id, longPrompt: p }) =>
+      p ? [[id, [p.above, p.inputX, p.outputX]]] : [],
+    ),
   );
   // The small GPT-5.4 models and GPT-5.3 Codex take 272,000 at most.
   const gpt = models.filter(
@@ -92,14 +92,14 @@ test("long-prompt bands: GPT-5.4 and later above 272,000 tokens, Haiku 5.5 above
   );
   expect(gpt).toHaveLength(15);
   expect(banded).toEqual({
-    ...Object.fromEntries(gpt.map((m) => [m.id, 272_000])),
-    "claude-haiku-5-5": 100_000,
-    "gemini-3.1-pro-preview": 200_000,
+    ...Object.fromEntries(gpt.map((m) => [m.id, [272_000, 2, 1.5]])),
+    "claude-haiku-5-5": [100_000, 5, 5],
+    "gemini-3.1-pro-preview": [200_000, 2, 1.5],
   });
   // The model's own note describes the same band.
   for (const m of models)
-    if (m.longPromptAbove !== undefined)
-      expect(m.note, m.id).toContain(m.longPromptAbove.toLocaleString("en"));
+    if (m.longPrompt)
+      expect(m.note, m.id).toContain(m.longPrompt.above.toLocaleString("en"));
 });
 
 test("input caps below the window, from each model's own page; no other model has one", () => {
@@ -200,7 +200,7 @@ test("every source URL is https, and every batch discount has one", () => {
       m.caching.minPrefixSourceUrl,
       m.caching.withBatchSourceUrl,
       m.batchSourceUrl,
-      m.longPromptSourceUrl,
+      m.longPrompt?.sourceUrl,
       m.contextSourceUrl,
       m.maxInputSourceUrl,
     ];
@@ -219,11 +219,12 @@ test("a cache minimum, long-prompt band or context window has its own source and
     };
     const any = [
       has(m.caching.minPrefixTokens, m.caching.minPrefixSourceUrl),
-      has(m.longPromptAbove, m.longPromptSourceUrl),
+      has(m.longPrompt?.above, m.longPrompt?.sourceUrl),
       has(m.contextWindow, m.contextSourceUrl),
       has(m.maxInputTokens, m.maxInputSourceUrl),
     ].some(Boolean);
     if (any) expect(m.limitsCheckedOn, m.id).toMatch(DATE);
+    if (m.longPrompt) expect(m.longPrompt.checkedOn, m.id).toMatch(DATE);
   }
 });
 

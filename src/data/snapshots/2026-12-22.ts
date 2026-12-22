@@ -49,8 +49,13 @@ const openaiPage = (id: string) => ({
   contextSourceUrl: `${OPENAI}/models/${id}`,
 });
 const longBand = {
-  longPromptAbove: 272_000,
-  longPromptSourceUrl: `${OPENAI}/pricing`,
+  longPrompt: {
+    above: 272_000,
+    inputX: 2,
+    outputX: 1.5,
+    sourceUrl: `${OPENAI}/pricing`,
+    checkedOn: ON,
+  },
 };
 const cap = (id: string, maxInputTokens: number) => ({
   maxInputTokens,
@@ -330,8 +335,13 @@ const google: ModelPrice[] = [
   gemini("gemini-3.6-flash", "Gemini 3.6 Flash", FLASH, { note: DOUBLES }),
   gemini("gemini-3.1-pro-preview", "Gemini 3.1 Pro Preview", [2, 12, 0.2], {
     role: "other",
-    longPromptAbove: 200_000,
-    longPromptSourceUrl: `${GOOGLE}/pricing#gemini-3.1-pro-preview`,
+    longPrompt: {
+      above: 200_000,
+      inputX: 2,
+      outputX: 1.5,
+      sourceUrl: `${GOOGLE}/pricing#gemini-3.1-pro-preview`,
+      checkedOn: ON,
+    },
     note: "Requests over 200,000 prompt tokens are billed at a higher band ($4 input, $18 output, $0.40 cached input per 1M). Cached input in a batch costs the same as outside one; today's bill counts the lower, halved price.",
   }),
   gemini("gemini-3.1-flash-lite", "Gemini 3.1 Flash-Lite", [0.25, 1.5, 0.025], {

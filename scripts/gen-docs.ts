@@ -89,9 +89,10 @@ const WITH_BATCH = {
 
 function limitLines(m: ModelPrice): string[] {
   const lines: string[] = [];
-  if (m.longPromptAbove !== undefined)
+  const band = m.longPrompt;
+  if (band)
     lines.push(
-      `- Long-prompt price band: above ${tokens(m.longPromptAbove)} input tokens a request ${citeLimits(m.longPromptSourceUrl, m)}`,
+      `- Long-prompt price band: above ${tokens(band.above)} input tokens a request; the whole request then pays input ${money(m.inputPerM * band.inputX)} / output ${money(m.outputPerM * band.outputX)} per 1M tokens (cache prices × ${band.inputX}) — ${band.sourceUrl} — checked ${band.checkedOn}`,
     );
   if (m.contextWindow !== undefined) {
     const label = m.contextIsInputLimit
@@ -160,7 +161,7 @@ export function pricingSourcesMd(data: EngineData): string {
     [
       "## Assumptions\n",
       `- Meterline committed-capacity discount: Meterline's discount is assumed to be a flat ${percent(data.meterlineDiscount)} off list price.`,
-      "- Prices are each provider's standard real-time rate at the base prompt-size band. Where a provider charges more above a prompt length, the model's Long-prompt price band line gives the threshold. The engine never recommends a model, routes to it or lists it as an option for a line whose prompts are past its threshold. A current model past its threshold is priced at its base rate, and the report says that line's cost and savings are understated.",
+      "- Prices are each provider's standard real-time rate. Where a provider charges more above a prompt length, the model's Long-prompt price band line gives the threshold and the higher prices: a line whose input tokens per request are past the threshold pays them on the whole request, batch and cache discounts applied to them, whether the model is the current one, the recommended one, the routing target or a listed option. The report says so when it is the current or recommended model.",
       "- A line whose requests do not fit today's model (its context window, or its maximum input where the page gives one) is refused: the form asks for a correction, and the server stores no report with such a line, so no stored report contains one. No model is recommended, routed to or listed for requests it does not fit.",
       "- Where a provider does not publish a value or words it two ways, today's bill is priced at its lowest reading and every alternative at a cautious reading, not a worst case. So an open value never makes today's bill look higher than its lowest reading, but an alternative can still turn out dearer than shown if a provider's real cache minimum is above 1,024 tokens or its cache lives under five minutes. Requests that stay on today's model with today's switches are priced at today's reading at their own, smaller volume, so where a cache lifetime is published they can cost more a request than today. Where none is published they keep a hit rate of 1 at any volume, although fewer requests may really hit the cache less often. So when part of such a line is routed away, the saving shown for that line can be high by up to about 5% of the caching discount today's bill gets on that line, a bound that holds because the engine routes at most 40% of a line away (the routing shares are in `src/data/defaults.ts`). The error is largest when the line sends about two to three requests in one real cache lifetime, and below about 1.1 to 1.3 requests the saving is understated instead. An option listed for such a line that routes the easy share to today's model can overstate its saving over today's bill by up to about 7% of the same discount. The readings are below.",
       `- Minimum cacheable prefix. A prefix shorter than the minimum gets no caching. Where none is published (${names((m) => m.caching.minPrefixAssumed)}), today's setup has no minimum and an alternative takes 1,024 tokens, OpenAI's published minimum for its current models and within the ${tokens(Math.min(...published))} to ${tokens(Math.max(...published))} tokens the other providers publish. Where the page words it both per request and per prefix (${providers((m) => m.caching.minPrefixOf === "unclear")}), today's setup counts the whole request's input tokens and an alternative counts only the prefix.`,

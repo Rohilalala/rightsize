@@ -241,8 +241,6 @@ test(
       return m;
     };
     const unrated = new Set(models.filter(inputOnly).map((m) => m.id));
-    const pastBand = (modelId: string, line: WorkloadLine) =>
-      line.inputTokens > (model(modelId).longPromptAbove ?? Infinity);
     // One request fits the model's input cap and its window (an input-only
     // limit where the page gives one).
     const fits = (modelId: string, line: WorkloadLine) => {
@@ -329,18 +327,7 @@ test(
               )?.tier;
               if (routed !== null && (routed === rec || !rated.includes(tier)))
                 problems.push(`${id}: routes to ${routed} (tier ${tier})`);
-              // A model past its price band is priced too low: only the current
-              // model may stay there, and never as a routing target or an option.
-              if (rec !== m.id && pastBand(rec, line))
-                problems.push(`${id}: recommends ${rec} past its price band`);
-              if (routed !== null && pastBand(routed, line))
-                problems.push(`${id}: routes to ${routed} past its price band`);
-              for (const o of l.options)
-                if (pastBand(o.modelId, line))
-                  problems.push(
-                    `${id}: offers ${o.modelId} past its price band`,
-                  );
-              // Nor one the requests do not fit.
+              // No model the requests do not fit.
               if (!fits(rec, line))
                 problems.push(
                   `${id}: recommends ${rec}, which it does not fit`,

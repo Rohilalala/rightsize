@@ -307,63 +307,77 @@ test("price notes include the routed model's, after current and recommended", ()
   ]);
 });
 
-// Small's price band ends at 100,000 input tokens. Per request, 150,000 in and
-// 200 out: big (150,000 × 10 + 200 × 30) / 1M = $1.506, mid (150,000 × 2 +
-// 200 × 6) / 1M = $0.3012, small at base (150,000 × 0.2 + 200 × 0.6) / 1M =
-// $0.03012. At 100,000 requests: $150,600, $30,120 and $3,012 a month.
+// Small's price band starts above 100,000 input tokens and multiplies both
+// prices by 5. Per request, 150,000 in and 200 out: big (150,000 × 10 + 200 ×
+// 30) / 1M = $1.506, mid (150,000 × 2 + 200 × 6) / 1M = $0.3012, small past
+// its band (150,000 × 1 + 200 × 3) / 1M = $0.1506. At 100,000 requests:
+// $150,600, $30,120 and $15,060 a month.
 const long = { ...base, inputTokens: 150_000 } as const;
 
-test("a model is never recommended for prompts longer than its price band", () => {
+test("a prompt past a model's price band is priced at the band", () => {
   const r = runLine({ ...long, quality: "cheapest" }, fixtureData);
   expect(r.currentCost).toBeCloseTo(150_600, 6);
-  expect(r.recommendedModelId).toBe("mid");
-  expect(r.optimisedCost).toBeCloseTo(30_120, 6);
-  // Big's own option routes half to mid: 75,300 + 15,060.
+  expect(r.recommendedModelId).toBe("small");
+  expect(r.optimisedCost).toBeCloseTo(15_060, 6);
+  // Big's own option routes half to small: 75,300 + 7,530.
   expect(r.options.map((o) => [o.modelId, o.monthlyCost])).toEqual([
-    ["mid", expect.closeTo(30_120, 6)],
-    ["big", expect.closeTo(90_360, 6)],
+    ["small", expect.closeTo(15_060, 6)],
+    ["mid", expect.closeTo(22_590, 6)],
+    ["big", expect.closeTo(82_830, 6)],
   ]);
+  // The math trail shows the rates used, so the formula gives the cost.
+  const last = r.math[r.math.length - 1].inputs;
+  expect([last["small.inputPerM"], last["small.outputPerM"]]).toEqual([1, 3]);
   // At the threshold itself the base band still applies: (100,000 × 0.2 +
   // 200 × 0.6) / 1M = $0.02012 a request, $2,012 a month.
   const at = runLine(
     { ...long, inputTokens: 100_000, quality: "cheapest" },
     fixtureData,
   );
-  expect(at.recommendedModelId).toBe("small");
   expect(at.optimisedCost).toBeCloseTo(2_012, 6);
 });
 
-test("a model is never a routing target for prompts longer than its price band", () => {
-  // Under the band, half goes to small: 15,060 + 1,506 = $16,566. Above it,
-  // the only rated model cheaper than big is mid itself, so nothing routes.
-  const under = runLine(
-    { ...long, inputTokens: 100_000, quality: "good_enough" },
-    fixtureData,
-  );
-  expect(under.routedModelId).toBe("small");
+test("a routed share past the routed model's band pays the band", () => {
+  // Mid with half routed to small: 15,060 + 7,530.
   const r = runLine({ ...long, quality: "good_enough" }, fixtureData);
-  expect(r.recommendedModelId).toBe("mid");
-  expect(r.routedModelId).toBeNull();
-  expect(r.savings.routing).toBe(0);
-  expect(r.optimisedCost).toBeCloseTo(30_120, 6);
+  expect([r.recommendedModelId, r.routedModelId]).toEqual(["mid", "small"]);
+  expect(r.optimisedCost).toBeCloseTo(22_590, 6);
 });
 
-test("a current model above its price band is priced at base, kept, and the line says so", () => {
+test("a current model past its price band is priced at the band, and the line says so", () => {
   const r = runLine(
     { ...long, modelId: "small", quality: "cheapest" },
     fixtureData,
   );
-  expect(r.currentCost).toBeCloseTo(3_012, 6);
+  expect(r.currentCost).toBeCloseTo(15_060, 6);
   expect(r.recommendedModelId).toBe("small");
-  expect(r.optimisedCost).toBeCloseTo(3_012, 6);
-  // Kept, but never offered as an option at its base rate.
-  expect(r.options.map((o) => o.modelId)).toEqual(["mid", "big"]);
   expect(r.notes).toContain(
-    "Small charges more for prompts over 100,000 input tokens, and this line's are 150,000. The estimate prices them at its base rate, so today's cost for this line is understated, and so are its savings.",
+    "Small charges its long-prompt rate for prompts over 100,000 input tokens, and this line's are 150,000, so the higher rate is used.",
   );
 });
 
-test("real data: a 150,000-token summary is not moved to Haiku 5.5, whose band ends at 100,000", () => {
+// Claude Haiku 5.5 past 100,000 tokens: $0.50 in, $2.50 out. 150,000 in and
+// 800 out: (150,000 × 0.5 + 800 × 2.5) / 1M = $0.077 a request, $7,700 at
+// 100,000. GPT-6 Luna (band above 272,000): (150,000 × 0.1 + 800 × 0.5) / 1M
+// = $0.0154, $1,540.
+test("real data: today's bill past Haiku 5.5's band is at the band rate", () => {
+  const r = runLine(
+    {
+      ...base,
+      modelId: "claude-haiku-5-5",
+      task: "summarisation",
+      quality: "cheapest",
+      inputTokens: 150_000,
+      outputTokens: 800,
+    },
+    engineData,
+  );
+  expect(r.currentCost).toBeCloseTo(7_700, 6);
+  expect(r.recommendedModelId).toBe("gpt-6-luna");
+  expect(r.optimisedCost).toBeCloseTo(1_540, 6);
+});
+
+test("real data: a 150,000-token summary is not moved to Haiku 5.5, five times dearer there", () => {
   const r = runLine(
     {
       ...base,
@@ -378,9 +392,7 @@ test("real data: a 150,000-token summary is not moved to Haiku 5.5, whose band e
   );
   // Sonnet 5.5: (150,000 × 2 + 1,000 × 10) / 1M = $0.31 a request, $3,100.
   expect(r.currentCost).toBeCloseTo(3_100, 6);
-  // Haiku 5.5 at base would tie GPT-6 Luna at $155; its real band is 5×.
-  // Luna's band starts above 272,000: (150,000 × 0.1 + 1,000 × 0.5) / 1M =
-  // $0.0155 a request, $155 a month.
+  // Luna: (150,000 × 0.1 + 1,000 × 0.5) / 1M = $0.0155, $155 a month.
   expect(r.recommendedModelId).toBe("gpt-6-luna");
   expect(r.optimisedCost).toBeCloseTo(155, 6);
   // Qwen3.5 9B ($257.50 alone) and Gemini 3.5 Flash-Lite ($475 alone) each
@@ -484,23 +496,26 @@ test("real data: Gemini Neon gets no caching on a 480-token prefix, under its 4,
 });
 
 // Mid's context window is 160,000 tokens, input plus output. Lines here are
-// past small's price band (100,000), so big and mid are the only candidates.
+// past small's price band (100,000), so small is priced at five times base.
 test("a model is never recommended or listed for requests longer than its context window", () => {
-  // 159,800 + 200 = 160,000 fits: 100,000 × (159,800 × 2 + 200 × 6) / 1M.
+  // 159,800 + 200 = 160,000 fits: mid is 100,000 × (159,800 × 2 + 200 × 6) /
+  // 1M = $32,080, half of it routed to small past its band (159,800 × 1 + 200
+  // × 3 = $16,040 for all): 16,040 + 8,020.
   const fits = runLine(
     { ...base, quality: "good_enough", inputTokens: 159_800 },
     fixtureData,
   );
   expect(fits.recommendedModelId).toBe("mid");
-  expect(fits.optimisedCost).toBeCloseTo(32_080, 6);
-  // One more input token does not: big stays, at 100,000 × (159,801 × 10 +
-  // 200 × 30) / 1M = 160,401, and is the only option.
+  expect(fits.optimisedCost).toBeCloseTo(24_060, 6);
+  // One more input token does not: big stays, and is the only option. Half of
+  // 100,000 × (159,801 × 10 + 200 × 30) / 1M = 160,401 plus half routed to
+  // small: 80,200.50 + 8,020.05.
   const r = runLine(
     { ...base, quality: "good_enough", inputTokens: 159_801 },
     fixtureData,
   );
   expect(r.recommendedModelId).toBe("big");
-  expect(r.optimisedCost).toBeCloseTo(160_401, 6);
+  expect(r.optimisedCost).toBeCloseTo(88_220.55, 6);
   expect(r.options.map((o) => o.modelId)).toEqual(["big"]);
 });
 
@@ -513,7 +528,7 @@ test("a model is never a routing target for requests longer than its context win
       ...fixtureData.snapshot,
       models: fixtureData.snapshot.models.map((m) =>
         m.id === "small"
-          ? { ...m, longPromptAbove: undefined, contextWindow: 120_000 }
+          ? { ...m, longPrompt: undefined, contextWindow: 120_000 }
           : m,
       ),
     },
@@ -669,15 +684,15 @@ test("real data: Muse Glimmer 30B, with a 131,072-token window, is not offered f
   // Before the rule the options were Luna $155, Gemini 3.5 Flash-Lite $395
   // and Glimmer $443.75. Per request: Luna (150,000 × 0.1 + 1,000 × 0.5) /
   // 1M = $0.0155; Flash-Lite (150,000 × 0.3 + 1,000 × 2.5) / 1M = $0.0475;
-  // Mistral Large 4 (150,000 × 0.7 + 1,000 × 2.1) / 1M = $0.1071. The last
-  // two route a quarter of chat to Luna: 0.75 × 475 + 0.25 × 155 = 395 and
-  // 0.75 × 1,071 + 0.25 × 155 = 842.
+  // Haiku 5.5 past its band (150,000 × 0.5 + 1,000 × 2.5) / 1M = $0.0775.
+  // The last two route a quarter of chat to Luna: 0.75 × 475 + 0.25 × 155 =
+  // 395 and 0.75 × 775 + 0.25 × 155 = 620.
   expect(r.recommendedModelId).toBe("gpt-6-luna");
   expect(r.optimisedCost).toBeCloseTo(155, 6);
   expect(r.options.map((o) => [o.modelId, o.monthlyCost])).toEqual([
     ["gpt-6-luna", expect.closeTo(155, 6)],
     ["gemini-3.5-flash-lite", expect.closeTo(395, 6)],
-    ["mistral-large-4-0", expect.closeTo(842, 6)],
+    ["claude-haiku-5-5", expect.closeTo(620, 6)],
   ]);
 });
 
@@ -690,28 +705,26 @@ test("real data: Qwen3.5 9B, with a 262,144-token window, is not chosen for 301,
     inputTokens: 300_000,
     outputTokens: 1_000,
   } as const;
-  // Before the rule Qwen was recommended at (300,000 × 0.17 + 1,000 × 0.25) /
-  // 1M × 10,000 = $512.50 ("cheapest") and took the routed share ("good
-  // enough"). Now GPT-6.x and Haiku 5.5 are past their price bands and Qwen
-  // past its window. Per request: Gemini 3.5 Flash-Lite (300,000 × 0.3 +
-  // 1,000 × 2.5) / 1M = $0.0925; Helium (300,000 × 1.5 + 1,000 × 7.5) / 1M =
-  // $0.4575; Sonnet 5.5 (300,000 × 2 + 1,000 × 10) / 1M = $0.61. Helium and
-  // Sonnet route a fifth of summaries to Flash-Lite: 0.8 × 4,575 + 0.2 × 925
-  // = 3,845 and 0.8 × 6,100 + 0.2 × 925 = 5,065.
+  // Without the window rule Qwen would cost (300,000 × 0.17 + 1,000 × 0.25) /
+  // 1M × 10,000 = $512.50. Past their bands: GPT-6 Luna (300,000 × 0.2 +
+  // 1,000 × 0.75) / 1M = $0.06075 a request, Haiku 5.5 (300,000 × 0.5 + 1,000
+  // × 2.5) / 1M = $0.1525. Gemini 3.5 Flash-Lite, no band: $0.0925. The last
+  // two route a fifth of summaries to Luna: 0.8 × 925 + 0.2 × 607.5 = 861.5
+  // and 0.8 × 1,525 + 0.2 × 607.5 = 1,341.5.
   const cheapest = runLine({ ...line, quality: "cheapest" }, engineData);
   expect(cheapest.currentCost).toBeCloseTo(6_100, 6);
-  expect(cheapest.recommendedModelId).toBe("gemini-3.5-flash-lite");
+  expect(cheapest.recommendedModelId).toBe("gpt-6-luna");
   expect(cheapest.options.map((o) => [o.modelId, o.monthlyCost])).toEqual([
-    ["gemini-3.5-flash-lite", expect.closeTo(925, 6)],
-    ["gemini-helium", expect.closeTo(3_845, 6)],
-    ["claude-sonnet-5-5", expect.closeTo(5_065, 6)],
+    ["gpt-6-luna", expect.closeTo(607.5, 6)],
+    ["gemini-3.5-flash-lite", expect.closeTo(861.5, 6)],
+    ["claude-haiku-5-5", expect.closeTo(1_341.5, 6)],
   ]);
+  // Every strong model costs more, so today's model stays and a fifth goes to
+  // Luna: 0.8 × 6,100 + 0.2 × 607.5.
   const good = runLine({ ...line, quality: "good_enough" }, engineData);
-  // Helium is adequate, not strong, for summaries since the 2026-12-22
-  // ratings, and every strong model costs more: today's model stays.
   expect(good.recommendedModelId).toBe("claude-sonnet-5-5");
-  expect(good.routedModelId).toBe("gemini-3.5-flash-lite");
-  expect(good.optimisedCost).toBeCloseTo(5_065, 6);
+  expect(good.routedModelId).toBe("gpt-6-luna");
+  expect(good.optimisedCost).toBeCloseTo(5_001.5, 6);
 });
 
 // The reviewer's case: DeepSeek publishes no cache minimum and no lifetime.
@@ -902,7 +915,7 @@ test("real data: an input limit counts input alone, so 1,048,000 in and 1,000 ou
 
 test("real data: when no other model can take the requests, the reason says so", () => {
   // 1,049,000 + 1,000 fits Terra's 1,050,000 exactly; every other model's
-  // window is smaller, and the GPT-6.x models are past their price band.
+  // window or input limit is smaller.
   const r = runLine(
     {
       ...base,
@@ -917,13 +930,13 @@ test("real data: when no other model can take the requests, the reason says so",
   expect(r.recommendedModelId).toBe("gpt-6.1-terra");
   expect(r.options).toEqual([]);
   expect(r.reason).toBe(
-    "Keep GPT-6.1 Terra: every model rated top tier for chat is ruled out for requests this long, by its context window or its long-prompt price band; no other lever shows a saving at the cautious prices used for changes.",
+    "Keep GPT-6.1 Terra: every model rated top tier for chat is ruled out for requests this long by its context window or input limit; no other lever shows a saving at the cautious prices used for changes.",
   );
   // Terra's rating stays, without "kept because no model … costs less",
   // which the reason contradicts; then Terra's price band.
   expect(r.notes).toEqual([
     "GPT-6.1 Terra is rated strong for chat, below the top tier this line asks for.",
-    "GPT-6.1 Terra charges more for prompts over 272,000 input tokens, and this line's are 1,049,000. The estimate prices them at its base rate, so today's cost for this line is understated, and so are its savings.",
+    "GPT-6.1 Terra charges its long-prompt rate for prompts over 272,000 input tokens, and this line's are 1,049,000, so the higher rate is used.",
   ]);
 });
 

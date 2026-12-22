@@ -46,10 +46,16 @@ export interface ModelPrice {
   checkedOn: string;
   retiresOn?: string; // YYYY-MM-DD, the provider's published shutdown date
   note?: string; // one sentence: any judgment or caveat behind this entry
-  // Input tokens per request above which a higher price band applies. The
-  // band is not priced: a longer line is never moved to this model.
-  longPromptAbove?: number;
-  longPromptSourceUrl?: string;
+  // The higher price band: a request with more than `above` input tokens pays
+  // it whole. `inputX` multiplies input, cached-read and cache-write prices,
+  // `outputX` the output price.
+  longPrompt?: {
+    above: number;
+    inputX: number;
+    outputX: number;
+    sourceUrl: string;
+    checkedOn: string;
+  };
   contextWindow?: number; // tokens, as the provider's model page states it
   contextSourceUrl?: string;
   contextIsInputLimit?: boolean; // true: the page gives it as an input limit

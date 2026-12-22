@@ -32,10 +32,6 @@ export function tierOf(
   return data.tiers.find((t) => t.modelId === modelId && t.task === task)?.tier;
 }
 
-// True when the line's prompts are in a higher price band than `m`'s base rate.
-export const pastBand = (m: ModelPrice, line: WorkloadLine) =>
-  line.inputTokens > (m.longPromptAbove ?? Number.POSITIVE_INFINITY);
-
 // The limit one request of the line exceeds on a model, or null when it
 // fits. The rule lives in schema/fit.ts, shared with the form's field error.
 export { overLimit };
@@ -50,16 +46,10 @@ export const meetsTier = (
   !inputOnly(m) &&
   ALLOWED_TIERS[line.quality].includes(tierOf(m.id, line.task, data) ?? "none");
 
-// Whether a model can take the line at the prices the engine knows: not past
-// its higher price band (only base rates are priced, so it would look cheaper
-// than it is) and within its limits.
-export const takes = (m: ModelPrice, line: WorkloadLine) =>
-  !pastBand(m, line) && overLimit(m, line) === null;
-
-// Model IDs meeting the requirement that can take the line.
+// Model IDs meeting the requirement whose limits the line's requests fit.
 export function candidates(line: WorkloadLine, data: EngineData): string[] {
   return data.snapshot.models
-    .filter((m) => meetsTier(m, line, data) && takes(m, line))
+    .filter((m) => meetsTier(m, line, data) && overLimit(m, line) === null)
     .map((m) => m.id);
 }
 
