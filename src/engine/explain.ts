@@ -61,7 +61,7 @@ const PRICING =
 const TODAY =
   " Where a provider leaves a value open, today's bill takes the reading that makes it lowest: no cache minimum where none is published, a minimum worded both ways counted on the whole request, every request a cache hit where no lifetime is published, and cache prices on batched requests unless the provider says the two discounts are separate.";
 const CAUTIOUS =
-  " Where a provider leaves a value open, a change is priced cautiously: an assumed 1,024-token cache minimum, a minimum worded both ways counted on the prefix, a 300 s cache lifetime, and no cache prices on batched requests. Requests left on today's model with today's switches keep today's price a request, or pay more if their cache hit rate falls with the smaller volume.";
+  " Where a provider leaves a value open, a change is priced cautiously: an assumed 1,024-token cache minimum, a minimum worded both ways counted on the prefix, a 300 s cache lifetime, and no cache prices on batched requests. Requests left on today's model with today's switches keep today's price a request, or pay more if their cache hit rate falls with the smaller volume. A recommended model with the same open rules as today's (one provider and host, the same cache kind, lifetime, minimum wording and batch rule), on today's switches, is priced as today's bill is.";
 const FORMULA: Record<MathStep["step"], string> = {
   baseline: `Today: the current model with the batch and caching used today.${TODAY}${PRICING}`,
   downgrade: `Every request moves to the recommended model, batch and caching unchanged; always applied. Keeping the current model changes nothing, so it costs today's bill.${CAUTIOUS}${PRICING}`,

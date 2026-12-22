@@ -1476,27 +1476,29 @@ test("a routed run that only ties the run without routing is not kept", () => {
 // it: today's reading counts every request as a cache hit where none is
 // published, so its lifetime row says "not published"; a change shows the
 // 300 s it assumes. Prices are untouched.
-test("an assumed cache lifetime shows as not published for today's model and 300 s for a change", () => {
-  const r = runLine(
-    {
-      ...base,
-      modelId: "gemini-4-neon",
-      task: "code",
-      quality: "good_enough",
-      requestsPerMonth: 2_000_000,
-      inputTokens: 5_000,
-      outputTokens: 50,
-      cachedPrefixShare: 0.9,
-    },
-    engineData,
-  );
-  const [today, ...changes] = r.math;
+test("an assumed cache lifetime shows as not published for today's reading and 300 s for a change", () => {
+  const on = (modelId: string) =>
+    runLine(
+      {
+        ...base,
+        modelId,
+        task: "code",
+        quality: "good_enough",
+        requestsPerMonth: 2_000_000,
+        inputTokens: 5_000,
+        outputTokens: 50,
+        cachedPrefixShare: 0.9,
+      },
+      engineData,
+    );
+  const neon = on("gemini-4-neon");
+  const [today] = neon.math;
   expect(today.inputs["gemini-4-neon.cacheTtlSeconds"]).toBe("not published");
   expect(today.inputs["gemini-4-neon.cacheHitRate"]).toBe(1);
-  const alternative = changes
-    .map((s) => s.inputs[`${r.recommendedModelId}.cacheTtlSeconds`])
-    .find((v) => v !== undefined);
-  expect(alternative).toBe(300);
+  // Switching caching on is a change, on the same model.
+  const mistral = on("mistral-large-4-0");
+  const caching = mistral.math.find((s) => s.step === "caching");
+  expect(caching?.inputs["mistral-large-4-0.cacheTtlSeconds"]).toBe(300);
 });
 
 test("the formulas say when the cache minimum and batched caching apply, consistently", () => {
@@ -1578,5 +1580,65 @@ describe("an older model's own newer version (real data)", () => {
           expect(to?.outputPerM, m.id).toBeLessThanOrEqual(m.outputPerM);
           expect(r.optimisedCost, m.id).toBeLessThan(r.currentCost);
         }
+  });
+});
+
+// Where a provider leaves a cache rule open, a model that follows the same
+// rule is read the same way as today's.
+describe("the recommendation is read as today's model is (real data)", () => {
+  const real = (patch: Partial<WorkloadLine>) =>
+    runLine({ ...base, quality: "frontier", ...patch }, engineData);
+
+  it("moves Claude Opus 5 to the cheaper Opus 5.6", () => {
+    // Batched, cached: (2,000 × $5 + 18,000 × $0.50 + 500 × $25) / 1M ÷ 2 =
+    // $0.01575 a request; Opus 5.6 at $4, $0.20 and $20 is $0.0108.
+    const r = real({
+      modelId: "claude-opus-5",
+      task: "summarisation",
+      inputTokens: 20_000,
+      outputTokens: 500,
+      cachedPrefixShare: 0.9,
+      batchableShare: 1,
+      usesCaching: true,
+      usesBatch: true,
+    });
+    expect(r.currentCost).toBeCloseTo(1_575, 0);
+    expect(r.recommendedModelId).toBe("claude-opus-5-6");
+    // Rated for the requirement itself, not only as a newer version.
+    expect(r.newerVersion).toBeUndefined();
+    expect(r.optimisedCost).toBeCloseTo(1_080, 0);
+  });
+
+  it("moves Gemini Carbon to Neon", () => {
+    // Every request a hit on both: (3,000 × $4 + 57,000 × $0.20 + 800 × $20)
+    // / 1M = $0.0394, ×3,000 = $118.20; Neon $3, $0.15, $15 is $88.65.
+    const r = real({
+      modelId: "gemini-4-carbon",
+      task: "rag",
+      requestsPerMonth: 3_000,
+      inputTokens: 60_000,
+      outputTokens: 800,
+      cachedPrefixShare: 0.95,
+    });
+    expect(r.currentCost).toBeCloseTo(118.2, 6);
+    expect(r.recommendedModelId).toBe("gemini-4-neon");
+    expect(r.optimisedCost).toBeCloseTo(88.65, 6);
+  });
+
+  it("moves DeepSeek-V4-Pro to V4.1-Flash", () => {
+    // A 900-token prefix, every request a hit and no minimum on both, on
+    // 1,000,000 requests. Flash: (100 × $0.30 + 900 × $0.006 + 200 × $1.20)
+    // / 1M = $275.40, less than Pro's $963.60.
+    const r = real({
+      modelId: "deepseek-v4-pro",
+      task: "agentic",
+      quality: "good_enough",
+      requestsPerMonth: 1_000_000,
+      inputTokens: 1_000,
+      outputTokens: 200,
+      cachedPrefixShare: 0.9,
+    });
+    expect(r.recommendedModelId).toBe("deepseek-flash");
+    expect(r.optimisedCost).toBeCloseTo(275.4, 6);
   });
 });

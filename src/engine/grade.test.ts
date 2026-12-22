@@ -365,14 +365,30 @@ test(
                 explicitCaching: last.explicitCaching === "on",
               };
               // A switch counts only on a model that offers it for this line.
-              const keepsToday = (modelId: string) => {
+              // Today's own model, or (the recommended share only) one
+              // that leaves the same things open.
+              const terms = (modelId: string) => {
+                const { provider, host, caching: c } = model(modelId);
+                return JSON.stringify([
+                  provider,
+                  host,
+                  c.kind,
+                  c.ttlSeconds,
+                  c.ttlAssumed,
+                  c.minPrefixAssumed,
+                  c.minPrefixOf,
+                  c.withBatch,
+                ]);
+              };
+              const keepsToday = (modelId: string, first = false) => {
                 const x = model(modelId);
                 const batchCounts =
                   x.batchDiscount !== null && line.batchableShare > 0;
                 const cacheCounts =
                   x.caching.kind === "explicit" && line.cachedPrefixShare > 0;
                 return (
-                  modelId === m.id &&
+                  (modelId === m.id ||
+                    (first && terms(modelId) === terms(m.id))) &&
                   !(batchCounts && plan.batch !== today.batch) &&
                   !(
                     cacheCounts &&
@@ -389,9 +405,9 @@ test(
               // Each share: today's own traffic at today's reading, the rest as
               // an alternative.
               const expected = alloc.reduce(
-                (sum, a) =>
+                (sum, a, i) =>
                   sum +
-                  (keepsToday(a.modelId)
+                  (keepsToday(a.modelId, i === 0)
                     ? costOf(line, [a], plan, engineData, "today")
                     : capped(line, [a], plan)),
                 0,
@@ -404,7 +420,7 @@ test(
               // The share kept on today's model costs at least today's price a
               // request, and exactly that when its hit rate does not depend on
               // the volume (no caching today, or every request a hit).
-              if (routed !== null && keepsToday(rec)) {
+              if (routed !== null && rec === m.id && keepsToday(rec)) {
                 const kept = costOf(
                   line,
                   [alloc[0]],

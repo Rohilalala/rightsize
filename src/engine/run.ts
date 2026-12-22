@@ -133,16 +133,40 @@ function differ(
   );
 }
 
+// Whether two models leave the same things open: one provider and host, and
+// the same cache kind, lifetime, minimum wording and batch rule. Each keeps its
+// own prices and minimum.
+function sameTerms(a: ModelPrice, b: ModelPrice): boolean {
+  const terms = ({ provider, host, caching: c }: ModelPrice) => [
+    provider,
+    host,
+    c.kind,
+    c.ttlSeconds,
+    c.ttlAssumed,
+    c.minPrefixAssumed,
+    c.minPrefixOf,
+    c.withBatch,
+  ];
+  const other = terms(b);
+  return terms(a).every((t, i) => t === other[i]);
+}
+
 // The share of a config on today's model with today's switches is the
-// visitor's own traffic, the same bill they pay now: the today reading.
-// Every other share is a change: the cautious reading.
+// visitor's own traffic, the same bill they pay now: the today reading. So is
+// the recommended model's share (`first`) when it follows today's terms:
+// reading one open rule two ways would hide a real saving. Every other share
+// is a change: the cautious reading.
 function stanceOf(
   line: WorkloadLine,
   modelId: string,
   opts: CostOptions,
   data: EngineData,
+  first: boolean,
 ): Stance {
-  if (modelId !== line.modelId) return "alternative";
+  const same =
+    modelId === line.modelId ||
+    (first && sameTerms(modelOf(modelId, data), modelOf(line.modelId, data)));
+  if (!same) return "alternative";
   return differ(modelOf(modelId, data), line, opts, todayOpts(line))
     ? "alternative"
     : "today";
@@ -174,10 +198,14 @@ function priceOf(
   data: EngineData,
 ): number {
   let sum = 0;
-  for (const a of c.alloc) {
-    const stance = stanceOf(line, a.modelId, c.opts, data);
+  for (const [i, a] of c.alloc.entries()) {
+    const stance = stanceOf(line, a.modelId, c.opts, data, i === 0);
     const part = costOf(line, [a], c.opts, data, stance);
-    if (stance === "today" && part < a.share * todayCost - tolerance(todayCost))
+    if (
+      stance === "today" &&
+      a.modelId === line.modelId &&
+      part < a.share * todayCost - tolerance(todayCost)
+    )
       throw new Error(`Line ${line.id}: kept share priced below today`);
     sum += part;
   }
@@ -188,8 +216,8 @@ function priceOf(
 function priced(line: WorkloadLine, c: Config, data: EngineData) {
   const stances: Record<string, Stance> = {};
   const hitRates: Record<string, number> = {};
-  for (const { modelId, share } of c.alloc) {
-    const stance = stanceOf(line, modelId, c.opts, data);
+  for (const [i, { modelId, share }] of c.alloc.entries()) {
+    const stance = stanceOf(line, modelId, c.opts, data, i === 0);
     stances[modelId] = stance;
     hitRates[modelId] = hitRate(
       modelOf(modelId, data),
@@ -469,7 +497,7 @@ export function runLine(line: WorkloadLine, data: EngineData): LineResult {
       { costlier, by: paidOffBy },
       options.length > 0,
       ruledOut,
-      stanceOf(line, chosen.recommendedModelId, plan.opts, data),
+      stanceOf(line, chosen.recommendedModelId, plan.opts, data, true),
       data,
     ),
     // Each model's own note: current, recommended, then routed, once per text.
