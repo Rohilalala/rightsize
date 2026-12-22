@@ -4,6 +4,7 @@ import {
   isWellFormedText,
   leadSchema,
   lineSchema,
+  storedWorkloadSchema,
   type WorkloadLine,
   workloadSchema,
 } from "@/schema/workload";
@@ -221,5 +222,28 @@ describe("isWellFormedText", () => {
       if (original)
         Object.defineProperty(String.prototype, "isWellFormed", original);
     }
+  });
+});
+
+describe("a workload of nothing", () => {
+  it.each([
+    "requestsPerMonth",
+    "inputTokens",
+  ] as const)("is refused for %s of 0, but still held by the draft and read back from a stored report", (field) => {
+    const lines = [{ ...line, [field]: 0 }];
+    expect(workloadSchema.safeParse({ lines }).success).toBe(false);
+    expect(storedWorkloadSchema.safeParse({ lines }).success).toBe(true);
+    expect(
+      draftWorkloadSchema.safeParse({
+        lines: [{ ...lines[0], inferred: [] }],
+      }).success,
+    ).toBe(true);
+  });
+
+  it("may have no output tokens", () => {
+    expect(
+      workloadSchema.safeParse({ lines: [{ ...line, outputTokens: 0 }] })
+        .success,
+    ).toBe(true);
   });
 });

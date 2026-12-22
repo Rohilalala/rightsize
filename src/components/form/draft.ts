@@ -141,7 +141,8 @@ export function toWorkload(
       errors[key] =
         `Enter at most ${Number(issue.maximum).toLocaleString("en-US")}`;
     } else if (issue.code === "too_small") {
-      errors[key] = "Enter 0 or more";
+      errors[key] =
+        Number(issue.minimum) > 0 ? "Enter at least 1." : "Enter 0 or more";
     } else if (issue.code === "invalid_type" && issue.expected === "int") {
       errors[key] = "Enter a whole number";
     } else {

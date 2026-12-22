@@ -305,3 +305,21 @@ test("Calculate with no provider asks for the provider, not the model", async ({
   await provider.selectOption({ label: "OpenAI" });
   await expect(model).toHaveAccessibleDescription("Choose a model");
 });
+
+test("a workload of no requests or no input makes no report", async ({
+  page,
+  marker,
+}) => {
+  await openForm(page);
+  await fillLine(page, 1, `Nothing ${marker}`, { requests: "0" });
+  const input = line(page, 1).getByLabel("Average input tokens per request");
+  await input.fill("0");
+  // Leave the field first: its error appears and moves the button down.
+  await input.blur();
+  await page.getByRole("button", { name: "Calculate" }).click();
+  const requests = line(page, 1).getByLabel("Requests per month");
+  await expect(requests).toBeFocused();
+  await expect(requests).toHaveAccessibleDescription(/Enter at least 1\./);
+  await expect(input).toHaveAccessibleDescription(/Enter at least 1\./);
+  await expect(page).toHaveURL("/");
+});

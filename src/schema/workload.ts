@@ -21,7 +21,10 @@ export const LIMITS = {
   label: 60,
 } as const;
 
-const requestsPerMonth = z.int().min(0).max(LIMITS.requestsPerMonth);
+// A workload needs at least one request with at least one token in: nothing at
+// all would be graded as already efficient.
+const requestsPerMonth = z.int().min(1).max(LIMITS.requestsPerMonth);
+const inputTokens = z.int().min(1).max(LIMITS.inputTokens);
 const share = z.number().min(0).max(1);
 // No U+0000–U+001F or U+007F: Postgres text and jsonb cannot store U+0000.
 // biome-ignore lint/suspicious/noControlCharactersInRegex: matching them is the point
@@ -47,7 +50,7 @@ export const lineSchema = z.object({
   label: z.string().max(LIMITS.label).regex(noControl).refine(isWellFormedText),
   modelId: z.string().min(1),
   requestsPerMonth,
-  inputTokens: z.int().min(0).max(LIMITS.inputTokens),
+  inputTokens,
   outputTokens: z.int().min(0).max(LIMITS.outputTokens),
   task: z.enum(TASKS),
   quality: z.enum(QUALITIES),
@@ -63,11 +66,22 @@ export const workloadSchema = z.object({
 });
 export type Workload = z.infer<typeof workloadSchema>;
 
+// The same line with a zero allowed, for what may hold one: a report stored
+// before the minimum, and the draft below.
+const zeroAllowed = lineSchema.extend({
+  requestsPerMonth: z.int().min(0).max(LIMITS.requestsPerMonth),
+  inputTokens: z.int().min(0).max(LIMITS.inputTokens),
+});
+export const storedWorkloadSchema = z.object({
+  lines: z.array(zeroAllowed).min(1).max(LIMITS.lines),
+});
+
 // What the form holds before it is valid: unknown model or volume is null,
-// and `inferred` lists the fields the user did not state.
-const draftLineSchema = lineSchema.extend({
+// a zero may be on its way to 10, and `inferred` lists the fields the user
+// did not state.
+const draftLineSchema = zeroAllowed.extend({
   modelId: z.string().min(1).nullable(),
-  requestsPerMonth: requestsPerMonth.nullable(),
+  requestsPerMonth: zeroAllowed.shape.requestsPerMonth.nullable(),
   inferred: z.array(lineSchema.keyof()),
 });
 export type DraftLine = z.infer<typeof draftLineSchema>;
