@@ -60,7 +60,7 @@ Each lever is priced on what the lever before it left behind: **model switch →
 - **Caching comes before batch** because a batched request gives up its cache discount here. Judging batch first once picked a plan that cost more than twice the best one ([RETRO.md](RETRO.md), question 2).
 - **Meterline's 20% comes last**, on what is left, on its own line and outside the headline.
 
-When a provider leaves something unpublished, such as a cache lifetime, today's bill gets the cheapest reading and the alternative a cautious one. That can miss a small saving. It avoids inventing one.
+When a provider leaves something unpublished, such as a cache lifetime, today's bill gets the cheapest reading and the alternative a cautious one. That can miss a small saving, but it avoids inventing one. Two models from one provider that follow the same rule are read the same way, or a real saving between them would disappear.
 
 Each lever is decided in order, not by searching every combination, and batch is all or nothing per line. The remaining known limits are listed in [the design](docs/2026-12-18-design.md), points 14 and 22.
 
@@ -87,6 +87,8 @@ Each lever is decided in order, not by searching every combination, and batch is
 | Prepaid balance | $4.98, auto-recharge off | Same message as the daily total |
 
 116 is worked out, not picked. The most one call can cost is 25,000 input tokens at $0.125 per million plus 1,500 output tokens at $0.50, or $0.003875. So 116 calls cost at most $0.45, against the brief's $5. A test redoes this sum from the price file. If someone deploys a dearer model, the server works out its worst day and switches the helper off when it passes $0.45.
+
+The endpoint accepts only `application/json`, so another website cannot spend a visitor's allowance through their browser.
 
 If Redis is down, the AI helper and the emails stop, because those cost money or reach other people. Reports and leads continue, because blocking a real visitor is worse than losing a counter.
 

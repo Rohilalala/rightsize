@@ -10,7 +10,7 @@ npx vitest run src/engine/run.test.ts           # one file
 npx vitest run -t "levers are not double-counted"   # one test by name
 ```
 
-`npm test` runs more than 1,100 tests in a few seconds. CI runs it with lint and type-check on every push to `main` and on every pull request.
+`npm test` runs more than 1,200 tests in a few seconds. CI runs it with lint and type-check on every push to `main` and on every pull request.
 
 The browser tests need a local Postgres and build the app first:
 
@@ -33,6 +33,7 @@ They refuse to run against a database that is not on your own machine.
 | Batch and caching never share a token | `cost.test.ts`: "batch and caching never apply to the same tokens" |
 | The quality requirement is respected | `run.test.ts`: "frontier requirement keeps the model" |
 | No invented savings | `grade.test.ts`: "efficient setup: no savings, A, honest message, no Meterline push" |
+| The plan never costs more than today | `grade.test.ts`: a run over every model, task and quality, and 5,000 random workloads |
 | Valid AI output is accepted | `normalize.test.ts`: "turns the support-bot description into two draft lines, marking every unstated value" |
 | Invalid AI output is refused | `normalize.test.ts`, the "rejected output" group: numbers out of range, wrong types, missing fields, too many lines |
 | An AI failure falls back to the form | `respond.test.ts`: timeout, spent balance, refused limit, bad output |
@@ -74,7 +75,8 @@ They refuse to run against a database that is not on your own machine.
 | `src/server/db/client.test.ts` | No database needed to build; settings for a pooled connection |
 | `src/server/db/tls.test.ts` | Verified TLS for any remote database |
 | `src/app/actions.test.ts` | The two server actions wired to their limits and stores |
-| `src/next-config.test.ts` | The development server never logs what a visitor typed |
+| `src/proxy.test.ts` | A tracking code in a report link is dropped before the page is made |
+| `src/next-config.test.ts` | Security headers, the request size limit, and no logging of what a visitor typed |
 
 ### Form and prompt box
 
@@ -84,6 +86,7 @@ They refuse to run against a database that is not on your own machine.
 | `src/schema/fit.test.ts` | Whether a request fits a model |
 | `src/schema/family.test.ts` | Grouping models by family and version |
 | `src/components/form/draft.test.ts` | Defaults, editing, errors, closed rows, when the context meter shows |
+| `src/components/form/number.test.ts` | Reading "40k", "40.000" and "1.5M" as typed, and refusing what is unclear |
 | `src/components/form/saved.test.ts` | Saving to the browser line by line, ignoring broken data |
 | `src/components/form/merge.test.ts` | Adding AI-filled lines without losing typed ones |
 | `src/components/form/outcome.test.ts` | One message per error |
@@ -124,6 +127,7 @@ One test in the last file is skipped by `npm test`: the paid run against the rea
 | --- | --- |
 | `e2e/main-path.spec.ts` | Form to report, reload, Back, double clicks, bad input, AI switched off |
 | `e2e/onboarding.spec.ts` | Prompt box, checklist, chat questions, model menu, filled lines |
+| `e2e/forms.spec.ts` | Typed numbers, the mouse wheel, sending twice, leaving mid-read, focus, long labels, short windows |
 | `e2e/report-page.spec.ts` | Copy link, share buttons, moving between reports |
 | `e2e/lead-form.spec.ts` | Saving a lead, errors, call requests, honeypot, no email in any URL |
 | `e2e/http.spec.ts` | Status codes, caching, preview tags for link bots, preview image |
