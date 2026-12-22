@@ -165,6 +165,8 @@ Two questions are the brief's. The other three are what this reader asks next: w
 
 ### Is my data stored?
 
+Yes: your report is saved so its link keeps working, and anyone with the link can open it. Your email and company are kept in a separate private table and never appear on it.
+
 The form saves itself in your browser's local storage, so a reload keeps your work. Nothing leaves your browser until you press “Grade my LLM bill” in the box at the top, or Calculate.
 
 Calculate sends the workload to our server, which recalculates it and stores the workload and its result under a random 12-character ID. That ID is your report's link. Anyone with the link sees everything you entered for the workload, labels included, and the results. The report is not listed anywhere, asks search engines not to index it, and has no expiry date or delete button.
@@ -177,7 +179,9 @@ There is no account. To stop abuse, your IP address is the key for rate-limit co
 
 ### How accurate is this?
 
-As accurate as the averages you enter. The math is plain code with no AI in it, so the same workload gets the same answer every time.
+As accurate as the averages you type in: the math is plain code, and every price links to the provider's own page. Which model is good enough comes from public leaderboards, so test on your own prompts before you switch.
+
+The math is plain code with no AI in it, so the same workload gets the same answer every time.
 
 Every price comes from the provider's own pricing pages and documentation, and the report links each page it used with the date it was read.
 
@@ -185,7 +189,7 @@ Which models are good enough for each task comes from public leaderboards and pr
 
 Your token counts are used for every model, though tokenizers and reasoning output differ between models, so a figure can move either way. A prompt past a provider's long-prompt threshold is priced at the higher rate, no other model is recommended for requests that would not fit its context window or published input limit, and if your requests would not fit the model you run today, the form asks you to correct the line.
 
-Where a provider does not publish a number or words a rule two ways, today's setup is priced at the reading that makes today's bill lowest and every alternative at a cautious one (except that a recommendation from your model's provider shares that reading on each point your model leaves open too), so these readings never make today's bill look higher, though an alternative can still cost more than shown. Routing shares are conservative judgments, with none for agentic work. Two more things can still make a saving look too high: every request in a line is assumed to share one cached prefix, and when part of a line is routed away from a model with no published cache lifetime, the saving can be high by up to about 5% of the caching discount today's bill gets on that line. DeepSeek's cheaper off-peak hours are counted only at today's reading; PRICING_SOURCES.md lists every assumption in full.
+Where a provider does not publish a number or words a rule two ways, today's setup is priced at the reading that makes today's bill lowest and every alternative at a cautious one (except that a recommendation from your model's provider shares that reading on each point your model leaves open too), so these readings never make today's bill look higher, though an alternative can still cost more than shown. Routing shares are conservative judgments, with none for agentic work. Three more things can still make a saving look too high: every request in a line is assumed to share one cached prefix, a recommendation from your model's provider is assumed to hit the cache inside a batch as often as your model does, and when part of a line is routed away from a model with no published cache lifetime, the saving can be high by up to about 5% of the caching discount today's bill gets on that line. DeepSeek's cheaper off-peak hours are counted only at today's reading; PRICING_SOURCES.md lists every assumption in full.
 
 ### It's free. What's the catch?
 
