@@ -90,7 +90,7 @@ export function HeroDemo(props: {
         } as CSSProperties
       }
     >
-      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-12 gap-y-8 border-t border-hairline py-10 max-sm:gap-x-6 lg:grid-cols-[minmax(0,1fr)_auto_auto]">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-12 gap-y-8 border-t border-hairline py-10 max-sm:gap-x-5 lg:grid-cols-[minmax(0,1fr)_auto_auto]">
         <p className="col-span-2 lg:col-span-1 min-h-[4lh] text-[clamp(1.375rem,2.3vw,2.25rem)]/[1.3] tracking-name text-muted max-lg:min-h-[2lh] max-sm:min-h-[6lh] xl:min-h-[3lh]">
           {a} {word(s.words.task, 0)} {b} {word(s.words.model, 1)}
           {c} {word(s.words.volume, 2)} {d}{" "}
