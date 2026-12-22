@@ -43,7 +43,7 @@ test("with the database down Calculate shows the server-failure message in the f
   await expect(l.getByLabel("Model", { exact: true })).toHaveValue(
     "gpt-6.3-astra",
   );
-  await expect(l.getByLabel("Requests per month")).toHaveValue("100000");
+  await expect(l.getByLabel("Requests per month")).toHaveValue("100,000");
 });
 
 // How the framework and this design behave, accepted (not a defect): a report

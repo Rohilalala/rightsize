@@ -93,13 +93,6 @@ export function setField<K extends keyof WorkloadLine>(
   };
 }
 
-// A typed whole-number field, rounded and clamped into 0 … max, so the draft
-// never holds a value the schema rejects. Empty or non-numeric → null.
-export function wholeNumber(raw: string, max: number): number | null {
-  const n = raw.trim() === "" ? Number.NaN : Number(raw);
-  return Number.isFinite(n) ? Math.min(max, Math.max(0, Math.round(n))) : null;
-}
-
 // A saved line may name a model that is no longer offered; make the user choose again.
 export function clearUnknownModels(
   draft: DraftWorkload,

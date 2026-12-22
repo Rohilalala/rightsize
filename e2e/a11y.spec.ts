@@ -121,7 +121,7 @@ test("the main path can be completed with the keyboard alone", async ({
   await page.keyboard.press("Shift+Tab");
   await expect(model).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(requests).toHaveValue("50000");
+  await expect(requests).toHaveValue("50,000");
 
   // A radio group takes arrow keys.
   await tabTo(page, l.getByRole("radio", { checked: true }));

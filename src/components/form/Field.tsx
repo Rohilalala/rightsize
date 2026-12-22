@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { type CSSProperties, useState } from "react";
 import { control } from "@/components/control";
 import {
   aria,
@@ -10,7 +10,8 @@ import {
 import { byFamily } from "@/schema/family";
 import { QUALITY_TEXT, TASK_LABELS } from "@/schema/labels";
 import { QUALITIES, type QualityReq, TASKS } from "@/schema/workload";
-import { type ModelChoice, wholeNumber } from "./draft";
+import type { ModelChoice } from "./draft";
+import { readCount } from "./number";
 
 // Presentational pieces shared by every field of a line.
 
@@ -24,8 +25,11 @@ export {
   Unconfirmed,
 } from "@/components/formParts";
 
-// A whole-number field: typed values are rounded and clamped into 0 … max,
-// and an empty field reaches onChange as null.
+const NOT_A_COUNT = "Enter a whole number, such as 40,000 or 40k.";
+
+// A whole-number field. It keeps what the visitor typed (`number.ts` reads
+// it) and hands on the number, or null for empty, unreadable and over the
+// limit: the draft's invalid state. Never rounded, never clamped.
 export function NumberField(props: {
   id: string;
   label: string;
@@ -39,9 +43,26 @@ export function NumberField(props: {
   onChange: (n: number | null) => void;
   onBlur: () => void;
 }) {
-  const { id, value, error, help } = props;
+  const { id, help, max } = props;
+  const value = Number.isNaN(props.value) ? null : props.value;
+  // The text, and the value it gave the draft. A value from anywhere else (the
+  // helper, a new task's defaults) no longer matches, and shows instead.
+  const [typed, setTyped] = useState<{ text: string; gave: number | null }>();
+  const own = typed && typed.gave === value ? typed.text : undefined;
+  const text = own ?? value?.toLocaleString("en-US") ?? "";
+  const read = readCount(text);
+  const wrong = !text.trim()
+    ? undefined
+    : read === null
+      ? NOT_A_COUNT
+      : read > max
+        ? `Enter at most ${max.toLocaleString("en-US")}.`
+        : undefined;
+  // Shown when the form would show an error: after leaving the field, or after
+  // Calculate. Not while the number is being typed for the first time.
+  const error = props.error && (wrong ?? props.error);
   const readout =
-    value !== null && value >= 1000
+    value !== null && (value >= 1000 || !/^\d+$/.test(text.trim()))
       ? `${value.toLocaleString("en-US")} ${props.unit}`
       : undefined;
   return (
@@ -59,14 +80,21 @@ export function NumberField(props: {
           help && helpId(id),
           props.describedBy,
         ])}
-        type="number"
-        inputMode="numeric"
-        min="0"
-        max={props.max}
-        step="1"
-        value={value === null || Number.isNaN(value) ? "" : value}
-        onChange={(e) => props.onChange(wholeNumber(e.target.value, props.max))}
-        onBlur={props.onBlur}
+        type="text"
+        inputMode="decimal"
+        autoComplete="off"
+        value={text}
+        onChange={(e) => {
+          const n = readCount(e.target.value);
+          const gave = n !== null && n <= max ? n : null;
+          setTyped({ text: e.target.value, gave });
+          props.onChange(gave);
+        }}
+        onBlur={() => {
+          // A readable number is rewritten with separators.
+          if (!wrong) setTyped(undefined);
+          props.onBlur();
+        }}
         className={`${control} font-mono tabular-nums`}
       />
     </Field>

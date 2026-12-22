@@ -18,7 +18,6 @@ import {
   setField,
   setTask,
   toWorkload,
-  wholeNumber,
 } from "./draft";
 
 const filled = (): DraftWorkload => ({
@@ -150,24 +149,6 @@ describe("modelChoices", () => {
       batch: false,
     });
     expect(byId("gpt-4o")?.legacy).toBe(true);
-  });
-});
-
-describe("wholeNumber", () => {
-  it.each([
-    ["2.4", 100, 2],
-    ["2.5", 100, 3],
-    ["-5", 100, 0],
-    ["250", 100, 100],
-    ["3e10", 10_000_000_000, 10_000_000_000],
-    ["0", 100, 0],
-    ["42", 100, 42],
-  ])("%s with max %d becomes %d", (raw, max, expected) => {
-    expect(wholeNumber(raw, max)).toBe(expected);
-  });
-
-  it.each([[""], ["  "], ["abc"], ["1e"]])("%j stays empty", (raw) => {
-    expect(wholeNumber(raw, 100)).toBeNull();
   });
 });
 

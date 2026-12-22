@@ -110,7 +110,7 @@ test("Back from a report shows the form as typed, and a reload restores the save
     await expect(l.getByLabel("Model", { exact: true })).toHaveValue(
       "gpt-6.3-astra",
     );
-    await expect(l.getByLabel("Requests per month")).toHaveValue("100000");
+    await expect(l.getByLabel("Requests per month")).toHaveValue("100,000");
   };
 
   await page.goBack();
