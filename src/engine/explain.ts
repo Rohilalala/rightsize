@@ -14,8 +14,9 @@ import {
   pastBand,
   prefixTokens,
   pricesFor,
-  type Stance,
+  type Reading,
   sharingRequests,
+  TODAY as TODAY_READING,
 } from "@/engine/cost";
 import type { Config, Lever, LineResult, MathStep } from "@/engine/run";
 import {
@@ -35,7 +36,7 @@ import type { QualityReq, WorkloadLine } from "@/schema/workload";
 type Inputs = Record<string, number | string>;
 export interface StepNumbers {
   config: Config; // the model split and switches this step priced
-  stances: Record<string, Stance>; // per model ID: today's bill or a change
+  readings: Record<string, Reading>; // per model ID: how open points are read
   hitRates: Record<string, number>; // per model ID
   costs: Inputs; // the step's costs, from run.ts
   alsoFrom?: Allocation[]; // models priced before the step (sources only)
@@ -93,12 +94,12 @@ function accepts(quality: QualityReq) {
 }
 
 const PRICING =
-  " Cost = Σ over models of requests × share × per-request cost. The prices are the ones shown with the inputs: a model's long-prompt rates where the input tokens are past its threshold. Where a model has an off-peak factor, its cost is multiplied by it: every price averaged over the week's peak and off-peak hours (1 − off-peak hours ÷ 168 × (1 − off-peak price ÷ peak price)), for evenly spread traffic, on today's bill only; a change pays the peak price. Per-request list cost = (input tokens × input $/1M + output tokens × output $/1M) ÷ 1M. With batch on, the batchable share pays list × (1 − batch discount); it gets cache prices only on today's bill, where the provider allows it, and where the provider lists the same cached price in batch, the cache hits are not discounted. On the other requests, where caching applies, the cached prefix (input tokens × prefix share) pays hit rate × cache read $/1M + (1 − hit rate) × cache write $/1M; explicit caching is skipped if that costs more than list, and no caching applies to a prefix shorter than the model's minimum cacheable prefix, except on today's bill, which uses no minimum where none is published and counts the whole request where the provider words the minimum both ways. Hit rate = 1 − e^(−requests sharing the cache per month ÷ 2,592,000 × cache lifetime in seconds); the requests sharing it are the model's real-time ones, and its batched ones too where today's bill gives them cache prices.";
+  " Cost = Σ over models of requests × share × per-request cost. The prices are the ones shown with the inputs: a model's long-prompt rates where the input tokens are past its threshold. Where a model has an off-peak factor, its cost is multiplied by it: every price averaged over the week's peak and off-peak hours (1 − off-peak hours ÷ 168 × (1 − off-peak price ÷ peak price)), for evenly spread traffic, on today's bill and on a recommendation read as it is; any other change pays the peak price. Per-request list cost = (input tokens × input $/1M + output tokens × output $/1M) ÷ 1M. With batch on, the batchable share pays list × (1 − batch discount); it gets cache prices only on today's bill and on a recommendation read as it is, where the provider allows it, and where the provider lists the same cached price in batch, the cache hits are not discounted. On the other requests, where caching applies, the cached prefix (input tokens × prefix share) pays hit rate × cache read $/1M + (1 − hit rate) × cache write $/1M; explicit caching is skipped if that costs more than list, and no caching applies to a prefix shorter than the model's minimum cacheable prefix, except on today's bill, which uses no minimum where none is published and counts the whole request where the provider words the minimum both ways (as does a recommendation read the same way). Hit rate = 1 − e^(−requests sharing the cache per month ÷ 2,592,000 × cache lifetime in seconds); the requests sharing it are the model's real-time ones, and its batched ones too where they get cache prices.";
 // Where a provider leaves a value open (see PRICING_SOURCES.md, Assumptions).
 const TODAY =
   " Where a provider leaves a value open, today's bill takes the reading that makes it lowest: no cache minimum where none is published, a minimum worded both ways counted on the whole request, every request a cache hit where no lifetime is published, and cache prices on batched requests unless the provider says the two discounts are separate.";
 const CAUTIOUS =
-  " Where a provider leaves a value open, a change is priced cautiously: an assumed 1,024-token cache minimum, a minimum worded both ways counted on the prefix, a 300 s cache lifetime, and no cache prices on batched requests. Requests left on today's model with today's switches keep today's price a request, or pay more if their cache hit rate falls with the smaller volume. A recommended model with the same open rules as today's (one provider and host, the same cache kind, lifetime, minimum wording and batch rule), on today's switches, is priced as today's bill is.";
+  " Where a provider leaves a value open, a change is priced cautiously: an assumed 1,024-token cache minimum, a minimum worded both ways counted on the prefix, a 300 s cache lifetime, and no cache prices on batched requests. Requests left on today's model with today's switches keep today's price a request, or pay more if their cache hit rate falls with the smaller volume. A recommended model from today's provider and host, on today's switches, is read as today's bill is on each open point (cache lifetime, cache minimum, cache prices on batched requests, off-peak hours) that is open, or documented to apply, for today's model too; its own published figures always stand.";
 const FORMULA: Record<MathStep["step"], string> = {
   baseline: `Today: the current model with the batch and caching used today.${TODAY}${PRICING}`,
   downgrade: `Every request moves to the recommended model, batch and caching unchanged; always applied. Keeping the current model changes nothing, so it costs today's bill.${CAUTIOUS}${PRICING}`,
@@ -114,7 +115,7 @@ const FORMULA: Record<MathStep["step"], string> = {
 function configInputs(
   line: WorkloadLine,
   { alloc, opts }: Config,
-  stances: Record<string, Stance>,
+  readings: Record<string, Reading>,
   hitRates: Record<string, number>,
   data: EngineData,
 ): Inputs {
@@ -133,13 +134,13 @@ function configInputs(
     const put = (key: string, v: number | string) => {
       inputs[`${m.id}.${key}`] = v;
     };
-    const stance = stances[m.id];
+    const reading = readings[m.id];
     put("share", share);
     const rates = pricesFor(m, line);
     put("inputPerM", rates.inputPerM);
     put("outputPerM", rates.outputPerM);
     put("batchDiscount", m.batchDiscount ?? "none");
-    const factor = offPeakFactor(m, stance);
+    const factor = offPeakFactor(m, reading);
     if (factor !== 1) put("offPeakFactor", factor);
     put("caching", kind);
     // The minimum decides whether a prefix is cached: shown wherever caching
@@ -148,20 +149,20 @@ function configInputs(
     if (
       cachingOn(m, opts.explicitCaching) &&
       line.cachedPrefixShare > 0 &&
-      minimumOn(m, stance) !== null
+      minimumOn(m, reading) !== null
     )
       put("cacheMinPrefixTokens", m.caching.minPrefixTokens ?? 0);
-    if (caches(m, line, opts.explicitCaching, stance)) {
+    if (caches(m, line, opts.explicitCaching, reading)) {
       put("cacheReadPerM", rates.readPerM);
       put("cacheWritePerM", rates.writePerM);
-      // Today's reading counts every request as a cache hit where no
+      // The cheap reading counts every request as a cache hit where no
       // lifetime is published, so the assumed one is not shown as used.
-      const everyHit = stance === "today" && m.caching.ttlAssumed;
+      const everyHit = reading.lifetime && m.caching.ttlAssumed;
       put("cacheTtlSeconds", everyHit ? "not published" : (ttlSeconds ?? 0));
       if (!everyHit)
         put(
           "requestsSharingCache",
-          sharingRequests(m, line, share, opts, stance),
+          sharingRequests(m, line, share, opts, reading),
         );
       put("cacheHitRate", hitRates[m.id]);
     }
@@ -199,7 +200,7 @@ export function mathStep(
     step,
     formula: FORMULA[step],
     inputs: {
-      ...configInputs(line, n.config, n.stances, n.hitRates, data),
+      ...configInputs(line, n.config, n.readings, n.hitRates, data),
       ...n.costs,
     },
     sourceUrls: [...new Set(urls.filter((u): u is string => !!u))],
@@ -277,15 +278,15 @@ export const cautions = (m: ModelPrice): string[] =>
 // `paid.costlier`: the steps that raised the cost (the model switch, routing);
 // `paid.by`: the later levers that absorbed it. `hasOptions`: at least one
 // model meets the requirement. `ruledOut`: as for reasonFor, which then says
-// why the model was kept. `recStance`: how the plan prices the recommended
-// model (today's reading only while its own switches are unchanged).
+// why the model was kept. `recReading`: how the plan reads the recommended
+// model's open points.
 export function notesFor(
   line: WorkloadLine,
   r: Pick<LineResult, "recommendedModelId" | "routedModelId">,
   paid: { costlier: Lever[]; by: Lever[] },
   hasOptions: boolean,
   ruledOut: boolean,
-  recStance: Stance,
+  recReading: Reading,
   // The plan's models, when it drops the batch run today.
   stoppedOn: ModelPrice[] | undefined,
   // Today's newer version, rated below the requirement, not chosen although its
@@ -339,10 +340,10 @@ export function notesFor(
   if (
     cur.caching.kind === "explicit" &&
     line.cachedPrefixShare > 0 &&
-    caches(cur, line, line.usesCaching, "today")
+    caches(cur, line, line.usesCaching, TODAY_READING)
   ) {
     const { inputPerM, readPerM, writePerM } = pricesFor(cur, line);
-    const h = hitRate(cur, line, 1, today, "today");
+    const h = hitRate(cur, line, 1, today, TODAY_READING);
     if (h * readPerM + (1 - h) * writePerM > inputPerM)
       notes.push(
         `At this volume prompt caching on ${cur.name} may cost more than it saves. Check your cache hit rate.`,
@@ -354,14 +355,13 @@ export function notesFor(
         `${m.name} charges its long-prompt rate for prompts over ${count(m.longPrompt?.above ?? 0)} input tokens, and this line's are ${count(line.inputTokens)}, so the higher rate is used.`,
       );
   // A prefix the recommended model will not cache, read as the plan prices it.
-  const stance = recStance;
-  const on = minimumOn(rec, stance);
+  const on = minimumOn(rec, recReading);
   const min = count(rec.caching.minPrefixTokens ?? 0);
   if (
     line.cachedPrefixShare > 0 &&
     rec.caching.kind !== "none" &&
     on !== null &&
-    !caches(rec, line, true, stance)
+    !caches(rec, line, true, recReading)
   )
     notes.push(
       on === "request"

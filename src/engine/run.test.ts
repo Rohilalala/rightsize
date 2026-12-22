@@ -2,7 +2,7 @@ import { describe, expect, it, test } from "vitest";
 import { engineData } from "@/data";
 import type { EngineData, ModelPrice, Tier, TierEntry } from "@/data/types";
 import { runEngine } from "@/engine";
-import { costOf } from "@/engine/cost";
+import { CHANGE, costOf, TODAY } from "@/engine/cost";
 import { TRADE_OFF } from "@/engine/explain";
 import { fixtureData } from "@/engine/fixture";
 import { runLine } from "@/engine/run";
@@ -754,7 +754,7 @@ test("real data: DeepSeek-V4-Pro today caches its 900-token prefix, every reques
       [{ modelId: "deepseek-v4-pro", share: 1 }],
       { batch: false, explicitCaching: false },
       engineData,
-      "alternative",
+      CHANGE,
     ),
   ).toBeCloseTo(2_112, 6);
   // The share left on DeepSeek is today's own traffic at today's price (every
@@ -793,11 +793,11 @@ test("real data: Gemini Helium's unpublished lifetime, every request a hit today
   const alone = [{ modelId: "gemini-helium", share: 1 }];
   const off = { batch: false, explicitCaching: false };
   // Today: (4,000 × 1.5 + 6,000 × 0.075 + 500 × 7.5) / 1M = $0.0102.
-  expect(costOf(l, alone, off, engineData, "today")).toBeCloseTo(102, 6);
+  expect(costOf(l, alone, off, engineData, TODAY)).toBeCloseTo(102, 6);
   // An alternative: hit rate 1 − e^−(10,000 ÷ 2,592,000 × 300); a miss pays
   // the input price, as Helium has no write premium.
   const h = 1 - Math.exp(-(10_000 / 2_592_000) * 300);
-  expect(costOf(l, alone, off, engineData, "alternative")).toBeCloseTo(
+  expect(costOf(l, alone, off, engineData, CHANGE)).toBeCloseTo(
     (10_000 * (6_000 + 6_000 * (h * 0.075 + (1 - h) * 1.5) + 3_750)) / 1e6,
     6,
   );
@@ -817,12 +817,9 @@ test("real data: Gemini Helium's minimum, worded per request and per prefix", ()
   const alone = [{ modelId: "gemini-helium", share: 1 }];
   const off = { batch: false, explicitCaching: false };
   // Today: (2,000 × 1.5 + 3,000 × 0.075 + 500 × 7.5) / 1M = $0.006975.
-  expect(costOf(l, alone, off, engineData, "today")).toBeCloseTo(6_975, 6);
+  expect(costOf(l, alone, off, engineData, TODAY)).toBeCloseTo(6_975, 6);
   // An alternative: list, (5,000 × 1.5 + 500 × 7.5) / 1M = $0.01125.
-  expect(costOf(l, alone, off, engineData, "alternative")).toBeCloseTo(
-    11_250,
-    6,
-  );
+  expect(costOf(l, alone, off, engineData, CHANGE)).toBeCloseTo(11_250, 6);
 });
 
 test("real data: Claude Sonnet 5.5 already batching gets cache prices on the batched half today", () => {
@@ -843,8 +840,8 @@ test("real data: Claude Sonnet 5.5 already batching gets cache prices on the bat
   // Cached: (800 × 2 + 1,200 × 0.1 + 300 × 10) / 1M = $0.00472; list $0.007.
   // Real-time half 500,000 × 0.00472 = 2,360. Batched half today 500,000 ×
   // 0.00472 × 0.5 = 1,180; as an alternative 500,000 × 0.007 × 0.5 = 1,750.
-  expect(costOf(l, alone, on, engineData, "today")).toBeCloseTo(3_540, 6);
-  expect(costOf(l, alone, on, engineData, "alternative")).toBeCloseTo(4_110, 6);
+  expect(costOf(l, alone, on, engineData, TODAY)).toBeCloseTo(3_540, 6);
+  expect(costOf(l, alone, on, engineData, CHANGE)).toBeCloseTo(4_110, 6);
   expect(runLine(l, engineData).currentCost).toBeCloseTo(3_540, 6);
 });
 

@@ -4,9 +4,11 @@ import { inputOnly, type Tier } from "@/data/types";
 import { type EngineResult, flagsFor, runEngine } from "@/engine";
 import {
   type Allocation,
+  CHANGE,
   type CostOptions,
   caches,
   costOf,
+  TODAY,
 } from "@/engine/cost";
 import { fixtureData } from "@/engine/fixture";
 import { letterFor } from "@/engine/grade";
@@ -266,7 +268,7 @@ test(
             : line.inputTokens * line.cachedPrefixShare;
         const short = measured < (c.minPrefixTokens ?? 0);
         const l = short ? { ...line, cachedPrefixShare: 0 } : line;
-        return sum + costOf(l, [a], o, engineData, "alternative");
+        return sum + costOf(l, [a], o, engineData, CHANGE);
       }, 0);
     const rated = ["A", "B", "C"] as (Tier | undefined)[];
     const problems: string[] = [];
@@ -352,7 +354,7 @@ test(
                 [{ modelId: m.id, share: 1 }],
                 today,
                 engineData,
-                "alternative",
+                CHANGE,
               );
               if (asAlternative < l.currentCost - tolerance(l.currentCost))
                 problems.push(`${id}: today's stance raises today's bill`);
@@ -365,36 +367,40 @@ test(
                 explicitCaching: last.explicitCaching === "on",
               };
               // A switch counts only on a model that offers it for this line.
-              // Today's own model, or (the recommended share only) one
-              // that leaves the same things open.
-              const terms = (modelId: string) => {
-                const { provider, host, caching: c } = model(modelId);
-                return JSON.stringify([
-                  provider,
-                  host,
-                  c.kind,
-                  c.ttlSeconds,
-                  c.ttlAssumed,
-                  c.minPrefixAssumed,
-                  c.minPrefixOf,
-                  c.withBatch,
-                ]);
-              };
-              const keepsToday = (modelId: string, first = false) => {
+              // A switch counts only on a model that offers it for this line.
+              const onToday = (modelId: string) => {
                 const x = model(modelId);
                 const batchCounts =
                   x.batchDiscount !== null && line.batchableShare > 0;
                 const cacheCounts =
                   x.caching.kind === "explicit" && line.cachedPrefixShare > 0;
-                return (
-                  (modelId === m.id ||
-                    (first && terms(modelId) === terms(m.id))) &&
-                  !(batchCounts && plan.batch !== today.batch) &&
-                  !(
-                    cacheCounts &&
-                    plan.explicitCaching !== today.explicitCaching
-                  )
+                return !(
+                  (batchCounts && plan.batch !== today.batch) ||
+                  (cacheCounts &&
+                    plan.explicitCaching !== today.explicitCaching)
                 );
+              };
+              // Today's own model reads today's way; the recommended share from
+              // its provider and host reads each point that way where today's
+              // model leaves the same point open.
+              const readingFor = (modelId: string, first: boolean) => {
+                const x = model(modelId);
+                if (!onToday(modelId)) return CHANGE;
+                if (modelId === m.id) return TODAY;
+                if (!first || x.provider !== m.provider || x.host !== m.host)
+                  return CHANGE;
+                const c = m.caching;
+                const stated = c.withBatch;
+                return {
+                  lifetime: c.ttlAssumed === true,
+                  minimum:
+                    c.minPrefixAssumed === true || c.minPrefixOf === "unclear",
+                  batch:
+                    x.caching.withBatch === "unstated"
+                      ? stated === "unstated"
+                      : stated !== undefined && stated !== "separate",
+                  offPeak: m.offPeak !== undefined,
+                };
               };
               const alloc = [
                 { modelId: rec, share: 1 - l.routedShare },
@@ -402,16 +408,17 @@ test(
                   ? []
                   : [{ modelId: routed, share: l.routedShare }]),
               ];
-              // Each share: today's own traffic at today's reading, the rest as
-              // an alternative.
-              const expected = alloc.reduce(
-                (sum, a, i) =>
+              // Each share at its reading. A cautious one must also cache
+              // nothing under a model's minimum.
+              const expected = alloc.reduce((sum, a, i) => {
+                const reading = readingFor(a.modelId, i === 0);
+                return (
                   sum +
-                  (keepsToday(a.modelId, i === 0)
-                    ? costOf(line, [a], plan, engineData, "today")
-                    : capped(line, [a], plan)),
-                0,
-              );
+                  (reading === CHANGE
+                    ? capped(line, [a], plan)
+                    : costOf(line, [a], plan, engineData, reading))
+                );
+              }, 0);
               if (
                 Math.abs(l.optimisedCost - expected) >
                 tolerance(l.optimisedCost)
@@ -420,18 +427,12 @@ test(
               // The share kept on today's model costs at least today's price a
               // request, and exactly that when its hit rate does not depend on
               // the volume (no caching today, or every request a hit).
-              if (routed !== null && rec === m.id && keepsToday(rec)) {
-                const kept = costOf(
-                  line,
-                  [alloc[0]],
-                  plan,
-                  engineData,
-                  "today",
-                );
+              if (routed !== null && rec === m.id && onToday(rec)) {
+                const kept = costOf(line, [alloc[0]], plan, engineData, TODAY);
                 const pro = alloc[0].share * l.currentCost;
                 const free =
                   m.caching.ttlAssumed ||
-                  !caches(m, line, today.explicitCaching, "today");
+                  !caches(m, line, today.explicitCaching, TODAY);
                 if (kept < pro - tolerance(pro))
                   problems.push(`${id}: kept share below today's price`);
                 if (free && Math.abs(kept - pro) > tolerance(pro))

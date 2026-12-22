@@ -1,10 +1,12 @@
 import type { EngineData, ModelPrice, Tier } from "@/data/types";
 import {
   type Allocation,
+  CHANGE,
   type CostOptions,
   costOf,
   hitRate,
-  type Stance,
+  type Reading,
+  TODAY,
 } from "@/engine/cost";
 import {
   cautions,
@@ -141,43 +143,44 @@ function differ(
   );
 }
 
-// Whether two models leave the same things open: one provider and host, and
-// the same cache kind, lifetime, minimum wording and batch rule. Each keeps its
-// own prices and minimum.
-function sameTerms(a: ModelPrice, b: ModelPrice): boolean {
-  const terms = ({ provider, host, caching: c }: ModelPrice) => [
-    provider,
-    host,
-    c.kind,
-    c.ttlSeconds,
-    c.ttlAssumed,
-    c.minPrefixAssumed,
-    c.minPrefixOf,
-    c.withBatch,
-  ];
-  const other = terms(b);
-  return terms(a).every((t, i) => t === other[i]);
+// How the recommended model reads each open point when it is from today's
+// provider and host: the cheap way only where that same point is open, or
+// documented to apply, for today's model too. Its own published figures always
+// stand (cost.ts applies a reading only to what is open).
+function sharedReading(m: ModelPrice, today: ModelPrice): Reading {
+  const c = today.caching;
+  const inBatch = (x: typeof c.withBatch) =>
+    x !== undefined && x !== "separate";
+  return {
+    lifetime: !!c.ttlAssumed,
+    minimum: !!c.minPrefixAssumed || c.minPrefixOf === "unclear",
+    batch:
+      m.caching.withBatch === "unstated"
+        ? c.withBatch === "unstated"
+        : inBatch(c.withBatch),
+    offPeak: !!today.offPeak,
+  };
 }
 
 // The share of a config on today's model with today's switches is the
-// visitor's own traffic, the same bill they pay now: the today reading. So is
-// the recommended model's share (`first`) when it follows today's terms:
-// reading one open rule two ways would hide a real saving. Every other share
-// is a change: the cautious reading.
-function stanceOf(
+// visitor's own traffic, the same bill they pay now: today's reading. The
+// recommended model's share (`first`), from today's provider and host and on
+// today's switches, takes the cheap reading point by point, so one unknown is
+// not read two ways. Every other share is a change: all cautious.
+function readingOf(
   line: WorkloadLine,
   modelId: string,
   opts: CostOptions,
   data: EngineData,
   first: boolean,
-): Stance {
-  const same =
-    modelId === line.modelId ||
-    (first && sameTerms(modelOf(modelId, data), modelOf(line.modelId, data)));
-  if (!same) return "alternative";
-  return differ(modelOf(modelId, data), line, opts, todayOpts(line))
-    ? "alternative"
-    : "today";
+): Reading {
+  const m = modelOf(modelId, data);
+  const today = modelOf(line.modelId, data);
+  const own = modelId === line.modelId;
+  const near = first && m.provider === today.provider && m.host === today.host;
+  if (!own && !near) return CHANGE;
+  if (differ(m, line, opts, todayOpts(line))) return CHANGE;
+  return own ? TODAY : sharedReading(m, today);
 }
 
 // Whether `n` prices differently from `c`. A step that changes nothing is not
@@ -207,10 +210,10 @@ function priceOf(
 ): number {
   let sum = 0;
   for (const [i, a] of c.alloc.entries()) {
-    const stance = stanceOf(line, a.modelId, c.opts, data, i === 0);
-    const part = costOf(line, [a], c.opts, data, stance);
+    const reading = readingOf(line, a.modelId, c.opts, data, i === 0);
+    const part = costOf(line, [a], c.opts, data, reading);
     if (
-      stance === "today" &&
+      reading === TODAY &&
       a.modelId === line.modelId &&
       part < a.share * todayCost - tolerance(todayCost)
     )
@@ -222,20 +225,20 @@ function priceOf(
 
 // Each model's reading and cache hit rate under `c`, for the math trail.
 function priced(line: WorkloadLine, c: Config, data: EngineData) {
-  const stances: Record<string, Stance> = {};
+  const readings: Record<string, Reading> = {};
   const hitRates: Record<string, number> = {};
   for (const [i, { modelId, share }] of c.alloc.entries()) {
-    const stance = stanceOf(line, modelId, c.opts, data, i === 0);
-    stances[modelId] = stance;
+    const reading = readingOf(line, modelId, c.opts, data, i === 0);
+    readings[modelId] = reading;
     hitRates[modelId] = hitRate(
       modelOf(modelId, data),
       line,
       share,
       c.opts,
-      stance,
+      reading,
     );
   }
-  return { config: c, stances, hitRates };
+  return { config: c, readings, hitRates };
 }
 
 // The four levers in order with `modelId` as the recommendation and, when
@@ -304,7 +307,7 @@ function runFor(
   // Today's traffic left on today's model is priced at today's reading at its
   // own, smaller volume: never below today's price a request (priceOf), and
   // above it where a published cache lifetime makes its hit rate fall.
-  const currentCost = costOf(line, config.alloc, config.opts, data, "today");
+  const currentCost = costOf(line, config.alloc, config.opts, data, TODAY);
   let cost = currentCost;
   const raw = { downgrade: 0, routing: 0, caching: 0, batch: 0 };
   const costEntering = { ...raw };
@@ -553,7 +556,7 @@ export function runLine(line: WorkloadLine, data: EngineData): LineResult {
       { costlier, by: paidOffBy },
       options.length > 0,
       ruledOut,
-      stanceOf(line, chosen.recommendedModelId, plan.opts, data, true),
+      readingOf(line, chosen.recommendedModelId, plan.opts, data, true),
       stopsBatch ? plan.alloc.map((a) => modelOf(a.modelId, data)) : undefined,
       named && {
         modelId: named.recommendedModelId,

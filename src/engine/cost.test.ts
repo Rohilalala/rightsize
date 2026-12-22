@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { EngineData, ModelPrice } from "@/data/types";
-import { cacheHitRate, costOf } from "@/engine/cost";
+import { CHANGE, cacheHitRate, costOf, TODAY } from "@/engine/cost";
 import { fixtureData } from "@/engine/fixture";
 
 const base = {
@@ -21,7 +21,7 @@ const all = (id: string) => [{ modelId: id, share: 1 }];
 const off = { batch: false, explicitCaching: false };
 
 test("baseline cost from list prices", () =>
-  expect(costOf(base, all("big"), off, fixtureData, "alternative")).toBeCloseTo(
+  expect(costOf(base, all("big"), off, fixtureData, CHANGE)).toBeCloseTo(
     1600,
     6,
   ));
@@ -34,7 +34,7 @@ test("hit rate: none at zero volume, 63% at one request per lifetime, ~100% at h
 
 test("explicit caching at high volume", () => {
   const l = { ...base, requestsPerMonth: 2_592_000, cachedPrefixShare: 0.5 };
-  expect(costOf(l, all("big"), off, fixtureData, "alternative")).toBeCloseTo(
+  expect(costOf(l, all("big"), off, fixtureData, CHANGE)).toBeCloseTo(
     41_472,
     0,
   );
@@ -44,7 +44,7 @@ test("explicit caching at high volume", () => {
       all("big"),
       { batch: false, explicitCaching: true },
       fixtureData,
-      "alternative",
+      CHANGE,
     ),
   ).toBeCloseTo(29_808, 0);
 });
@@ -57,7 +57,7 @@ test("batch and caching never apply to the same tokens", () => {
       all("big"),
       { batch: true, explicitCaching: true },
       fixtureData,
-      "alternative",
+      CHANGE,
     ),
   ).toBeCloseTo(800, 6);
 });
@@ -70,9 +70,9 @@ test("explicit caching is skipped when the write premium would cost more", () =>
       all("big"),
       { batch: false, explicitCaching: true },
       fixtureData,
-      "alternative",
+      CHANGE,
     ),
-  ).toBeCloseTo(costOf(l, all("big"), off, fixtureData, "alternative"), 6);
+  ).toBeCloseTo(costOf(l, all("big"), off, fixtureData, CHANGE), 6);
 });
 
 test("automatic caching is always included", () => {
@@ -82,7 +82,7 @@ test("automatic caching is always included", () => {
     requestsPerMonth: 2_592_000,
     cachedPrefixShare: 0.5,
   };
-  expect(costOf(l, all("mid"), off, fixtureData, "alternative")).toBeLessThan(
+  expect(costOf(l, all("mid"), off, fixtureData, CHANGE)).toBeLessThan(
     2_592 * 2 + 518.4 * 6,
   );
   // At one request per 300 s lifetime, misses (no write price) pay inputPerM.
@@ -93,7 +93,7 @@ test("automatic caching is always included", () => {
       all("mid"),
       off,
       fixtureData,
-      "alternative",
+      CHANGE,
     ),
   ).toBeCloseTo(
     (8_640 * (1000 + 500 * (h * 0.5 + (1 - h) * 2) + 1200)) / 1e6,
@@ -123,7 +123,7 @@ test("hit rate counts only the allocation's non-batched requests", () => {
       split,
       { batch: true, explicitCaching: true },
       fixtureData,
-      "alternative",
+      CHANGE,
     ),
   ).toBeCloseTo(bigBatched + bigRealtime + small, 6);
 });
@@ -141,7 +141,7 @@ test("automatic caching needs a prefix of at least the model's minimum", () => {
       all("mid"),
       off,
       fixtureData,
-      "alternative",
+      CHANGE,
     ),
   ).toBeCloseTo(8_294.4, 6);
   // Exactly 400 is cached: (600 × 2 + 400 × 0.5 + 200 × 6) / 1M = $0.0026
@@ -152,7 +152,7 @@ test("automatic caching needs a prefix of at least the model's minimum", () => {
       all("mid"),
       off,
       fixtureData,
-      "alternative",
+      CHANGE,
     ),
   ).toBeCloseTo(6_739.2, 6);
 });
@@ -166,7 +166,7 @@ test("explicit caching needs a prefix of at least the model's minimum", () => {
       all("big"),
       on,
       fixtureData,
-      "alternative",
+      CHANGE,
     ),
   ).toBeCloseTo(41_472, 6);
   // 300 tokens: (700 × 10 + 300 × 1 + 200 × 30) / 1M = $0.0133 a request.
@@ -176,7 +176,7 @@ test("explicit caching needs a prefix of at least the model's minimum", () => {
       all("big"),
       on,
       fixtureData,
-      "alternative",
+      CHANGE,
     ),
   ).toBeCloseTo(34_473.6, 6);
 });
@@ -198,12 +198,9 @@ test("an assumed cache minimum: none for today, the assumed one for an alternati
   const data = withMid({ minPrefixTokens: 1_024, minPrefixAssumed: true });
   const l = { ...onMid, cachedPrefixShare: 0.6 }; // a 600-token prefix
   // Today, cached: (400 × 2 + 600 × 0.5 + 200 × 6) / 1M = $0.0023 a request.
-  expect(costOf(l, all("mid"), off, data, "today")).toBeCloseTo(5_961.6, 6);
+  expect(costOf(l, all("mid"), off, data, TODAY)).toBeCloseTo(5_961.6, 6);
   // An alternative, under 1,024: list, (1,000 × 2 + 200 × 6) / 1M = $0.0032.
-  expect(costOf(l, all("mid"), off, data, "alternative")).toBeCloseTo(
-    8_294.4,
-    6,
-  );
+  expect(costOf(l, all("mid"), off, data, CHANGE)).toBeCloseTo(8_294.4, 6);
 });
 
 test("a minimum worded either way: per request for today, per prefix for an alternative", () => {
@@ -211,15 +208,12 @@ test("a minimum worded either way: per request for today, per prefix for an alte
   // Today, 1,000 input tokens clear mid's 400: (700 × 2 + 300 × 0.5 + 200 ×
   // 6) / 1M = $0.00275 a request. An alternative, a 300-token prefix does not.
   const unclear = withMid({ minPrefixOf: "unclear" });
-  expect(costOf(l, all("mid"), off, unclear, "today")).toBeCloseTo(7_128, 6);
-  expect(costOf(l, all("mid"), off, unclear, "alternative")).toBeCloseTo(
-    8_294.4,
-    6,
-  );
+  expect(costOf(l, all("mid"), off, unclear, TODAY)).toBeCloseTo(7_128, 6);
+  expect(costOf(l, all("mid"), off, unclear, CHANGE)).toBeCloseTo(8_294.4, 6);
   // Worded per request, both take the request reading.
   const request = withMid({ minPrefixOf: "request" });
-  for (const stance of ["today", "alternative"] as const)
-    expect(costOf(l, all("mid"), off, request, stance)).toBeCloseTo(7_128, 6);
+  for (const reading of [TODAY, CHANGE])
+    expect(costOf(l, all("mid"), off, request, reading)).toBeCloseTo(7_128, 6);
 });
 
 test("an assumed cache lifetime: every request a hit for today, 300 s for an alternative", () => {
@@ -227,9 +221,9 @@ test("an assumed cache lifetime: every request a hit for today, 300 s for an alt
   // 8,640 requests: one per 300 s lifetime, so an alternative hits 1 − e^−1.
   const l = { ...onMid, requestsPerMonth: 8_640, cachedPrefixShare: 0.5 };
   // Today: (500 × 2 + 500 × 0.5 + 200 × 6) / 1M = $0.00245 a request.
-  expect(costOf(l, all("mid"), off, data, "today")).toBeCloseTo(21.168, 6);
+  expect(costOf(l, all("mid"), off, data, TODAY)).toBeCloseTo(21.168, 6);
   const h = 1 - Math.exp(-1);
-  expect(costOf(l, all("mid"), off, data, "alternative")).toBeCloseTo(
+  expect(costOf(l, all("mid"), off, data, CHANGE)).toBeCloseTo(
     (8_640 * (1_000 + 500 * (h * 0.5 + (1 - h) * 2) + 1_200)) / 1e6,
     6,
   );
@@ -243,18 +237,15 @@ test("cache prices on batched requests: today's setup only, unless the provider 
   // cached: 1,296,000 × $0.00245 × 0.5 = 1,587.60.
   for (const withBatch of ["combines", "unstated"] as const) {
     const data = withMid({ withBatch });
-    expect(costOf(l, all("mid"), on, data, "today")).toBeCloseTo(4_762.8, 6);
-    expect(costOf(l, all("mid"), on, data, "alternative")).toBeCloseTo(
-      5_248.8,
-      6,
-    );
+    expect(costOf(l, all("mid"), on, data, TODAY)).toBeCloseTo(4_762.8, 6);
+    expect(costOf(l, all("mid"), on, data, CHANGE)).toBeCloseTo(5_248.8, 6);
   }
   const separate = withMid({ withBatch: "separate" });
-  expect(costOf(l, all("mid"), on, separate, "today")).toBeCloseTo(5_248.8, 6);
+  expect(costOf(l, all("mid"), on, separate, TODAY)).toBeCloseTo(5_248.8, 6);
 });
 
 test("an unknown model ID is a programming error", () => {
-  expect(() =>
-    costOf(base, all("nope"), off, fixtureData, "alternative"),
-  ).toThrow("nope");
+  expect(() => costOf(base, all("nope"), off, fixtureData, CHANGE)).toThrow(
+    "nope",
+  );
 });

@@ -33,38 +33,56 @@ export const cachingOn = (m: ModelPrice, explicitCaching: boolean) =>
   m.caching.kind === "automatic" ||
   (m.caching.kind === "explicit" && explicitCaching);
 
-// Which side of a comparison a cost is for. Where a provider leaves a value
-// open, today's setup takes the reading that makes today's bill lowest and
-// every alternative a cautious one, not a worst case: an open value never
-// makes today's bill look higher, but an alternative can still cost more
-// than shown (design point 23 lists where).
-export type Stance = "today" | "alternative";
+// Where a provider leaves a value open, it can be read the cheap way or the
+// cautious way, and there are four such values, each read on its own. true:
+// the cheap way. Today's bill reads all four cheap, so an open value never
+// makes it look higher; a change reads all four cautiously, which is not a
+// worst case (design point 23 lists where it can still cost more than shown).
+// The recommended model shares a cheap reading with today's model point by
+// point (readingOf in run.ts).
+export interface Reading {
+  lifetime: boolean; // an unpublished cache lifetime: every request a hit
+  minimum: boolean; // a minimum not published, or worded two ways
+  batch: boolean; // cache prices on batched requests, unless "separate"
+  offPeak: boolean; // off-peak hours averaged into every price
+}
+export const TODAY: Reading = {
+  lifetime: true,
+  minimum: true,
+  batch: true,
+  offPeak: true,
+};
+export const CHANGE: Reading = {
+  lifetime: false,
+  minimum: false,
+  batch: false,
+  offPeak: false,
+};
 
-// What `m`'s cache minimum is measured on under `stance`, or null when none
-// applies. A minimum nobody publishes binds only an alternative; one worded
-// both ways is read per request for today and per prefix otherwise.
+// What `m`'s cache minimum is measured on under `reading`, or null when none
+// applies. A minimum nobody publishes binds only a cautious reading; one
+// worded both ways is read per request the cheap way and per prefix otherwise.
 export function minimumOn(
   m: ModelPrice,
-  stance: Stance,
+  reading: Reading,
 ): "prefix" | "request" | null {
   const { minPrefixAssumed, minPrefixOf } = m.caching;
-  if (minPrefixAssumed && stance === "today") return null;
+  if (minPrefixAssumed && reading.minimum) return null;
   const perRequest =
-    minPrefixOf === "request" ||
-    (minPrefixOf === "unclear" && stance === "today");
+    minPrefixOf === "request" || (minPrefixOf === "unclear" && reading.minimum);
   return perRequest ? "request" : "prefix";
 }
 
 // Whether `m` caches this line's prefix: caching is on and the minimum, as
-// `stance` reads it, is met.
+// `reading` reads it, is met.
 export function caches(
   m: ModelPrice,
   line: WorkloadLine,
   explicitCaching: boolean,
-  stance: Stance,
+  reading: Reading,
 ): boolean {
   if (!cachingOn(m, explicitCaching)) return false;
-  const on = minimumOn(m, stance);
+  const on = minimumOn(m, reading);
   if (on === null) return true;
   const measured = on === "request" ? line.inputTokens : prefixTokens(line);
   return measured >= (m.caching.minPrefixTokens ?? 0);
@@ -92,21 +110,19 @@ export function pricesFor(m: ModelPrice, line: WorkloadLine) {
   };
 }
 
-// What today's bill pays on average against the peak prices, for traffic spread
+// What the cheap reading pays on average against the peak prices, for traffic spread
 // evenly over the week: DeepSeek's off-peak hours. 1 for everyone else, and for
-// a change, which is priced at the peak (Chinese public holidays, also
+// a cautious reading, which pays the peak (Chinese public holidays, also
 // off-peak, are not counted either way).
-export function offPeakFactor(m: ModelPrice, stance: Stance): number {
+export function offPeakFactor(m: ModelPrice, reading: Reading): number {
   const o = m.offPeak;
-  return o && stance === "today"
-    ? 1 - (o.hours / o.ofHours) * (1 - o.priceX)
-    : 1;
+  return o && reading.offPeak ? 1 - (o.hours / o.ofHours) * (1 - o.priceX) : 1;
 }
 
-// Batched requests get cache prices only on today's setup, and only where
+// Batched requests get cache prices only on a cheap reading, and only where
 // the provider does not say the two discounts are separate.
-const cachesBatched = (m: ModelPrice, stance: Stance) =>
-  stance === "today" &&
+const cachesBatched = (m: ModelPrice, reading: Reading) =>
+  reading.batch &&
   m.caching.withBatch !== undefined &&
   m.caching.withBatch !== "separate";
 
@@ -117,23 +133,23 @@ export function sharingRequests(
   line: WorkloadLine,
   share: number,
   opts: CostOptions,
-  stance: Stance,
+  reading: Reading,
 ): number {
-  const b = cachesBatched(m, stance) ? 0 : batchedShare(m, line, opts);
+  const b = cachesBatched(m, reading) ? 0 : batchedShare(m, line, opts);
   return line.requestsPerMonth * share * (1 - b);
 }
 
-// Hit rate `m`'s cache sees for its share of the line. Today, an unpublished
-// lifetime counts every request as a hit.
+// Hit rate `m`'s cache sees for its share of the line. Read the cheap way, an
+// unpublished lifetime counts every request as a hit.
 export function hitRate(
   m: ModelPrice,
   line: WorkloadLine,
   share: number,
   opts: CostOptions,
-  stance: Stance,
+  reading: Reading,
 ): number {
-  if (stance === "today" && m.caching.ttlAssumed) return 1;
-  const cached = sharingRequests(m, line, share, opts, stance);
+  if (reading.lifetime && m.caching.ttlAssumed) return 1;
+  const cached = sharingRequests(m, line, share, opts, reading);
   return cacheHitRate(cached, m.caching.ttlSeconds ?? 0);
 }
 
@@ -143,7 +159,7 @@ export function costOf(
   alloc: Allocation[],
   opts: CostOptions,
   data: EngineData,
-  stance: Stance,
+  reading: Reading,
 ): number {
   const { inputTokens, outputTokens } = line;
   let total = 0;
@@ -158,9 +174,9 @@ export function costOf(
     const { kind } = m.caching;
     let perRequest = list;
     let readCost = 0; // the cache-hit part of perRequest
-    if (caches(m, line, opts.explicitCaching, stance)) {
+    if (caches(m, line, opts.explicitCaching, reading)) {
       const prefix = prefixTokens(line);
-      const h = hitRate(m, line, share, opts, stance);
+      const h = hitRate(m, line, share, opts, reading);
       const prefixPerM = h * readPerM + (1 - h) * writePerM;
       const cached =
         ((inputTokens - prefix) * inputPerM +
@@ -176,11 +192,11 @@ export function costOf(
     // price is the same in batch, the discount is not taken off the hits.
     const off = m.batchDiscount ?? 0;
     const kept = m.caching.withBatch === "cache_full_price" ? readCost : 0;
-    const batchedPer = cachesBatched(m, stance)
+    const batchedPer = cachesBatched(m, reading)
       ? Math.min(perRequest * (1 - off) + kept * off, list * (1 - off))
       : list * (1 - off);
     total +=
-      offPeakFactor(m, stance) *
+      offPeakFactor(m, reading) *
       (requests * b * batchedPer + requests * (1 - b) * perRequest);
   }
   return total;
