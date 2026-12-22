@@ -1,18 +1,30 @@
 import { existsSync, readFileSync } from "node:fs";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { engineData } from "@/data";
+import { buildPrompt, catalogueFor } from "@/intake/prompt";
 import { TASKS } from "@/schema/workload";
-import { modelTiersMd, money, pricingSourcesMd } from "./gen-docs";
+import { modelTiersMd, money, pricingSourcesMd, promptsMd } from "./gen-docs";
 
-// `npm run gen:docs` runs this file with `-u`, which rewrites the two root
-// files; a plain `npm test` fails if either differs from what the data gives.
+// `server-only` is resolved by Next.js itself and is not installed as a
+// package.
+vi.mock("server-only", () => ({}));
+const { MAX_INPUT_TOKENS, MAX_OUTPUT_TOKENS } = await import("@/intake/call");
 
-const template = readFileSync(
-  new URL("templates/model-tiers.md", import.meta.url),
-  "utf8",
-);
+// `npm run gen:docs` runs this file with `-u`, which rewrites the three root
+// files; a plain `npm test` fails if any differs from what the data gives.
+
+const read = (file: string) =>
+  readFileSync(new URL(file, import.meta.url), "utf8");
+const template = read("templates/model-tiers.md");
 const pricing = pricingSourcesMd(engineData);
 const tiers = modelTiersMd(engineData, template);
+const prompts = promptsMd(engineData, read("templates/prompts.md"), {
+  model: read("../.env.example").match(/^INTAKE_MODEL=(.+)$/m)?.[1] ?? "",
+  sampleCount: JSON.parse(read("intake-samples.json")).length,
+  maxOutputTokens: MAX_OUTPUT_TOKENS,
+  maxInputTokens: MAX_INPUT_TOKENS,
+});
+const prompt = buildPrompt(catalogueFor(engineData.snapshot));
 
 test("money: a dollar sign, at least two decimals, no trailing zeros beyond", () => {
   expect(money(2)).toBe("$2.00");
@@ -171,8 +183,15 @@ test("MODEL_TIERS.md has one row per tier entry, task by task in data order", ()
   });
 });
 
-test("MODEL_TIERS.md leaves no placeholder unfilled", () => {
+test("MODEL_TIERS.md and PROMPTS.md leave no placeholder unfilled", () => {
   expect(tiers).not.toContain("{{");
+  expect(prompts).not.toContain("{{");
+});
+
+test("PROMPTS.md holds the exact prompt, which cannot end its code fence early", () => {
+  expect(prompts).toContain(`\n\`\`\`\`text\n${prompt}\n\`\`\`\`\n`);
+  expect(prompt).not.toContain("````");
+  expect(prompt).not.toMatch(/[ \t]$/m);
 });
 
 test("a | in a note is escaped so it cannot split the table row", () => {
@@ -184,8 +203,8 @@ test("a | in a note is escaped so it cannot split the table row", () => {
   expect(md).toContain("a \\| b");
 });
 
-test("both files end with one newline and have no trailing whitespace", () => {
-  for (const text of [pricing, tiers]) {
+test("each file ends with one newline and has no trailing whitespace", () => {
+  for (const text of [pricing, tiers, prompts]) {
     expect(text).toMatch(/[^\n]\n$/);
     expect(text).not.toMatch(/[ \t]$/m);
   }
@@ -203,4 +222,9 @@ test("PRICING_SOURCES.md matches the data", async () => {
 test("MODEL_TIERS.md matches the data and the template", async () => {
   expect(exists("../MODEL_TIERS.md")).toBe(true);
   await expect(tiers).toMatchFileSnapshot("../MODEL_TIERS.md");
+});
+
+test("PROMPTS.md matches the code and the template", async () => {
+  expect(exists("../PROMPTS.md")).toBe(true);
+  await expect(prompts).toMatchFileSnapshot("../PROMPTS.md");
 });

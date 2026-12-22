@@ -1,9 +1,12 @@
+import { z } from "zod";
 import { TIERS_CHECKED_ON } from "@/data/tiers";
 import type { EngineData, ModelPrice, Provider, Tier } from "@/data/types";
+import { buildPrompt, catalogueFor } from "@/intake/prompt";
+import { intakeOutputSchema } from "@/intake/schema";
 import { TASKS, type TaskType } from "@/schema/workload";
 
-// Pure text builders for PRICING_SOURCES.md and MODEL_TIERS.md. The files are
-// written by `npm run gen:docs` (gen-docs.test.ts with `-u`), never by hand.
+// Pure text builders for PRICING_SOURCES.md, MODEL_TIERS.md and PROMPTS.md. The
+// files are written by `npm run gen:docs` (gen-docs.test.ts with `-u`), never by hand.
 
 const PROVIDERS: [Provider, string][] = [
   ["openai", "OpenAI"],
@@ -231,17 +234,44 @@ function routingTable(data: EngineData): string {
   return `${table(["Task", "Easy share"], rows)}\n\nSource: [${new URL(url).hostname}](${url})`;
 }
 
+// Inserted text is taken literally ($ and {{ included). An unknown placeholder
+// is left in place, so the no-`{{` test catches it.
+const fill = (template: string, fills: Record<string, string>) =>
+  template.replace(
+    /\{\{(\w+)\}\}/g,
+    (match, key: string) => fills[key] ?? match,
+  );
+
 export function modelTiersMd(data: EngineData, template: string): string {
-  const fills: Record<string, string> = {
+  return fill(template, {
     SNAPSHOT_DATE: data.snapshot.id,
     TIERS_CHECKED_ON,
     TIER_TABLES: tierTables(data),
     COUNTS_TABLE: countsTable(data),
     ROUTING_TABLE: routingTable(data),
-  };
-  // An unknown placeholder is left in place, so the no-`{{` test catches it.
-  return template.replace(
-    /\{\{(\w+)\}\}/g,
-    (match, key: string) => fills[key] ?? match,
-  );
+  });
+}
+
+// Passed in because they live outside the engine data; call.ts is server-only.
+type PromptFacts = {
+  model: string;
+  sampleCount: number;
+  maxOutputTokens: number;
+  maxInputTokens: number;
+};
+
+export function promptsMd(
+  data: EngineData,
+  template: string,
+  facts: PromptFacts,
+): string {
+  return fill(template, {
+    MODEL: facts.model,
+    SAMPLE_COUNT: String(facts.sampleCount),
+    MODEL_COUNT: String(data.snapshot.models.length),
+    MAX_OUTPUT_TOKENS: tokens(facts.maxOutputTokens),
+    MAX_INPUT_TOKENS: tokens(facts.maxInputTokens),
+    SCHEMA: JSON.stringify(z.toJSONSchema(intakeOutputSchema), null, 2),
+    PROMPT: buildPrompt(catalogueFor(data.snapshot)),
+  });
 }
