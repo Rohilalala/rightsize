@@ -20,9 +20,11 @@ import {
 import type { Config, Lever, LineResult, MathStep } from "@/engine/run";
 import {
   ALLOWED_TIERS,
+  ending,
   modelOf,
   type overLimit,
   tierOf,
+  tolerance,
 } from "@/engine/select";
 import { formatUsd, percentOf } from "@/schema/figures";
 import { TASK_WORDS, TIER_WORDS } from "@/schema/labels";
@@ -42,6 +44,7 @@ export interface StepNumbers {
 export const TRADE_OFF = {
   current: "Keep this model and apply the other changes.",
   unchanged: "No change needed.",
+  ending: "No other change lowers its cost, and this model is ending.",
   sameProvider:
     "Same provider: no new account or SDK. Test quality on your own prompts first.",
   otherProvider:
@@ -214,25 +217,36 @@ export function reasonFor(
   pool: string[],
   ruledOut: boolean,
   stopsBatch: boolean,
+  // Keeping today's model, which is ending, would cost what this switch does.
+  keepTies: boolean,
   data: EngineData,
 ) {
   const words = (l: Lever) =>
     l === "caching" && stopsBatch
       ? "caching in place of batch"
       : LEVER_WORDS[l];
-  const cur = modelOf(line.modelId, data).name;
+  const today = modelOf(line.modelId, data);
+  const cur = today.name;
   const share =
     r.currentCost > 0 ? (r.currentCost - r.optimisedCost) / r.currentCost : 0;
   const saved =
     applied.length > 0
       ? `with ${and(applied.map(words))}, this line costs ${percentOf(share)} less`
       : "no other lever shows a saving at the cautious prices used for changes";
+  const why = today.retired
+    ? "its provider has retired it"
+    : `${cur} shuts down on ${today.retiresOn}`;
   if (r.recommendedModelId !== line.modelId) {
     const rec = modelOf(r.recommendedModelId, data).name;
     const tier = tierOf(r.recommendedModelId, line.task, data);
     if (!pool.includes(r.recommendedModelId))
       return `Switch from ${cur} to ${rec}, its newer version, which costs less here: we rate it ${TIER_WORDS[tier ?? "none"]} for ${TASK_WORDS[line.task]}, below the ${accepts(line.quality)} this line asks for, but have not rated ${cur} at all; ${saved}.`;
-    return `Switch from ${cur} to ${rec}, rated ${TIER_WORDS[tier ?? "none"]} for ${TASK_WORDS[line.task]}, which meets the requirement; ${saved}.`;
+    const to = `Switch from ${cur} to ${rec}, rated ${TIER_WORDS[tier ?? "none"]} for ${TASK_WORDS[line.task]}, which meets the requirement`;
+    if (!keepTies) return `${to}; ${saved}.`;
+    // With nothing saved at all there is no lever to credit.
+    return r.currentCost - r.optimisedCost <= tolerance(r.currentCost)
+      ? `${to}; it costs the same as keeping ${cur}, but ${why}.`
+      : `${to}; ${saved}. Keeping ${cur} would cost the same, but ${why}.`;
   }
   const need = `${accepts(line.quality)} for ${TASK_WORDS[line.task]}`;
   if (ruledOut)
@@ -365,8 +379,10 @@ export function tradeOff(
   data: EngineData,
   cheaper: boolean,
 ): string {
-  if (id === line.modelId)
-    return cheaper ? TRADE_OFF.current : TRADE_OFF.unchanged;
+  if (id === line.modelId) {
+    if (cheaper) return TRADE_OFF.current;
+    return ending(modelOf(id, data)) ? TRADE_OFF.ending : TRADE_OFF.unchanged;
+  }
   const { provider } = modelOf(id, data);
   if (provider === modelOf(line.modelId, data).provider)
     return TRADE_OFF.sameProvider;

@@ -36,9 +36,14 @@ export function standing({ grade, flags, totals }: EngineResult): Standing {
 // A model a line keeps that is shut down, or about to be: "nothing to change"
 // would then be untrue. The sentence naming them, or null when none is.
 export function changeComing(result: EngineResult): string | null {
+  // Kept, or left only because it is ending: a switch that saves nothing.
   const kept = new Set(
     result.lines
-      .filter((l) => l.recommendedModelId === l.currentModelId)
+      .filter(
+        (l) =>
+          l.recommendedModelId === l.currentModelId ||
+          isZeroUsd(l.currentCost - l.optimisedCost),
+      )
       .map((l) => l.currentModelId),
   );
   const going = engineData.snapshot.models.filter(

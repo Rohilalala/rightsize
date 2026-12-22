@@ -169,7 +169,9 @@ export function Summary(props: {
                 usedLater={
                   lever === "downgrade" &&
                   result.lines.some(
-                    (l) => l.recommendedModelId !== l.currentModelId,
+                    (l) =>
+                      l.recommendedModelId !== l.currentModelId &&
+                      !isZeroUsd(l.currentCost - l.optimisedCost),
                   )
                 }
               />,

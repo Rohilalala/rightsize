@@ -526,9 +526,27 @@ export function runLine(line: WorkloadLine, data: EngineData): LineResult {
     }));
   const result = { ...chosen, savings };
   const stopsBatch = dropsBatch(line, plan, data);
+  // A switch keeping would have matched: only off an ending model (byCost).
+  const keepTies =
+    switched &&
+    runs.some(
+      (r) =>
+        r.recommendedModelId === line.modelId &&
+        r.optimisedCost - chosen.optimisedCost <=
+          tolerance(chosen.optimisedCost),
+    );
   return {
     ...result,
-    reason: reasonFor(line, result, applied, pool, ruledOut, stopsBatch, data),
+    reason: reasonFor(
+      line,
+      result,
+      applied,
+      pool,
+      ruledOut,
+      stopsBatch,
+      keepTies,
+      data,
+    ),
     notes: notesFor(
       line,
       chosen,

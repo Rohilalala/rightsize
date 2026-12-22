@@ -1960,3 +1960,64 @@ test("caching switched on where writes cost more than they save: today stays at 
     runLine({ ...line, requestsPerMonth: 100_000 }, fixtureData).notes,
   ).not.toContain(note);
 });
+
+// On an exact tie today's model wins, unless its provider is ending it.
+describe("a cost tie with a model that is ending", () => {
+  // RAG, 8,000 in (4,800 repeated), 500 out, all batched. Kept and batched,
+  // Sonnet 4.5 is 100,000 × (8,000 × $3 + 500 × $15) / 1M ÷ 2 = $1,575, and
+  // so is Gemini Neon at the same list prices.
+  it("goes to the model that meets the requirement, and says why", () => {
+    const r = runLine(
+      {
+        ...base,
+        modelId: "claude-sonnet-4-5-20250929",
+        task: "rag",
+        inputTokens: 8_000,
+        outputTokens: 500,
+        cachedPrefixShare: 0.6,
+        batchableShare: 1,
+      },
+      engineData,
+    );
+    expect(r.recommendedModelId).toBe("gemini-4-neon");
+    expect(r.optimisedCost).toBeCloseTo(1_575, 6);
+    expect(r.reason).toBe(
+      "Switch from Claude Sonnet 4.5 to Gemini Neon, rated top tier for RAG or Q&A, which meets the requirement; with the model switch and batch, this line costs 50% less. Keeping Claude Sonnet 4.5 would cost the same, but its provider has retired it.",
+    );
+    expect(r.notes).toContain(
+      "Claude Sonnet 5.6, the newer version of Claude Sonnet 4.5, would cost $1,050 a month, but we rate it adequate for RAG or Q&A, below the top tier this line asks for.",
+    );
+  });
+
+  // Big has a shutdown date; Twin is the same model at the same prices.
+  const [big] = fixtureData.snapshot.models;
+  const twins = (ending: boolean): EngineData => ({
+    ...fixtureData,
+    snapshot: {
+      id: "twins",
+      models: [
+        { ...big, ...(ending ? { retiresOn: "2027-01-14" } : {}) },
+        { ...big, id: "twin", name: "Twin" },
+      ],
+    },
+    tiers: [...fixtureData.tiers, ...tiersFor("twin", "A")],
+  });
+
+  it("switches at the same cost without claiming a saving", () => {
+    const r = runLine(base, twins(true));
+    expect(r.recommendedModelId).toBe("twin");
+    expect(r.optimisedCost).toBe(r.currentCost);
+    expect(Object.values(r.savings)).toEqual([0, 0, 0, 0]);
+    expect(r.reason).toBe(
+      "Switch from Big to Twin, rated top tier for classification or extraction, which meets the requirement; it costs the same as keeping Big, but Big shuts down on 2027-01-14.",
+    );
+    expect(r.options.map((o) => o.modelId)).toEqual(["twin", "big"]);
+    expect(r.options[1]?.tradeOff).toBe(
+      "No other change lowers its cost, and this model is ending.",
+    );
+  });
+
+  it("stays with a model that is not ending", () => {
+    expect(runLine(base, twins(false)).recommendedModelId).toBe("big");
+  });
+});

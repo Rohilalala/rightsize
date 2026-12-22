@@ -876,3 +876,38 @@ test("verdict and tiles: nearly all reads 'over 99%', and a switch used by a lat
   );
   expect(text).toContain("Saves nothing by itself; a later step uses it.");
 });
+
+test("a line that leaves an ending model without saving is still a change coming", () => {
+  const [first] = mixed.lines;
+  const moved: EngineResult = {
+    ...graded("A", 100, true, 0),
+    totals: {
+      ...mixed.totals,
+      monthlySavings: 0,
+      savings: { downgrade: 0, routing: 0, caching: 0, batch: 0 },
+    },
+    lines: [
+      {
+        ...first,
+        currentModelId: "gpt-4o-mini",
+        recommendedModelId: "gpt-6-luna",
+        currentCost: 10,
+        optimisedCost: 10,
+        costEntering: { downgrade: 10, routing: 10, caching: 10, batch: 10 },
+        math: [],
+      },
+    ],
+  };
+  expect(changeComing(moved)).toBe(
+    "GPT-4o mini shuts down on 2027-01-14, so pick its replacement now.",
+  );
+  // No later step uses a switch that saves nothing at all.
+  const text = renderToStaticMarkup(
+    createElement(Summary, {
+      result: moved,
+      workload: mixedWorkload,
+      idPrefix: "p",
+    }),
+  );
+  expect(text).not.toContain("a later step uses it");
+});

@@ -75,14 +75,20 @@ export function newerVersion(
   );
 }
 
+// The provider has retired the model or published its shutdown date.
+export const ending = (m: ModelPrice) => !!(m.retired || m.retiresOn);
+
 // Lowest cost first. Ties go to the current model, then its provider, then the
 // snapshot's order, which lists a provider's newer version before its older one.
+// A current model that is ending loses the tie instead: moving costs nothing.
 export function byCost(line: WorkloadLine, data: EngineData) {
-  const provider = modelOf(line.modelId, data).provider;
+  const current = modelOf(line.modelId, data);
+  const { provider } = current;
+  const own = ending(current) ? 3 : 0;
   const place = (id: string) =>
     data.snapshot.models.findIndex((m) => m.id === id);
   const rank = (id: string) =>
-    id === line.modelId ? 0 : modelOf(id, data).provider === provider ? 1 : 2;
+    id === line.modelId ? own : modelOf(id, data).provider === provider ? 1 : 2;
   return (
     a: { recommendedModelId: string; optimisedCost: number },
     b: { recommendedModelId: string; optimisedCost: number },
