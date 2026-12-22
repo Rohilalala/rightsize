@@ -24,6 +24,7 @@ function deps(over: Partial<IntakeDeps> = {}) {
         structuredClone(supportBot),
     ),
     modelIds,
+    named: () => modelIds,
     classify: vi.fn((_e: unknown): Classified => "gateway_error"),
     ...over,
   };

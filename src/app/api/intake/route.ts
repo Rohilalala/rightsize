@@ -1,5 +1,7 @@
+import { modelChoices } from "@/components/form/draft";
 import { snapshot } from "@/data/snapshots/2026-12-22";
 import { callIntake, classifyIntakeError, intakeConfig } from "@/intake/call";
+import { namedModels } from "@/intake/grounding";
 import { type IntakeResponse, respond } from "@/intake/respond";
 import { checkIntakeAll, checkLimit, clientIp } from "@/server/ratelimit";
 
@@ -12,7 +14,8 @@ export const maxDuration = 15;
 const MAX_BODY_BYTES = 16_384;
 const TOO_LARGE = Symbol("too large");
 
-const modelIds = snapshot.models.map((m) => m.id);
+const models = modelChoices(snapshot);
+const modelIds = models.map((m) => m.id);
 
 // The body as JSON (null if it is not JSON), or TOO_LARGE. A declared length
 // over the cap is refused unread; an undeclared or understated one is read
@@ -60,6 +63,7 @@ export async function POST(request: Request): Promise<Response> {
             call: callIntake,
             classify: classifyIntakeError,
             modelIds,
+            named: (description) => namedModels(description, models),
           });
   } catch {
     // Nothing above is expected to throw; if it does, answer like an outage.

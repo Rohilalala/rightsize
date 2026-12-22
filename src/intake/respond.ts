@@ -22,6 +22,8 @@ export interface IntakeDeps {
   allowTotal: () => Promise<boolean>;
   call: (description: string, signal: AbortSignal) => Promise<unknown>;
   modelIds: readonly string[];
+  // The models a description names exactly, read by plain code.
+  named: (description: string) => readonly string[];
   classify: (
     error: unknown,
   ) => "timeout" | "budget_reached" | "invalid_output" | "gateway_error";
@@ -109,7 +111,12 @@ export async function respond(
     clearTimeout(timer);
   }
 
-  const result = normalize(raw, deps.modelIds, description);
+  const result = normalize(
+    raw,
+    deps.modelIds,
+    description,
+    deps.named(description),
+  );
   return result.ok
     ? { status: 200, body: { ok: true, lines: result.lines } }
     : fail(result.reason);

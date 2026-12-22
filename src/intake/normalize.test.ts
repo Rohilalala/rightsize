@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { modelChoices } from "@/components/form/draft";
 import { snapshot } from "@/data/snapshots/2026-12-22";
 import {
   type DraftLine,
@@ -13,6 +14,7 @@ import smuggledKeys from "./fixtures/smuggled-keys.json";
 import supportBot from "./fixtures/support-bot.json";
 import unknownModel from "./fixtures/unknown-model.json";
 import vagueModel from "./fixtures/vague-model.json";
+import { namedModels } from "./grounding";
 import { CAN_WAIT_SHARE, normalize, SHARED_PREFIX_SHARE } from "./normalize";
 
 const modelIds = snapshot.models.map((m) => m.id);
@@ -427,5 +429,56 @@ describe("normalize: a quality given as an effort level", () => {
     expect(
       inferred("5,000 requests a month, it needs the best model available"),
     ).not.toContain("quality");
+  });
+});
+
+describe("normalize: a model the description does not name", () => {
+  const catalogue = modelChoices(snapshot);
+  const line = (modelId: string | null, modelStated = true) => ({
+    ...stated,
+    modelId,
+    modelStated,
+  });
+  const read = (description: string, ...lines: unknown[]) => {
+    const r = normalize(
+      { lines },
+      modelIds,
+      description,
+      namedModels(description, catalogue),
+    );
+    if (!r.ok) throw new Error(r.reason);
+    return r.lines.map((l) => [l.modelId, l.inferred.includes("modelId")]);
+  };
+
+  it("is replaced by the one it can only be, and marked", () => {
+    const text = "Tagging on Opus 5. Search runs on gpt-6.1 sol.";
+    expect(read(text, line("claude-opus-5"), line("gpt-6.1-terra"))).toEqual([
+      ["claude-opus-5", false],
+      ["gpt-6.1-sol", true],
+    ]);
+  });
+
+  it("is kept and marked when it could be more than one, or none", () => {
+    expect(read("on GPT-5.5 or Opus 5", line("gpt-4o"))).toEqual([
+      ["gpt-4o", true],
+    ]);
+    expect(read("on our usual model", line("gpt-4o"))).toEqual([
+      ["gpt-4o", true],
+    ]);
+  });
+
+  it("leaves named models, guesses and empty ones as they are", () => {
+    expect(
+      read(
+        "gpt 5.5 for chat, something like it for tags, and a tool",
+        line("gpt-5.5"),
+        line("gpt-5.5", false),
+        line(null, false),
+      ),
+    ).toEqual([
+      ["gpt-5.5", false],
+      ["gpt-5.5", true],
+      [null, false],
+    ]);
   });
 });

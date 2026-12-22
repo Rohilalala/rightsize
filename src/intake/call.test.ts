@@ -237,9 +237,9 @@ describe("callIntake through the SDK, with fetch replaced", () => {
   });
 
   // The daily total (intake_all in server/ratelimit.ts) is sized on at most
-  // 20,000 input tokens a call, assuming no more tokens than UTF-8 bytes.
+  // 25,000 input tokens a call, assuming no more tokens than UTF-8 bytes.
   // Worst case: 2,000 characters of three bytes each.
-  it("sends under 20,000 bytes of prompt, description and output schema", async () => {
+  it("sends under 25,000 bytes of prompt, description and output schema", async () => {
     answer = modelReply(supportBot);
     await callIntake("€".repeat(2000), new AbortController().signal);
     const [{ body }] = sent;
@@ -253,7 +253,7 @@ describe("callIntake through the SDK, with fetch replaced", () => {
     expect(bytes("€".repeat(2000))).toBe(6000);
     expect(JSON.stringify(prompt[1]?.content)).toContain("€".repeat(2000));
     expect(total).toBeLessThan(MAX_INPUT_TOKENS);
-    expect(MAX_INPUT_TOKENS).toBe(20_000);
+    expect(MAX_INPUT_TOKENS).toBe(25_000);
   });
 
   it("surfaces the gateway's HTTP 402 as budget_reached, without a retry", async () => {
@@ -467,7 +467,7 @@ describe("which provider runIntake builds", () => {
       null,
     ],
     // The deployed model, not only the one .env.example suggests, must fit
-    // the daily cap: 138 × worstCaseCallCost within $0.45.
+    // the daily cap: 116 × worstCaseCallCost within $0.45.
     [
       "an OpenAI model the price snapshot does not have",
       { OPENAI_API_KEY: "sk-test", INTAKE_MODEL: "gpt-unknown" },

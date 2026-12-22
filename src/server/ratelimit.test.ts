@@ -299,7 +299,7 @@ describe("checkLimit with the real limiters", () => {
 
   // What the Upstash client would send, read from the first request (the
   // stubbed network refuses it, so the check then fails closed).
-  it("counts every visitor's AI helper calls under one key, 138 a day, in intake_all's own limiter", async () => {
+  it("counts every visitor's AI helper calls under one key, 116 a day, in intake_all's own limiter", async () => {
     vi.useFakeTimers();
     vi.stubEnv("UPSTASH_REDIS_REST_URL", "https://eu1-fake.upstash.io");
     vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", "tok_secret_123");
@@ -323,7 +323,7 @@ describe("checkLimit with the real limiters", () => {
     expect(String(command?.[3])).toMatch(
       /^rightsize:ratelimit:intake_all:86400s:intake_all:all:\d+$/,
     );
-    expect(command?.[5]).toBe(138);
+    expect(command?.[5]).toBe(116);
     expect(command?.[7]).toBe(86_400_000);
   });
 
@@ -441,7 +441,7 @@ describe("LIMITS_BY_KIND", () => {
         failClosed: true,
       },
       intake_all: {
-        windows: [{ requests: 138, seconds: 86_400 }],
+        windows: [{ requests: 116, seconds: 86_400 }],
         failClosed: true,
       },
     });
@@ -466,7 +466,7 @@ describe("intake_all's size", () => {
     expect(requests * perCall).toBeLessThanOrEqual(MAX_DAILY_SPEND);
     // The figures the comment at intake_all states (gpt-6-luna on the
     // 2026-12-20 snapshot), so it cannot go stale silently.
-    expect(perCall).toBeCloseTo(0.00325, 10);
+    expect(perCall).toBeCloseTo(0.003875, 10);
   });
 });
 

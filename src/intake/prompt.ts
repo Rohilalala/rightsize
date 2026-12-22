@@ -32,9 +32,12 @@ export function buildPrompt(models: CatalogueModel[]): string {
     )
     .join("\n");
 
-  // The support-bot example says "GPT-4-class": show the catalogue's GPT-4
-  // model, or null (no reasonable match) if it has none.
-  const gpt4 = models.find((m) => m.name.startsWith("GPT-4"))?.id ?? null;
+  // The support-bot example says "GPT-4-class": show the catalogue's GPT-4o,
+  // else another GPT-4 model, or null (no reasonable match) if it has none.
+  const gpt4 =
+    models.find((m) => m.name === "GPT-4o")?.id ??
+    models.find((m) => m.name.startsWith("GPT-4"))?.id ??
+    null;
   const exact = models[0];
 
   const supportBot: IntakeOutput = {
@@ -174,24 +177,26 @@ Older models are listed because many people still run them. If the person names 
 - A named model that is not in the list, or only a family, a brand, a generation or a vague class: use the closest listed model and set modelStated to false. If none is close, use null.
 - No model is mentioned for this workload: modelId is null and modelStated is false.
 - A model mentioned for one workload applies to another only if the text says so.
+- One workload that runs on several named models: one line per model, each with the same task, sizes and other values. Volumes says how they share the requests.
 
 # Volumes
 
 requestsPerMonth is the number of requests in a 30-day month, as a whole number. volumeAssumed says whether that number rests on an assumption; the application shows an assumed volume to the person as unconfirmed.
 
 - Write out abbreviations: "40k" → 40000; "1.2M" → 1200000.
-- A rate per day or per night ("5k a day", "20k each night"): multiply by 30. Per week: multiply by 30, divide by 7 and round to a whole number. Per year: divide by 12 and round to a whole number.
+- A rate per day or per night ("5k a day", "20k each night", "we sort 3k emails every night" → 90000): multiply by 30. The words a, per, each or every tie the number to the day or night, so this is never ambiguous. Per week: multiply by 30, divide by 7 and round to a whole number. Per year: divide by 12 and round to a whole number.
 - A range: use its midpoint ("2,000 to 4,000" → 3000), then convert the period.
 - Stated figures may be multiplied: a number of chats by the stated messages in each, or a number of users by the stated requests each one makes.
-- One total given for several workloads with no stated split: requestsPerMonth is null for each of them. Never split a total by guess, and never give the same total to two lines.
+- One total given for several workloads with no stated split: requestsPerMonth is null for each of them. Never split a total by guess, and never give the same total to two lines. The same holds for one workload on several models.
+- A stated split is arithmetic, not a guess: "split evenly between these models" divides the total by the number of models (round to a whole number); "70% on one, 30% on the other" takes those shares; "each of these models gets that many requests" gives every line the whole number.
 - Per hour, minute or second: null, because the hours of use are not stated.
 - Vague amounts are not numbers: "a few thousand", "lots", "millions" → null.
 
 volumeAssumed is false only when the text states a monthly count of requests, calls or one-shot items (tickets tagged, documents summarised) and you give that count as written. It is true whenever the number depends on anything more:
 - a conversion from a daily, weekly or yearly rate;
 - the midpoint of a range;
-- a product of several stated figures;
-- a period that is missing or ambiguous: give the number as written, treated as monthly, and do not multiply it by a frequency you would have to guess ("a nightly job that tags 200k tickets" → 200000, because 200k could be each night or the monthly total);
+- a product or a share of stated figures;
+- a period that is missing or ambiguous: give the number as written, treated as monthly, and do not multiply it by a frequency you would have to guess ("a nightly job that tags 200k tickets" → 200000, because nothing ties 200k to one night: it could be each night or the monthly total);
 - a unit in which each item takes at least one request and probably more, such as chats, conversations or sessions: give the count as written ("40k chats a month" → 40000) and do not multiply it by a guessed number of turns.
 When requestsPerMonth is null, volumeAssumed is false.
 
@@ -210,7 +215,7 @@ quality is one of:
 - frontier: the text says the work needs the best model available, or that quality must not drop.
 - good_enough: the text says a strong model below the very best is acceptable.
 - cheapest: the text says the cheapest model that does the job is fine.
-Use null when the text says nothing about the quality it needs. The model they use today is not evidence: running a top model does not mean the work needs one.
+Use null when the text says nothing about the quality it needs. The model they use today is not evidence: running a top model does not mean the work needs one. A reasoning effort or another setting of the model ("set to max", "medium effort") is not a quality: null.
 
 # Repeated context and waiting
 

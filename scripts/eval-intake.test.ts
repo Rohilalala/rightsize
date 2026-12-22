@@ -1,12 +1,15 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
+import { PROMPT_WORDS } from "@/app/prompt";
+import { modelChoices } from "@/components/form/draft";
 import { snapshot } from "@/data/snapshots/2026-12-22";
 import type { ModelPrice } from "@/data/types";
 import supportBot from "@/intake/fixtures/support-bot.json";
+import { namedModels } from "@/intake/grounding";
 import { type NormalizeResult, normalize } from "@/intake/normalize";
 import { MAX_DESCRIPTION, TIMEOUT_MS } from "@/intake/respond";
-import { type DraftLine, LIMITS, TASKS } from "@/schema/workload";
+import { type DraftLine, LIMITS, QUALITIES, TASKS } from "@/schema/workload";
 
 // `server-only` is resolved by Next.js itself and is not installed as a
 // package, so Vitest gets an empty stand-in.
@@ -34,6 +37,10 @@ const checkSchema = z
     modelUnconfirmed: z.boolean(), // no model, or one listed in `inferred`
     inputTokens: z.int(),
     outputTokens: z.int(),
+    quality: z.enum(QUALITIES),
+    qualityInferred: z.boolean(),
+    canWait: z.boolean(), // any share of it
+    repeats: z.boolean(),
   })
   .partial()
   .strict();
@@ -79,7 +86,12 @@ function mismatch(line: DraftLine, check: Check): boolean {
       (line.modelId === null || line.inferred.includes("modelId")) !==
         check.modelUnconfirmed) ||
     (has("inputTokens") && line.inputTokens !== check.inputTokens) ||
-    (has("outputTokens") && line.outputTokens !== check.outputTokens)
+    (has("outputTokens") && line.outputTokens !== check.outputTokens) ||
+    (has("quality") && line.quality !== check.quality) ||
+    (has("qualityInferred") &&
+      line.inferred.includes("quality") !== check.qualityInferred) ||
+    (has("canWait") && line.batchableShare > 0 !== check.canWait) ||
+    (has("repeats") && line.cachedPrefixShare > 0 !== check.repeats)
   );
 }
 
@@ -101,7 +113,8 @@ function failure(result: NormalizeResult, want: Sample["expect"]) {
   return null;
 }
 
-const modelIds = snapshot.models.map((m) => m.id);
+const catalogue = modelChoices(snapshot);
+const modelIds = catalogue.map((m) => m.id);
 
 describe("intake samples", () => {
   it("parse, each with a description within the limit and an expectation", () => {
@@ -109,7 +122,21 @@ describe("intake samples", () => {
     expect(new Set(samples.map((s) => s.name)).size).toBe(samples.length);
     for (const s of samples) {
       expect(s.description.length).toBeLessThanOrEqual(MAX_DESCRIPTION);
+      for (const c of "checks" in s.expect ? s.expect.checks : [])
+        if (c.modelId) expect(modelIds, s.name).toContain(c.modelId);
     }
+  });
+
+  it("cover every answer the prompt box can write", () => {
+    const all = loadSamples()
+      .map((s) => s.description)
+      .join("\n");
+    const { parts, splitOptions } = PROMPT_WORDS;
+    for (const o of [
+      ...Object.values(parts).flatMap((p) => p.options),
+      ...splitOptions,
+    ])
+      expect(all).toContain(o.add);
   });
 
   it("checker: the recorded support-bot output passes its sample, a wrong count fails", () => {
@@ -221,7 +248,7 @@ describe("intake eval costs", () => {
       const plan = planEval(env, 17, "gpt-6-luna");
       expect(plan.models).toEqual(["gpt-6-luna"]);
       expect(plan.summary).toBe(
-        "Intake eval: gpt-6-luna, 17 samples each, worst-case cost $0.0553 (the limit is $0.25).",
+        "Intake eval: gpt-6-luna, 17 samples each, worst-case cost $0.0659 (the limit is $0.25).",
       );
       expect(plan.refusal).toMatch(/INTAKE_EVAL_CONFIRM=yes/);
     }
@@ -247,7 +274,7 @@ describe("intake eval costs", () => {
     ).toMatch(/over the \$0\.25 limit/);
     // The app switches the intake off for a model over the daily cap
     // (intakeConfig), so the eval says so before spending anything:
-    // 138 × $0.0039 on gpt-4o-mini is $0.54 a day.
+    // 116 × $0.0047 on gpt-4o-mini is $0.54 a day.
     expect(
       planEval({ ...yes, INTAKE_EVAL_MODELS: "gpt-4o-mini" }, 17, "").refusal,
     ).toMatch(/gpt-4o-mini costs more than the daily cap allows/);
@@ -304,10 +331,11 @@ describe.skipIf(process.env.RUN_INTAKE_EVAL !== "1")("intake eval", () => {
         );
         const price = modelPrice(model);
         if (!price) throw new Error(`${model} has no snapshot price`);
-        const rows = [];
+        const rows: Record<string, unknown>[] = [];
         let passed = 0;
         let spent = 0;
-        for (const sample of samples) {
+        const wrong: string[] = [];
+        const runOne = async (sample: Sample) => {
           const started = performance.now();
           let result: string;
           let usage: Usage | undefined;
@@ -318,34 +346,46 @@ describe.skipIf(process.env.RUN_INTAKE_EVAL !== "1")("intake eval", () => {
             );
             usage = run.usage;
             const why = failure(
-              normalize(run.output, modelIds, sample.description),
+              normalize(
+                run.output,
+                modelIds,
+                sample.description,
+                namedModels(sample.description, catalogue),
+              ),
               sample.expect,
             );
             result = why ? `fail: ${why}` : "pass";
-            if (!why) passed += 1;
+            if (why)
+              wrong.push(`${sample.name}: ${JSON.stringify(run.output)}`);
+            else passed += 1;
           } catch (error) {
             const reason = classifyIntakeError(error);
             // A failed parse still used tokens; the SDK reports them on the error.
             usage = (error as { usage?: Usage } | null)?.usage;
             result = `fail: ${reason}`;
-            budgetReached = reason === "budget_reached";
+            budgetReached ||= reason === "budget_reached";
           }
           const cost = usage ? costOf(usage, price) : undefined;
           if (cost === undefined) unpriced += 1;
           spent += cost ?? 0;
-          rows.push({
+          return {
             sample: sample.name,
             result,
             ms: Math.round(performance.now() - started),
             in: usage?.inputTokens,
             out: usage?.outputTokens,
             usd: cost?.toFixed(6) ?? "unknown",
-          });
-          if (budgetReached) break;
-        }
+          };
+        };
+        // Six at a time: a run takes seconds, not a minute.
+        for (let at = 0; at < samples.length && !budgetReached; at += 6)
+          rows.push(
+            ...(await Promise.all(samples.slice(at, at + 6).map(runOne))),
+          );
         total += spent;
         console.log(`\n${model} (${config?.provider})`);
         console.table(rows);
+        for (const w of wrong) console.log(`Returned for ${w}`);
         console.log(
           `${model}: ${passed}/${samples.length} passed, $${spent.toFixed(6)}`,
         );

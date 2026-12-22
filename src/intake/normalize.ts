@@ -41,15 +41,31 @@ function cut(text: string, max: number): string {
 // `description`, the visitor's own text: a token count must be written there
 // (`isStated`), a volume may come from allowed arithmetic (`isGrounded`). The
 // number is kept either way.
+// `named` holds the models the description names exactly, read by plain code
+// (`namedModels`). A model the helper calls stated that is not among them is a
+// slip: with one such line and one named model unused, that model is meant;
+// either way the line's model is marked to check.
 export function normalize(
   raw: unknown,
   modelIds: readonly string[],
   description: string,
+  named: readonly string[] = modelIds,
 ): NormalizeResult {
   const parsed = intakeOutputSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, reason: "invalid_output" };
   if (parsed.data.lines.length === 0)
     return { ok: false, reason: "no_workload" };
+
+  const known = (id: string | null) =>
+    modelIds.find((m) => m.toLowerCase() === id?.toLowerCase()) ?? null;
+  const slips = parsed.data.lines.filter((l) => {
+    const id = known(l.modelId);
+    return l.modelStated && id !== null && !named.includes(id);
+  });
+  const unused = named.filter(
+    (id) => !parsed.data.lines.some((l) => known(l.modelId) === id),
+  );
+  const meant = slips.length === 1 && unused.length === 1 ? unused[0] : null;
 
   const lines = parsed.data.lines.map((l): DraftLine => {
     const inferred: (keyof WorkloadLine)[] = [];
@@ -66,9 +82,9 @@ export function normalize(
     const unstated = (n: number | null) =>
       n !== null && !isStated(n, description);
 
-    const wanted = l.modelId?.toLowerCase();
-    const modelId = modelIds.find((id) => id.toLowerCase() === wanted) ?? null;
-    if (modelId !== null && !l.modelStated) inferred.push("modelId");
+    const slip = slips.includes(l);
+    const modelId = (slip && meant) || known(l.modelId);
+    if (modelId !== null && (slip || !l.modelStated)) inferred.push("modelId");
     if (
       l.requestsPerMonth !== null &&
       (l.volumeAssumed || !isGrounded(l.requestsPerMonth, description))

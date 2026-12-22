@@ -8,7 +8,7 @@
  *   one attempt (retries off); ten seconds (respond.ts aborts the call).
  * - Per visitor: 5 calls a minute and 20 a day (server/ratelimit.ts, fails
  *   closed).
- * - Every visitor together: 138 calls a day (intake_all in
+ * - Every visitor together: 116 calls a day (intake_all in
  *   server/ratelimit.ts, fails closed), at most $0.45 of worst-case spend a
  *   day on gpt-6-luna; its comment has the arithmetic and a test redoes it
  *   from the price snapshot.
@@ -48,13 +48,13 @@ import { intakeOutputSchema } from "./schema";
 // Ten lines of about 120 tokens each, with headroom.
 export const MAX_OUTPUT_TOKENS = 1500;
 // The system prompt, the output schema and a 2,000-character description stay
-// under this many UTF-8 bytes (call.test.ts checks what is sent; 19,536 on
-// 2026-12-21), and we assume no tokenizer makes more tokens than bytes, as
+// under this many UTF-8 bytes (call.test.ts checks what is sent; 24,007 on
+// 2026-12-22), and we assume no tokenizer makes more tokens than bytes, as
 // byte-level ones cannot. The fixed framing around them (message roles, the
 // response format's name, a few tokens a message) fits in the margin. The
-// whole JSON request body is larger (20,341 bytes on 2026-12-21) only by
+// whole JSON request body is larger only by
 // syntax the model never reads as text: keys, quotes and escapes.
-export const MAX_INPUT_TOKENS = 20_000;
+export const MAX_INPUT_TOKENS = 25_000;
 
 const INSTRUCTIONS = buildPrompt(catalogueFor(snapshot));
 // The provider's own default (@ai-sdk/openai openai-provider.ts).

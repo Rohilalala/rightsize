@@ -1,3 +1,12 @@
+import { type NamedModel, readNames } from "@/components/home/names";
+
+// The IDs of the models a description names exactly, in any spelling the
+// prompt box reads.
+export const namedModels = (
+  description: string,
+  models: readonly (NamedModel & { id: string })[],
+): string[] => readNames(description, models).hits.map((m) => m.id);
+
 // Traces a number the model returned back to the visitor's own words. A number
 // that cannot be traced is kept but shown as unconfirmed. Two strengths:
 // `isStated` (token counts: the number must be written) and `isGrounded`
