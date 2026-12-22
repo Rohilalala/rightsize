@@ -11,7 +11,7 @@ export function Figure(props: { figure: Fig; size: string }) {
     <dl className="@container flex min-w-0 flex-col gap-2">
       <dt className="text-[13px] text-muted">{label}</dt>
       <dd
-        className={`whitespace-nowrap font-medium leading-[1.1] tracking-figure tabular-nums ${accent ? "text-accent" : ""}`}
+        className={`drift w-fit whitespace-nowrap font-medium leading-[1.1] tracking-figure tabular-nums ${accent ? "text-accent" : ""}`}
         style={{ fontSize: props.size }}
       >
         <RollingNumber value={value} intro="load" delay={INTRO_MS} />

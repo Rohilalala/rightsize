@@ -148,7 +148,7 @@ export function HowPriced(props: { result: EngineResult; idPrefix: string }) {
     <section
       aria-labelledby={formulasId(props.idPrefix)}
       data-rise=""
-      className="rounded-surface bg-surface p-6 shadow-surface max-[480px]:p-4"
+      className="arrive [--from:120px] rounded-surface bg-surface p-6 shadow-surface max-[480px]:p-4"
     >
       <h2
         id={formulasId(props.idPrefix)}
@@ -169,7 +169,10 @@ export function HowPriced(props: { result: EngineResult; idPrefix: string }) {
       <h3 className={`mt-6 ${subhead}`}>What each step does</h3>
       <dl className="mt-3 grid gap-x-10 gap-y-5 text-sm md:grid-cols-2 xl:grid-cols-3">
         {steps.map((s) => (
-          <div key={s.step}>
+          <div
+            key={s.step}
+            className="arrive [--from:30px] xl:[&:nth-child(3n)]:[--from:150px] xl:[&:nth-child(3n+2)]:[--from:90px]"
+          >
             <dt className="flex items-center gap-2 font-name tracking-name">
               <StepSwatch step={s.step} />
               {STEP_NAMES[s.step]}

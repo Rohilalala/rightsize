@@ -32,7 +32,7 @@ export function EfficientBlock(props: {
     <section
       aria-labelledby={`${props.idPrefix}-efficient`}
       data-rise=""
-      className="rounded-surface p-6 ring-1 ring-inset ring-teal max-[480px]:p-4"
+      className="arrive [--from:80px] rounded-surface p-6 ring-1 ring-inset ring-teal max-[480px]:p-4"
     >
       <h2
         id={`${props.idPrefix}-efficient`}
@@ -82,7 +82,7 @@ export function MeterlineBlock(props: {
     <section
       aria-labelledby={`${props.idPrefix}-meterline`}
       data-rise=""
-      className="rounded-surface flex flex-wrap items-center justify-between gap-x-12 gap-y-4 p-6 ring-1 ring-inset ring-ink max-[480px]:p-4"
+      className="arrive [--from:80px] rounded-surface flex flex-wrap items-center justify-between gap-x-12 gap-y-4 p-6 ring-1 ring-inset ring-ink max-[480px]:p-4"
     >
       <div>
         {" "}

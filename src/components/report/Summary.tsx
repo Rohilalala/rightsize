@@ -123,48 +123,50 @@ export function Summary(props: {
   );
   const small = figureSize(longer, 48);
   return (
-    <Bento
-      columns={4}
-      rowHeight={200}
-      items={[
-        {
-          id: "grade",
-          colSpan: 2,
-          rowSpan: 2,
-          content: tile(
-            <GradeBadge
-              grade={grade}
-              verdict={verdict(result, props.workload)}
-              idPrefix={idPrefix}
-            />,
-            true,
-          ),
-        },
-        {
-          id: "hero",
-          colSpan: 2,
-          content: tile(
-            <Figure figure={hero} size={figureSize(hero.value, 104)} />,
-            true,
-          ),
-        },
-        ...pair.map((f) => ({
-          id: f.label,
-          content: tile(<Figure figure={f} size={small} />),
-        })),
-        ...LEVERS.map((lever) => ({
-          id: lever,
-          content: tile(
-            <LeverTile
-              lever={lever}
-              saving={totals.savings[lever]}
-              cut={leverCut(result, lever)}
-            />,
-            false,
-            lever,
-          ),
-        })),
-      ]}
-    />
+    <div className="depth-summary">
+      <Bento
+        columns={4}
+        rowHeight={200}
+        items={[
+          {
+            id: "grade",
+            colSpan: 2,
+            rowSpan: 2,
+            content: tile(
+              <GradeBadge
+                grade={grade}
+                verdict={verdict(result, props.workload)}
+                idPrefix={idPrefix}
+              />,
+              true,
+            ),
+          },
+          {
+            id: "hero",
+            colSpan: 2,
+            content: tile(
+              <Figure figure={hero} size={figureSize(hero.value, 104)} />,
+              true,
+            ),
+          },
+          ...pair.map((f) => ({
+            id: f.label,
+            content: tile(<Figure figure={f} size={small} />),
+          })),
+          ...LEVERS.map((lever) => ({
+            id: lever,
+            content: tile(
+              <LeverTile
+                lever={lever}
+                saving={totals.savings[lever]}
+                cut={leverCut(result, lever)}
+              />,
+              false,
+              lever,
+            ),
+          })),
+        ]}
+      />
+    </div>
   );
 }

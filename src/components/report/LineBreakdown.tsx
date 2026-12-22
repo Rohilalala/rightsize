@@ -30,8 +30,9 @@ export function LineBreakdown(props: {
     <section
       aria-labelledby={id}
       data-rise=""
-      className="rounded-surface bg-surface p-6 shadow-surface max-[480px]:p-4"
+      className="arrive isolate rounded-surface bg-surface p-6 shadow-surface [--from:160px] max-[480px]:p-4"
     >
+      <span aria-hidden="true" className="ghost" data-n={props.index + 1} />
       <h3 id={id} className="text-2xl font-semibold tracking-name">
         {title}
       </h3>
@@ -55,7 +56,7 @@ export function LineBreakdown(props: {
         </>
       )}
 
-      <dl className="-mx-[18px] mt-5 grid gap-4 rounded-well bg-well px-[18px] py-4 max-[480px]:-mx-2.5 max-[480px]:px-2.5 sm:grid-cols-[1fr_1fr_auto] sm:gap-6">
+      <dl className="-mx-[18px] mt-5 grid gap-4 rounded-well px-[18px] py-4 max-[480px]:-mx-2.5 max-[480px]:px-2.5 sm:grid-cols-[1fr_1fr_auto] sm:gap-6">
         <div>
           <dt className={label}>Today</dt>
           <dd className="mt-1">

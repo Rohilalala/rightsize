@@ -9,7 +9,7 @@ export function DepthDial(props: { className: string; bleed?: boolean }) {
   return (
     <div
       aria-hidden="true"
-      className={`pointer-events-none absolute inset-y-0 -z-10 overflow-clip ${props.bleed ? "-inset-x-12 max-lg:-inset-x-6 max-[480px]:-inset-x-4" : "inset-x-0"}`}
+      className={`pointer-events-none absolute inset-y-0 -z-10 overflow-clip [mask-image:linear-gradient(transparent,#000_22%,#000_78%,transparent)] ${props.bleed ? "-inset-x-12 max-lg:-inset-x-6 max-[480px]:-inset-x-4" : "inset-x-0"}`}
     >
       <svg
         viewBox="0 0 200 200"

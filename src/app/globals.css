@@ -954,6 +954,65 @@ input[type="checkbox"]:disabled {
       animation-range: 0 100vh;
     }
 
+    /* The report's summary: level at the top of the page, then the upper
+       tiles leave faster than the ones under them, so gaps open and no tile
+       ever slides over another. Four columns only. */
+    @media (width >= 1024px) {
+      .depth-summary .magic-bento__cell {
+        --depth: 0px;
+        animation: sink linear both;
+        animation-timeline: scroll(root);
+        animation-range: 0 100vh;
+      }
+      .depth-summary .magic-bento__cell:nth-child(1) {
+        --depth: -70px;
+      }
+      .depth-summary .magic-bento__cell:nth-child(2) {
+        --depth: -210px;
+      }
+      .depth-summary .magic-bento__cell:nth-child(3) {
+        --depth: -100px;
+      }
+      .depth-summary .magic-bento__cell:nth-child(4) {
+        --depth: -150px;
+      }
+      .depth-summary .magic-bento__cell:nth-child(6) {
+        --depth: -30px;
+      }
+      .depth-summary .magic-bento__cell:nth-child(7) {
+        --depth: -60px;
+      }
+      .depth-summary .magic-bento__cell:nth-child(8) {
+        --depth: -90px;
+      }
+    }
+
+    /* A figure slides across its tile, over 60% of the room it has left, so
+       a long one never runs out of it. Its tile is the size container. */
+    @keyframes drift {
+      to {
+        translate: calc((100cqi - 100%) * 0.6) 0;
+      }
+    }
+    .drift {
+      animation: drift linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 90vh;
+    }
+
+    /* A block that comes from further away: it starts --from lower and is in
+       place once its top is 42% of a screen up, before anyone reads it. */
+    @keyframes arrive {
+      from {
+        translate: 0 calc(var(--from) * var(--depth-scale));
+      }
+    }
+    .arrive {
+      animation: arrive ease-out both;
+      animation-timeline: view();
+      animation-range: cover 0% cover 42vh;
+    }
+
     @keyframes depth-dial {
       from {
         translate: 0 140px;
@@ -966,6 +1025,42 @@ input[type="checkbox"]:disabled {
     }
     .depth-dial {
       animation: depth-dial linear both;
+      animation-timeline: view();
+    }
+  }
+}
+/* A line's number, very large and in outline, behind its card's text. */
+.ghost {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: clip;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.ghost::before {
+  content: attr(data-n) / "";
+  position: absolute;
+  top: 50%;
+  right: 9%;
+  margin-top: -0.5em;
+  font-size: clamp(18rem, 34vw, 30rem);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.06em;
+  color: transparent;
+  -webkit-text-stroke: 1.5px var(--color-hairline);
+}
+@media (width < 640px) {
+  .ghost {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .ghost::before {
+      --depth: 260px;
+      animation: depth linear both;
       animation-timeline: view();
     }
   }

@@ -15,7 +15,7 @@ export function Waterfall(props: { totals: Totals; idPrefix: string }) {
     <section
       aria-labelledby={`${props.idPrefix}-waterfall`}
       data-rise=""
-      className="rounded-surface bg-surface p-6 shadow-surface max-[480px]:p-4"
+      className="arrive [--from:120px] rounded-surface bg-surface p-6 shadow-surface max-[480px]:p-4"
     >
       <h2
         id={`${props.idPrefix}-waterfall`}

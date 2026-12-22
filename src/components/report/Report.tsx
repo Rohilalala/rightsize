@@ -1,3 +1,4 @@
+import { DepthDial } from "@/components/motion/DepthDial";
 import type { EngineResult } from "@/engine";
 import type { Workload } from "@/schema/workload";
 import { EfficientBlock, MeterlineBlock } from "./HonestBlocks";
@@ -50,12 +51,19 @@ export function Report(props: {
         aria-labelledby={`${idPrefix}-lines`}
         className="flex flex-col gap-4"
       >
-        <h2
-          id={`${idPrefix}-lines`}
-          className="depth mt-12 mb-2 [--depth:24px] text-[clamp(1.75rem,3.2vw,3rem)]/[1.05] font-semibold tracking-[-0.04em]"
-        >
-          Line by line
-        </h2>
+        {/* A chapter break: room for the dial to turn behind the heading. */}
+        <div className="relative isolate py-28 max-lg:py-14">
+          <DepthDial
+            bleed
+            className="-top-40 -right-32 size-[680px] max-lg:size-[380px]"
+          />
+          <h2
+            id={`${idPrefix}-lines`}
+            className="depth text-[clamp(2.25rem,5vw,4.5rem)]/[1.02] [--depth:-60px] font-semibold tracking-[-0.04em]"
+          >
+            Line by line
+          </h2>
+        </div>
         {result.lines.map((line, i) => (
           <LineBreakdown
             // Line IDs can repeat in a hand-made workload; the position cannot.

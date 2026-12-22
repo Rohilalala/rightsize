@@ -36,7 +36,7 @@ it("says the link shows everything entered for the workload, and what it never s
     }),
   );
   expect(html).toContain(
-    "This link shows everything entered for the workload, labels included, and the results. It never shows the email, company or role from the form above.",
+    "This link shows everything entered for the workload, labels included, and the results. It never shows the email, company or role from the email form.",
   );
   expect(html).not.toMatch(/models, volumes and savings/);
 });

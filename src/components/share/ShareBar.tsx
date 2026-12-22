@@ -50,7 +50,7 @@ export function ShareBar(props: {
         <p className="mt-4 text-[13px] text-muted">
           This link shows everything entered for the workload, labels included,
           and the results. It never shows the email, company or role from the
-          form above.
+          email form.
         </p>
       </section>
       {/* For a visitor who came from someone else's shared link. */}

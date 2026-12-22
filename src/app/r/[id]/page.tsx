@@ -86,7 +86,7 @@ export default async function ReportPage({ params }: PageProps<"/r/[id]">) {
   return (
     <>
       <SiteHeader name="Rightsize" links={sections} />
-      <main className="relative isolate mx-auto w-full max-w-[1760px] px-12 max-lg:px-6 pt-8 pb-12 max-[480px]:px-4 sm:pt-12 sm:pb-16">
+      <main className="relative isolate overflow-clip mx-auto w-full max-w-[1760px] px-12 max-lg:px-6 pt-8 pb-12 max-[480px]:px-4 sm:pt-12 sm:pb-16">
         <DepthDial className="-top-56 -right-12 size-[620px] max-lg:size-[360px]" />
         <div className="sink mb-8 [--depth:120px]">
           <h1 className="headline text-[clamp(2.25rem,5vw,4.5rem)]/[1.02] font-semibold tracking-[-0.045em]">
@@ -105,18 +105,22 @@ export default async function ReportPage({ params }: PageProps<"/r/[id]">) {
           gates them; its id `${idPrefix}-save` is the target of the report's
           two lead links. Server-rendered into the page's HTML like the rest. */}
         <div className="mt-6 grid items-start gap-6 xl:grid-cols-2">
-          <LeadForm
-            reportId={id}
-            variant={lead.variant}
-            offerCall={lead.offerCall}
-            meetingUrl={meetingUrl()}
-            idPrefix={idPrefix}
-          />
-          <ShareBar
-            url={reportUrl(id)}
-            text={shareText(report.result)}
-            idPrefix={idPrefix}
-          />
+          <div className="arrive [--from:90px]">
+            <LeadForm
+              reportId={id}
+              variant={lead.variant}
+              offerCall={lead.offerCall}
+              meetingUrl={meetingUrl()}
+              idPrefix={idPrefix}
+            />
+          </div>
+          <div className="arrive [--from:240px]">
+            <ShareBar
+              url={reportUrl(id)}
+              text={shareText(report.result)}
+              idPrefix={idPrefix}
+            />
+          </div>
         </div>
       </main>
       <RiseIn />

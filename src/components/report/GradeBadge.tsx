@@ -39,7 +39,7 @@ export function GradeBadge(props: {
       {/* The tiles rise in first (MagicBento), then the ring fills. */}
       <div
         aria-hidden="true"
-        className="m-auto size-36 shrink-0 sm:size-44 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:mr-4 xl:size-72"
+        className="sink m-auto size-36 [--depth:44px] shrink-0 sm:size-44 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:mr-4 xl:size-72"
       >
         <GradeRing
           score={score}
@@ -52,7 +52,7 @@ export function GradeBadge(props: {
             letter={letter}
             intro
             delay={INTRO_MS + 100}
-            className="text-[56px] font-semibold tracking-figure sm:text-[72px] xl:text-[128px]"
+            className="sink text-[56px] [--depth:40px] font-semibold tracking-figure sm:text-[72px] xl:text-[128px]"
           />
         </GradeRing>
       </div>
