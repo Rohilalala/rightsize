@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Page } from "@playwright/test";
 import {
+  createReport,
   expect,
   fillLine,
   line,
@@ -135,3 +136,17 @@ test("sending the same description twice does not add the lines again", async ({
   }
   await expect(page.getByRole("region", { name: /^Line \d$/ })).toHaveCount(2);
 });
+
+for (const reducedMotion of ["no-preference", "reduce"] as const)
+  test(`"How each step is priced" lands on the formulas at the first click (motion: ${reducedMotion})`, async ({
+    page,
+    marker,
+  }) => {
+    await page.emulateMedia({ reducedMotion });
+    await createReport(page, [`Math ${marker}`]);
+    await page.getByText("See the math").click();
+    await page.getByRole("link", { name: "How each step is priced" }).click();
+    await expect(
+      page.getByRole("heading", { name: "Cost of a line" }),
+    ).toBeInViewport();
+  });

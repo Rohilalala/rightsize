@@ -691,6 +691,11 @@ select {
   details[open]::details-content {
     height: auto;
   }
+  /* Opened by a link to something inside: full height at once, or the scroll
+     is measured against the closed height and stops short. */
+  details:has(:target)::details-content {
+    transition: none;
+  }
 
   :root[data-js] .seg[data-current] .seg-fill {
     animation: seg-fill var(--dwell) linear forwards;
