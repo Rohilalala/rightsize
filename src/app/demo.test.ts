@@ -67,7 +67,9 @@ test("LANDING_COPY.md holds the demo's and the prompt box's words", () => {
     ...Object.values(parts).flatMap((p) => [
       p.name,
       p.ask,
-      ...[p.note, p.gap].filter((x) => x !== undefined),
+      p.why,
+      p.retry,
+      ...[p.note, p.gap, p.unclear].filter((x) => x !== undefined),
       ...p.options.flatMap((o) => [
         o.label,
         o.add,

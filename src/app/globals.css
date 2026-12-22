@@ -1148,6 +1148,16 @@ input[type="checkbox"]:disabled {
     overflow: clip;
     animation: answers-in 360ms var(--ease-roll);
   }
+  /* A chat message rolls up into place. */
+  .said {
+    animation: said-in 420ms var(--ease-roll) backwards;
+  }
+}
+@keyframes said-in {
+  from {
+    transform: translateY(1.5rem);
+    clip-path: inset(0 0 100% 0);
+  }
 }
 @keyframes answers-in {
   from {

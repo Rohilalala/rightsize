@@ -163,16 +163,18 @@ test("without an AI key the helper says it is switched off, and the manual form 
   await page
     .getByRole("textbox", { name: /describe your workload/i })
     .fill("A support bot on a frontier model, about 40k chats a month.");
+  const grade = page.getByRole("button", { name: "Grade my LLM bill" });
+  await grade.click();
   const answer = page.waitForResponse("**/api/intake");
-  await page.getByRole("button", { name: "Grade my LLM bill" }).click();
+  await page.getByRole("button", { name: "Send it as it is" }).click();
   expect(await (await answer).json()).toEqual({
     ok: false,
     reason: "disabled",
   });
   // The sliders' readouts are status outputs too.
   await expect(
-    page.getByRole("status").filter({ hasText: "AI helper" }),
-  ).toHaveText(
+    page.getByRole("log").filter({ hasText: "AI helper" }),
+  ).toContainText(
     "The AI helper is switched off right now. The form below works without it.",
   );
 

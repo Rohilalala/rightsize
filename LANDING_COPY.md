@@ -36,7 +36,7 @@ The button sends the text once to an AI model, which fills in the form below. Th
 
 Under the answers: Not sure? Skip it. We fill in a usual value and mark it for you to check. Sizes show "About ___ tokens" for the task. Parts with a number also offer: Type an exact number. The panel's button: Close.
 
-- **Model.** Which model do you run today? Not listed? Type its name and the AI picks the closest one for you to check.
+- **Model.** Which model do you run today? Not listed? Pick the closest one.
   - The models in the price list, each with its provider or "Older model": "The model is ___."
 - **Requests.** About how many requests a month?
   - About 1,000: "About 1,000 requests a month."
@@ -81,6 +81,29 @@ One line sums it up:
 - Both there: Enough to grade. Add more for a closer number.
 - All nine there: Everything is here.
 - Under it, when a version is named that is not one model of ours: "Model names to check: GPT 5.5"
+
+**Follow-up questions.** When something is missing, pressing the button opens a short chat in the box. It is not an AI: the questions are this fixed list, and a reply is read in the browser as an answer to the question on screen or turned away. The description goes to the AI helper once, at the end.
+
+- It opens with what it understood: "Got it so far: GPT-6.3 Astra, 5,000 a month." Then "One thing is missing." or "___ things are missing. You can skip any of them."
+- Nothing recognised: We can only work out what an LLM workload costs, and we could not see one in that. Let's start with the basics. If you wrote in another language, send it as it is.
+- More than one job described: You described more than one job. These answers count for all of them; you can change each one in the form. (and in the text: "The rest applies to all of them.")
+- Above the question: Question ___ of 6. Reply box: Type your answer. Button: Send.
+- After an answer: "Noted. Requests: 40k a month." After a reply that is not one: We could not read that as an answer. We can only talk about your LLM workload here. Then the question's own hint, below.
+- After skipping: Fine. You can add it in the form. (model and requests) or Fine. We will fill in a usual value and mark it for you to check.
+- At the end: That is everything. Reading it now…
+- Always there: Edit my description, Skip this one, and Grade it now (or Send it as it is while the model or the requests are missing). After a failure: Try again.
+
+Why each question is asked, what it says when the part was unclear, and its hint:
+
+- **Model.** It sets today's price, and what counts as cheaper. You named a model without saying which version. Hint: Type a model from our price list, such as Claude Sonnet 5.6, or pick one.
+- **Requests.** This turns a price into a bill. Hint: Type a number, such as 40k a month.
+- **Provider.** Prices and discounts differ by provider. Hint: Type a provider, such as OpenAI.
+- **Task.** A model can be strong at one kind of work and weak at another. Hint: Say what it does, such as summarising calls.
+- **Prompt size.** Every request pays for its whole prompt. Hint: Type a number of tokens, or say short, medium or long.
+- **Answer size.** Answer tokens cost more than prompt tokens. Hint: Type a number of tokens, or say short, medium or long.
+- **Quality.** It decides which cheaper models we may suggest. You mentioned a setting such as medium, high or max. Hint: Say the best, good enough, or the cheapest.
+- **Repeated text.** Repeated text can be cached at a lower price. Hint: Answer yes or no.
+- **Can wait.** Work that can wait can use batch prices, often half. Hint: Answer yes or no.
 
 ## Live demo
 

@@ -16,7 +16,10 @@ export interface PartOption {
 export interface Part {
   name: string;
   ask: string;
+  why: string; // said with the question, in the follow-up
   note?: string;
+  unclear?: string; // when it was mentioned in a way we cannot use
+  retry: string; // after a reply that is not an answer
   options: PartOption[]; // model and provider: made from the price list
   gap?: string; // a sentence with a gap (___) for an exact number
 }
@@ -30,19 +33,33 @@ const parts: Record<SpotKey, Part> = {
   model: {
     name: "Model",
     ask: "Which model do you run today?",
-    note: "Not listed? Type its name and the AI picks the closest one for you to check.",
+    why: "It sets today's price, and what counts as cheaper.",
+    retry:
+      "Type a model from our price list, such as Claude Sonnet 5.6, or pick one.",
+    unclear: "You named a model without saying which version.",
+    note: "Not listed? Pick the closest one.",
     options: [],
   },
   requests: {
     name: "Requests",
     ask: "About how many requests a month?",
+    why: "This turns a price into a bill.",
+    retry: "Type a number, such as 40k a month.",
     options: ["1,000", "10,000", "100,000", "1,000,000"].map(about),
     gap: "It handles ___ requests a month.",
   },
-  provider: { name: "Provider", ask: "Who do you buy it from?", options: [] },
+  provider: {
+    name: "Provider",
+    ask: "Who do you buy it from?",
+    why: "Prices and discounts differ by provider.",
+    retry: "Type a provider, such as OpenAI.",
+    options: [],
+  },
   task: {
     name: "Task",
     ask: "What does it mostly do?",
+    why: "A model can be strong at one kind of work and weak at another.",
+    retry: "Say what it does, such as summarising calls.",
     options: [
       {
         label: TASK_LABELS.chat,
@@ -79,6 +96,8 @@ const parts: Record<SpotKey, Part> = {
   input: {
     name: "Prompt size",
     ask: "How long is a typical prompt?",
+    why: "Every request pays for its whole prompt.",
+    retry: "Type a number of tokens, or say short, medium or long.",
     note: "Count everything you send: instructions, context and the question. 750 words is about 1,000 tokens.",
     options: [
       { label: "Short", add: "It uses short prompts." },
@@ -90,6 +109,8 @@ const parts: Record<SpotKey, Part> = {
   output: {
     name: "Answer size",
     ask: "How long is a typical answer?",
+    why: "Answer tokens cost more than prompt tokens.",
+    retry: "Type a number of tokens, or say short, medium or long.",
     options: [
       { label: "Short", add: "It gives short answers." },
       { label: "Medium", add: "It gives medium-length answers." },
@@ -100,6 +121,9 @@ const parts: Record<SpotKey, Part> = {
   quality: {
     name: "Quality",
     ask: "Which models would you accept for this work?",
+    why: "It decides which cheaper models we may suggest.",
+    retry: "Say the best, good enough, or the cheapest.",
+    unclear: "You mentioned a setting such as medium, high or max.",
     note: "This is not reasoning effort. Low, medium and high are settings of one model.",
     options: [
       {
@@ -122,6 +146,8 @@ const parts: Record<SpotKey, Part> = {
   repeats: {
     name: "Repeated text",
     ask: "Does the same long text go with every request?",
+    why: "Repeated text can be cached at a lower price.",
+    retry: "Answer yes or no.",
     options: [
       {
         label: "Yes",
@@ -138,6 +164,8 @@ const parts: Record<SpotKey, Part> = {
   wait: {
     name: "Can wait",
     ask: "Could the answers wait up to a day?",
+    why: "Work that can wait can use batch prices, often half.",
+    retry: "Answer yes or no.",
     options: [
       {
         label: "Yes",
@@ -178,4 +206,28 @@ export const PROMPT_WORDS = {
   and: "and",
   enough: "Enough to grade. Add more for a closer number.",
   complete: "Everything is here.",
+  // The follow-up questions, after the button is pressed.
+  chat: "Follow-up questions",
+  got: "Got it so far:",
+  missingOne: "One thing is missing.",
+  missingMany: "___ things are missing. You can skip any of them.",
+  none: "We can only work out what an LLM workload costs, and we could not see one in that. Let's start with the basics. If you wrote in another language, send it as it is.",
+  several:
+    "You described more than one job. These answers count for all of them; you can change each one in the form.",
+  forAll: "The rest applies to all of them.",
+  noted: "Noted.",
+  off: "We could not read that as an answer. We can only talk about your LLM workload here.",
+  laterForm: "Fine. You can add it in the form.",
+  laterUsual:
+    "Fine. We will fill in a usual value and mark it for you to check.",
+  done: "That is everything. Reading it now…",
+  reply: "Type your answer",
+  send: "Send",
+  step: "Question ___",
+  of: "of",
+  skipOne: "Skip this one",
+  now: "Grade it now",
+  asIs: "Send it as it is",
+  edit: "Edit my description",
+  again: "Try again",
 };
