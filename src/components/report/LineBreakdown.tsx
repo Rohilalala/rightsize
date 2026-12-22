@@ -32,9 +32,12 @@ export function LineBreakdown(props: {
       data-rise=""
       className="arrive isolate rounded-surface bg-surface p-6 shadow-surface [--from:160px] max-[480px]:p-4"
     >
-      <div className="grid gap-x-16 gap-y-8 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-x-16 gap-y-8 lg:grid-cols-2">
         <div>
-          <h3 id={id} className="text-2xl font-semibold tracking-name">
+          <h3
+            id={id}
+            className="text-2xl font-semibold tracking-name [overflow-wrap:anywhere]"
+          >
             {title}
           </h3>
           {input && (

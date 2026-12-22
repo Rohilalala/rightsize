@@ -150,3 +150,34 @@ for (const reducedMotion of ["no-preference", "reduce"] as const)
       page.getByRole("heading", { name: "Cost of a line" }),
     ).toBeInViewport();
   });
+
+test("a 60-character label with no spaces stays inside its card on a phone", async ({
+  page,
+  marker,
+}) => {
+  const label = `${marker}${"x".repeat(60 - marker.length)}`;
+  await page.setViewportSize({ width: 375, height: 700 });
+  await createReport(page, [label]);
+  for (const width of [375, 320]) {
+    await page.setViewportSize({ width, height: 700 });
+    const card = page.getByRole("region", { name: label });
+    await card.scrollIntoViewIfNeeded();
+    // Nothing in the card is wider than the screen: the heading, the reason
+    // and the options table can all be read.
+    for (const inside of [
+      card,
+      card.getByRole("heading", { name: label }),
+      card.getByRole("table").first(),
+    ]) {
+      const box = await inside.boundingBox();
+      expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(width);
+    }
+    expect(
+      await card.evaluate((e) =>
+        [...e.querySelectorAll("p, h3")]
+          .filter((c) => c.getBoundingClientRect().right > innerWidth)
+          .map((c) => c.textContent),
+      ),
+    ).toEqual([]);
+  }
+});
