@@ -1760,7 +1760,7 @@ describe("a batch in use can give way to caching (real data)", () => {
     "This plan stops the batch you run today: with caching on, sending these requests in real time costs less than batching them without it.";
   // Where the recommended model gets cache prices in a batch too.
   const keep = (provider: string) =>
-    `Turn caching on and keep your batch. ${provider} says cache prices also apply inside a batch but does not guarantee the hits, so this figure is what these requests cost with caching in real time, without the batch discount: you should pay that or less.`;
+    `Turn caching on, keep your batch, and check its cache hits. ${provider} says cache prices also apply inside a batch but does not guarantee the hits. This figure is what these requests cost with caching in real time, so if the hits are poor, send them that way instead.`;
 
   it("prices caching in real time and says to keep the batch", () => {
     const r = runEngine({ lines: [line] }, engineData);

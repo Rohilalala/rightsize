@@ -84,7 +84,7 @@ export function batchCacheProvider(m: ModelPrice): string | undefined {
 function batchNote(keepWith: string | undefined): string {
   return keepWith === undefined
     ? "This plan stops the batch you run today: with caching on, sending these requests in real time costs less than batching them without it."
-    : `Turn caching on and keep your batch. ${keepWith} says cache prices also apply inside a batch but does not guarantee the hits, so this figure is what these requests cost with caching in real time, without the batch discount: you should pay that or less.`;
+    : `Turn caching on, keep your batch, and check its cache hits. ${keepWith} says cache prices also apply inside a batch but does not guarantee the hits. This figure is what these requests cost with caching in real time, so if the hits are poor, send them that way instead.`;
 }
 // What a requirement accepts, in words: "top tier", "strong or better".
 function accepts(quality: QualityReq) {
