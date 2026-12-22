@@ -259,7 +259,7 @@ export function PromptBox(props: {
               aria-label={w.checklist}
               // One row that scrolls sideways on a phone, so the button stays in
               // view.
-              className="flex flex-wrap gap-2 px-5 pt-2 pb-4 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:px-3 max-sm:[scrollbar-width:none]"
+              className="flex flex-wrap gap-2 px-5 pt-2 pb-4 max-sm:relative max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:px-3 max-sm:[scrollbar-width:none]"
             >
               {SPOT_KEYS.map((key) => {
                 const { name } = w.parts[key];

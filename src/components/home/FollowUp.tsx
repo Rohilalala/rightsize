@@ -274,7 +274,7 @@ export function FollowUp(props: {
         ref={log}
         role="log"
         aria-label={w.chat}
-        className="flex max-h-72 flex-col gap-3 overflow-y-auto scroll-auto px-6 pt-6 pb-2 max-sm:px-4"
+        className="relative flex max-h-72 flex-col gap-3 overflow-y-auto scroll-auto px-6 pt-6 pb-2 max-sm:px-4"
       >
         {said.map((m, i) => (
           <p

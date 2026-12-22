@@ -81,6 +81,44 @@ test("the home page has no horizontal scroll and every button, link and FAQ ques
   ).toEqual([]);
 });
 
+// Hidden labels inside a row that scrolls sideways once stretched the page.
+test("using the prompt box and its questions never makes the page scroll sideways", async ({
+  page,
+}) => {
+  await openForm(page);
+  const box = page.getByRole("textbox", {
+    name: "Describe your workload in your own words",
+  });
+  await box.fill("Tagging on gpt, 40k a month");
+  const list = page.getByRole("list", { name: "What your description covers" });
+  await expect(list).toContainText("40k a month");
+  expect(await overflow(page)).toBe(0);
+  for (const part of ["Prompt size", "Quality", "Can wait"]) {
+    await list.getByRole("button", { name: new RegExp(`^${part}`) }).click();
+    await page
+      .getByRole("button", { name: /^(Short|Good enough is fine|Yes)/ })
+      .first()
+      .click();
+    expect(await overflow(page), part).toBe(0);
+  }
+  await page.getByRole("button", { name: "Grade my LLM bill" }).click();
+  await expect(
+    page.getByRole("textbox", { name: "Type your answer" }),
+  ).toBeVisible();
+  expect(await overflow(page)).toBe(0);
+});
+
+test("a report with every fold open has no horizontal scroll", async ({
+  page,
+  marker,
+}) => {
+  await createReport(page, [`Open ${marker}`]);
+  for (const summary of await page.locator("main:visible summary").all())
+    await summary.click();
+  await expect(page.locator("main:visible details:not([open])")).toHaveCount(0);
+  expect(await overflow(page)).toBe(0);
+});
+
 for (const count of [2, 10]) {
   test(`a ${count}-line report with its lead form has no horizontal scroll, every lead-form control is at least 44 px tall and every share-bar control at least 44 × 44 px`, async ({
     page,

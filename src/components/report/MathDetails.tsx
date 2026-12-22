@@ -37,7 +37,7 @@ function Matrix(props: {
       // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region must take the keyboard
       tabIndex={0}
       aria-label={props.caption}
-      className="overflow-x-auto rounded-row"
+      className="relative overflow-x-auto rounded-row"
     >
       <table className="w-full text-base tabular-nums [&_td]:whitespace-nowrap [&_td]:px-4 max-sm:[&_td]:px-2 max-sm:[&_th[scope=row]]:max-w-30 [&_td]:py-2.5 [&_td]:text-right [&_th[scope=row]]:sticky [&_th[scope=row]]:left-0 [&_th[scope=row]]:bg-surface [&_th[scope=row]]:py-2.5 [&_th[scope=row]]:pr-4 [&_th[scope=row]]:text-left [&_th[scope=row]]:font-normal [&_tr]:border-b [&_tr]:border-hairline">
         <caption className="sr-only">{props.caption}</caption>
