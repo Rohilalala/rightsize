@@ -100,8 +100,8 @@ Why each question is asked, what it says when the part was unclear, and its hint
 - **A name we have no price for** ("Llama 3.1 70B"): the same question, then: We do not have a price for it. Pick the closest one.
 - **A model that no longer answers:** "___ was shut down on" and the date, then: Which model do you run now? "The provider suggests" and the model on its deprecations page.
 - **Several models, one number of requests:** You named ___ models and one number of requests. How do they share it? Each model is priced on its own requests. Hint: Say evenly, or that each one gets that many.
-  - Evenly (The number is the total): "The requests are split evenly between these models."
-  - Each gets that many (The number is per model): "Each of these models gets that many requests."
+  - Evenly (The number is the total): "The requests are split evenly between these ___" and the models, counted and listed: "3 models: GPT-5.5, GPT-6.2 Sol and Claude Opus 4.8."
+  - Each gets that many (The number is per model): "That many requests go to each of these ___" and the same list.
 - **Requests.** This turns a price into a bill. A rate per hour, minute or second needs the hours you run it. Hint: Type a number, such as 40k a month.
 - **Provider.** Prices and discounts differ by provider. Hint: Type a provider, such as OpenAI.
 - **Task.** A model can be strong at one kind of work and weak at another. Hint: Say what it does, such as summarising calls.

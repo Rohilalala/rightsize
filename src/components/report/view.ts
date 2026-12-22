@@ -39,7 +39,9 @@ export function standing({ grade, flags, totals }: EngineResult): Standing {
 // "cheapest that works" or better: within a "cheapest that works" line's bar,
 // possibly below a "good enough" line's, and a "frontier" line never routes.
 // So the routing exception is added only when a line that routes asks for
-// more than "cheapest that works" (or its input cannot be found).
+// more than "cheapest that works" (or its input cannot be found). The other
+// exception is a line whose older, unrated model moves to its own newer
+// version (`newerVersion`).
 export function verdict(result: EngineResult, workload: Workload): string {
   const { grade, totals } = result;
   const cut = 100 - grade.score;
@@ -61,7 +63,15 @@ export function verdict(result: EngineResult, workload: Workload): string {
           line.routedModelId !== null &&
           inputFor(workload, line.lineId, i)?.quality !== "cheapest",
       );
-      return `${pct.charAt(0).toUpperCase()}${pct.slice(1)} of this spend can go without moving any request to a model below the quality you asked for${routesBelow ? ", apart from easy requests that routing sends to a cheaper one" : ""}.`;
+      const apart = [
+        ...(result.lines.some((l) => l.newerVersion)
+          ? ["an older model moving to its own newer version"]
+          : []),
+        ...(routesBelow
+          ? ["easy requests that routing sends to a cheaper one"]
+          : []),
+      ].join(" and ");
+      return `${pct.charAt(0).toUpperCase()}${pct.slice(1)} of this spend can go without moving any request to a model below the quality you asked for${apart ? `, apart from ${apart}` : ""}.`;
     }
   }
 }

@@ -19,6 +19,7 @@ import {
   candidates,
   meetsTier,
   modelOf,
+  newerVersion,
   overLimit,
   tierOf,
   tolerance,
@@ -62,6 +63,9 @@ export interface LineResult {
   // refuses to store a report with such a line (the form blocks it first),
   // so stored reports never carry it; it guards direct engine callers.
   unassessed?: true;
+  // Set only when the recommended model is today's own newer version, below
+  // the rating the line asks for (`newerVersion` in select.ts).
+  newerVersion?: true;
 }
 export interface Totals {
   current: number;
@@ -409,6 +413,22 @@ export function runLine(line: WorkloadLine, data: EngineData): LineResult {
     )
     .map(best)
     .sort(byCost(line, data));
+  // No model that meets the requirement costs less than an older model we
+  // have not rated: its own newer version, if that is rated adequate or better
+  // and costs less, still beats changing nothing.
+  const upgrade =
+    runs[0].recommendedModelId === line.modelId
+      ? alone
+          .filter((r) => newerVersion(r.recommendedModelId, line, data))
+          .map(best)
+          .sort(byCost(line, data))
+          .find(
+            (r) =>
+              runs[0].optimisedCost - r.optimisedCost >
+              tolerance(runs[0].optimisedCost),
+          )
+      : undefined;
+  if (upgrade) runs.unshift(upgrade);
   const { raw, plan, ...chosen } = runs[0];
   const { savings, carry, paidOffBy } = settle(raw);
   // The chosen run costs no more than the current model's own run, and routing
@@ -426,7 +446,7 @@ export function runLine(line: WorkloadLine, data: EngineData): LineResult {
   );
   const costlier = LEVERS.filter((l) => raw[l] < 0);
   const options = runs
-    .filter((r) => pool.includes(r.recommendedModelId))
+    .filter((r) => r === upgrade || pool.includes(r.recommendedModelId))
     .slice(0, 3)
     .map((r) => ({
       modelId: r.recommendedModelId,
@@ -461,5 +481,6 @@ export function runLine(line: WorkloadLine, data: EngineData): LineResult {
       ),
     ],
     options,
+    ...(upgrade ? { newerVersion: true as const } : {}),
   };
 }

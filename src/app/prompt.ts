@@ -220,12 +220,12 @@ export const PROMPT_WORDS = {
     {
       label: "Evenly",
       hint: "The number is the total",
-      add: "The requests are split evenly between these models.",
+      add: "The requests are split evenly between these ___",
     },
     {
       label: "Each gets that many",
       hint: "The number is per model",
-      add: "Each of these models gets that many requests.",
+      add: "That many requests go to each of these ___",
     },
   ],
   still: "Still needed:",

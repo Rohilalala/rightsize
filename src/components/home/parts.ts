@@ -204,7 +204,7 @@ export function readReply(
 export type Ask =
   | { kind: "name"; id: string; name: UnclearName }
   | { kind: "part"; id: string; key: SpotKey }
-  | { kind: "split"; id: string; models: number };
+  | { kind: "split"; id: string; models: string[] };
 
 const SHARED =
   /\b(split|evenly|equally|each of|each one|respectively|per model|every model|half)\b|\d\s*%/iu;
@@ -214,7 +214,7 @@ const SHARED =
 // the rest. The provider comes with the model. Worked out from the text each
 // time, so an answer can raise or settle another question.
 export function toAsk(text: string, models: SpotModel[]): Ask[] {
-  const { found, unclear, names, count } = spot(text, models);
+  const { found, unclear, names, all } = spot(text, models);
   const open = SPOT_KEYS.filter(
     (k) =>
       !found[k] && k !== "provider" && !(k === "model" && names.length > 0),
@@ -232,8 +232,8 @@ export function toAsk(text: string, models: SpotModel[]): Ask[] {
       (name): Ask => ({ kind: "name", id: `name:${name.said}`, name }),
     ),
     ...needed,
-    ...(count > 1 && one && !several && !SHARED.test(text)
-      ? [{ kind: "split", id: "split", models: count } as const]
+    ...(all.length > 1 && one && !several && !SHARED.test(text)
+      ? [{ kind: "split", id: "split", models: all } as const]
       : []),
     ...parts.filter((a) => !needed.includes(a)),
   ];
@@ -274,6 +274,14 @@ export const withName = (text: string, said: string, name: string): string =>
   text.replaceAll(
     new RegExp(`(?<![\\p{L}\\d])${literal(said)}(?![\\p{L}\\d]|\\.\\d)`, "gu"),
     name,
+  );
+
+// The answer about shared requests, with the models counted and listed, so the
+// AI helper has none to work out: "… these 3 models: A, B and C."
+export const splitAnswer = (add: string, names: string[]): string =>
+  say(
+    add,
+    `${names.length} models: ${names.slice(0, -1).join(", ")} and ${names.at(-1)}.`,
   );
 
 // A reply to the question about shared requests.

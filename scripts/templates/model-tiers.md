@@ -18,6 +18,8 @@ A line's quality requirement decides which tiers the engine may recommend:
 
 A model that is not recommended for a task is never recommended for it, whatever the requirement.
 
+One exception to the table. An older model a visitor runs today has no tier. If no model that meets the requirement costs less, the engine may still suggest that model's own newer version (Claude Opus 4.8 to Claude Opus 5.6): the same family and provider, a later version number, list prices no higher, and rated A, B or C for the task. This rests on judgment: we assume a provider's newer version is not worse than the one it replaces. The report says that the newer version is rated below what the line asked for.
+
 ## How a model is placed
 
 Each task has one primary board, and a secondary source used only for models the primary board does not list:

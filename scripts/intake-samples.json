@@ -268,7 +268,7 @@
   {
     "name": "several-models-evenly",
     "note": "One workload on two named models with a stated even split: one line per model, half each, marked.",
-    "description": "Our support bot runs on GPT-5.5 and Claude Opus 5, about 40,000 requests a month. The requests are split evenly between these models.",
+    "description": "Our support bot runs on GPT-5.5 and Claude Opus 5, about 40,000 requests a month. The requests are split evenly between these 2 models: GPT-5.5 and Claude Opus 5.",
     "expect": {
       "lines": 2,
       "checks": [
@@ -288,7 +288,7 @@
   {
     "name": "several-models-each",
     "note": "The other answer to the same question: every model gets the whole number.",
-    "description": "Our support bot runs on GPT-5.5 and Claude Opus 5, about 40,000 requests a month. Each of these models gets that many requests.",
+    "description": "Our support bot runs on GPT-5.5 and Claude Opus 5, about 40,000 requests a month. That many requests go to each of these 2 models: GPT-5.5 and Claude Opus 5.",
     "expect": {
       "lines": 2,
       "checks": [
@@ -740,6 +740,80 @@
           "modelId": "claude-haiku-5-5",
           "requestsPerMonth": 600000,
           "canWait": true
+        }
+      ]
+    }
+  },
+  {
+    "name": "dictated-evenly",
+    "note": "A dictated description with slips and a leftover name (\"Soul\"), after the box's questions: the list it wrote is every model.",
+    "description": "At our company, we use multiple models: GPT 5.5, GPT-6.2 Sol, GPT 6.3, Astra, and Soul. We do about 6,000 requests a month. The provider is, of course, OpenAI. The task is usually debugging. Prompt size is about 5,000 tokens. Answer size is about 12,000 tokens. Quality is usually set to max, and repeated prompts are not all that much. The work can wait overnight. The requests are split evenly between these 3 models: GPT-5.5, GPT-6.2 Sol and GPT-6.3 Astra. A strong model below the very best is good enough.",
+    "expect": {
+      "lines": 3,
+      "checks": [
+        {
+          "task": "code",
+          "inputTokens": 5000,
+          "outputTokens": 12000,
+          "quality": "good_enough",
+          "canWait": true,
+          "modelId": "gpt-5.5",
+          "requestsPerMonth": 2000
+        },
+        {
+          "task": "code",
+          "inputTokens": 5000,
+          "outputTokens": 12000,
+          "quality": "good_enough",
+          "canWait": true,
+          "modelId": "gpt-6.2-sol",
+          "requestsPerMonth": 2000
+        },
+        {
+          "task": "code",
+          "inputTokens": 5000,
+          "outputTokens": 12000,
+          "quality": "good_enough",
+          "canWait": true,
+          "modelId": "gpt-6.3-astra",
+          "requestsPerMonth": 2000
+        }
+      ]
+    }
+  },
+  {
+    "name": "dictated-each",
+    "note": "A dictated description with slips and a leftover name (\"Soul\"), after the box's questions: the list it wrote is every model.",
+    "description": "At our company, we use multiple models: GPT 5.5, GPT-6.2 Sol, GPT 6.3, Astra, and Soul. We do about 6,000 requests a month. The provider is, of course, OpenAI. The task is usually debugging. Prompt size is about 5,000 tokens. Answer size is about 12,000 tokens. Quality is usually set to max, and repeated prompts are not all that much. The work can wait overnight. That many requests go to each of these 3 models: GPT-5.5, GPT-6.2 Sol and GPT-6.3 Astra. A strong model below the very best is good enough.",
+    "expect": {
+      "lines": 3,
+      "checks": [
+        {
+          "task": "code",
+          "inputTokens": 5000,
+          "outputTokens": 12000,
+          "quality": "good_enough",
+          "canWait": true,
+          "modelId": "gpt-5.5",
+          "requestsPerMonth": 6000
+        },
+        {
+          "task": "code",
+          "inputTokens": 5000,
+          "outputTokens": 12000,
+          "quality": "good_enough",
+          "canWait": true,
+          "modelId": "gpt-6.2-sol",
+          "requestsPerMonth": 6000
+        },
+        {
+          "task": "code",
+          "inputTokens": 5000,
+          "outputTokens": 12000,
+          "quality": "good_enough",
+          "canWait": true,
+          "modelId": "gpt-6.3-astra",
+          "requestsPerMonth": 6000
         }
       ]
     }

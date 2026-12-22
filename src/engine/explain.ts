@@ -186,6 +186,8 @@ export function reasonFor(
   if (r.recommendedModelId !== line.modelId) {
     const rec = modelOf(r.recommendedModelId, data).name;
     const tier = tierOf(r.recommendedModelId, line.task, data);
+    if (!pool.includes(r.recommendedModelId))
+      return `Switch from ${cur} to ${rec}, its newer version at a lower price. We rate ${rec} ${TIER_WORDS[tier ?? "none"]} for ${TASK_WORDS[line.task]}, below the ${accepts(line.quality)} this line asks for, but have not rated ${cur} at all; ${saved}.`;
     return `Switch from ${cur} to ${rec}, rated ${TIER_WORDS[tier ?? "none"]} for ${TASK_WORDS[line.task]}, which meets the requirement; ${saved}.`;
   }
   const need = `${accepts(line.quality)} for ${TASK_WORDS[line.task]}`;

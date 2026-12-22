@@ -136,7 +136,7 @@ describe("intake samples", () => {
       ...Object.values(parts).flatMap((p) => p.options),
       ...splitOptions,
     ])
-      expect(all).toContain(o.add);
+      expect(all).toContain(o.add.replace(/___$/, ""));
   });
 
   it("checker: the recorded support-bot output passes its sample, a wrong count fails", () => {

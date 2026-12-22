@@ -570,7 +570,7 @@ test("unclear model names are asked about one by one, then how they share the re
   await expect
     .poll(() => sent)
     .toEqual([
-      "A support bot on gpt 5.5, GPT-6.2 Sol and Claude Opus 4.8, 5,000 requests a month. The requests are split evenly between these models.",
+      "A support bot on gpt 5.5, GPT-6.2 Sol and Claude Opus 4.8, 5,000 requests a month. The requests are split evenly between these 3 models: GPT-5.5, GPT-6.2 Sol and Claude Opus 4.8.",
     ]);
 });
 

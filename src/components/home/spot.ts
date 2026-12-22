@@ -30,7 +30,7 @@ export interface Spotted {
   unclear: SpotKey[];
   // Model names that could be more than one of ours, or none.
   names: UnclearName[];
-  count: number; // models named clearly
+  all: string[]; // every model named clearly
   task: TaskType; // for the size of a "long" prompt; chat when none is found
 }
 
@@ -248,7 +248,7 @@ export function spot(text: string, all: SpotModel[]): Spotted {
     found,
     unclear,
     names,
-    count: hits.length,
+    all: hits.map((m) => m.name),
     task: tasks[0]?.task ?? "chat",
   };
 }

@@ -9,6 +9,7 @@ import {
   readName,
   readReply,
   readSplit,
+  splitAnswer,
   toAsk,
   withAnswer,
   withName,
@@ -178,8 +179,18 @@ test("two models and one number of requests: asked how they share it, unless the
     toAsk(text, models).some((a) => a.kind === "split");
   const two = "A support bot on GPT-5.5 and Claude Opus 5, 5,000 a month";
   expect(split(two)).toBe(true);
-  for (const o of PROMPT_WORDS.splitOptions)
-    expect(split(`${two}. ${o.add}`)).toBe(false);
+  const models2 = ["GPT-5.5", "Claude Opus 5"];
+  const said = PROMPT_WORDS.splitOptions.map((o) =>
+    splitAnswer(o.add, models2),
+  );
+  expect(said).toEqual([
+    "The requests are split evenly between these 2 models: GPT-5.5 and Claude Opus 5.",
+    "That many requests go to each of these 2 models: GPT-5.5 and Claude Opus 5.",
+  ]);
+  for (const s of said) expect(split(`${two}. ${s}`), s).toBe(false);
+  expect(splitAnswer("these ___", ["A", "B", "C"])).toBe(
+    "these 3 models: A, B and C.",
+  );
   for (const text of [
     "A support bot on GPT-5.5, 5,000 a month",
     `${two}, split evenly`,

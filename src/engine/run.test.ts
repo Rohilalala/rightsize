@@ -1,11 +1,17 @@
-import { expect, test } from "vitest";
+import { describe, expect, it, test } from "vitest";
 import { engineData } from "@/data";
 import type { EngineData, ModelPrice, Tier, TierEntry } from "@/data/types";
 import { costOf } from "@/engine/cost";
 import { TRADE_OFF } from "@/engine/explain";
 import { fixtureData } from "@/engine/fixture";
 import { runLine } from "@/engine/run";
-import { TASKS, type WorkloadLine } from "@/schema/workload";
+import {
+  QUALITIES,
+  type QualityReq,
+  TASKS,
+  type TaskType,
+  type WorkloadLine,
+} from "@/schema/workload";
 
 const base = {
   id: "l",
@@ -1503,4 +1509,61 @@ test("real data: of two versions at the same price and rating, the newer one is 
     engineData,
   );
   expect(r.recommendedModelId).toBe("claude-sonnet-5-6");
+});
+
+describe("an older model's own newer version (real data)", () => {
+  const on = (modelId: string, quality: QualityReq, task: TaskType = "code") =>
+    runLine(
+      {
+        id: "a",
+        label: "",
+        modelId,
+        requestsPerMonth: 12_000,
+        task,
+        quality,
+        inputTokens: 8_000,
+        outputTokens: 1_000,
+        cachedPrefixShare: 0,
+        batchableShare: 0,
+        usesCaching: false,
+        usesBatch: false,
+      },
+      engineData,
+    );
+
+  it("is suggested when nothing that meets the requirement costs less", () => {
+    const r = on("claude-opus-4-8", "frontier");
+    expect(r.recommendedModelId).toBe("claude-opus-5-6");
+    expect(r.newerVersion).toBe(true);
+    // 12,000 × (8,000 × $5 + 1,000 × $25) and the same at $4 and $20.
+    expect(r.currentCost).toBeCloseTo(780, 6);
+    expect(r.optimisedCost).toBeCloseTo(624, 6);
+    expect(r.options[0]?.modelId).toBe("claude-opus-5-6");
+    expect(r.reason).toBe(
+      "Switch from Claude Opus 4.8 to Claude Opus 5.6, its newer version at a lower price. We rate Claude Opus 5.6 adequate for code generation, below the top tier this line asks for, but have not rated Claude Opus 4.8 at all; with the model switch, this line costs 20% less.",
+    );
+  });
+
+  it("gives way to a cheaper model that meets the requirement", () => {
+    const r = on("claude-opus-4-8", "good_enough");
+    expect(r.newerVersion).toBeUndefined();
+    expect(r.optimisedCost).toBeLessThan(624);
+  });
+
+  it("never applies to a rated model, a dearer version, or another family", () => {
+    for (const m of engineData.snapshot.models)
+      for (const task of TASKS)
+        for (const quality of QUALITIES) {
+          const r = on(m.id, quality, task);
+          if (!r.newerVersion) continue;
+          const to = engineData.snapshot.models.find(
+            (x) => x.id === r.recommendedModelId,
+          );
+          expect(["legacy", "other"], m.id).toContain(m.role);
+          expect(to?.provider, m.id).toBe(m.provider);
+          expect(to?.inputPerM, m.id).toBeLessThanOrEqual(m.inputPerM);
+          expect(to?.outputPerM, m.id).toBeLessThanOrEqual(m.outputPerM);
+          expect(r.optimisedCost, m.id).toBeLessThan(r.currentCost);
+        }
+  });
 });

@@ -19,7 +19,9 @@ export function familyOf(name: string): string {
   return "Others";
 }
 
-const version = (name: string) => Number(/\d+(?:\.\d+)?/.exec(name)?.[0] ?? 0);
+// The first number in a name: "Claude Opus 4.8" is 4.8.
+export const version = (name: string) =>
+  Number(/\d+(?:\.\d+)?/.exec(name)?.[0] ?? 0);
 
 // Models by family, in the order the families come, each newest first.
 export function byFamily<T extends { name: string }>(

@@ -18,6 +18,7 @@ import {
   readName,
   readReply,
   readSplit,
+  splitAnswer,
   toAsk,
   withAnswer,
   withName,
@@ -144,7 +145,7 @@ export function FollowUp(props: {
   } {
     if (a.kind === "split")
       return {
-        ask: w.splitAsk.replace(BLANK, String(a.models)),
+        ask: w.splitAsk.replace(BLANK, String(a.models.length)),
         why: w.splitWhy,
         retry: w.splitRetry,
       };
@@ -198,7 +199,11 @@ export function FollowUp(props: {
   }
   function write(sentence: string, shown: string) {
     if (ask?.kind === "split")
-      return settle(addSentence(text, sentence), shown, shown.toLowerCase());
+      return settle(
+        addSentence(text, splitAnswer(sentence, ask.models)),
+        shown,
+        shown.toLowerCase(),
+      );
     if (ask?.kind !== "part") return;
     const several = spot(text, models).found.task?.includes("+");
     const base =

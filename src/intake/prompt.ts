@@ -188,7 +188,7 @@ requestsPerMonth is the number of requests in a 30-day month, as a whole number.
 - A range: use its midpoint ("2,000 to 4,000" → 3000), then convert the period.
 - Stated figures may be multiplied: a number of chats by the stated messages in each, or a number of users by the stated requests each one makes.
 - One total given for several workloads with no stated split: requestsPerMonth is null for each of them. Never split a total by guess, and never give the same total to two lines. The same holds for one workload on several models.
-- A stated split is arithmetic, not a guess: "split evenly between these models" divides the total by the number of models (round to a whole number); "70% on one, 30% on the other" takes those shares; "each of these models gets that many requests" gives every line the whole number.
+- A stated split is arithmetic, not a guess: "split evenly between these 3 models: …" divides the total by that number (round to a whole number); "70% on one, 30% on the other" takes those shares; "that many requests go to each of these 3 models: …" gives every line the whole number. A list like these names every model: one line for each, none for any other name in the text.
 - Per hour, minute or second: null, because the hours of use are not stated.
 - Vague amounts are not numbers: "a few thousand", "lots", "millions" → null.
 

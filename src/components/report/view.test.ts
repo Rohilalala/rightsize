@@ -138,6 +138,20 @@ test("verdict: the routing exception only when a line that routes asks for more 
   );
 });
 
+test("verdict: an older model moving to its own newer version is said", () => {
+  const savings = graded("F", 9, false, 1589.48);
+  const upgraded = (r: EngineResult): EngineResult => ({
+    ...r,
+    lines: r.lines.map((l, i) => (i === 0 ? { ...l, newerVersion: true } : l)),
+  });
+  expect(verdict(upgraded(routedOn(savings, [])), mixedWorkload)).toBe(
+    `About 91% of this spend can go ${SHORT.slice(0, -1)}, apart from an older model moving to its own newer version.`,
+  );
+  expect(verdict(upgraded(routedOn(savings, [1])), mixedWorkload)).toBe(
+    `About 91% of this spend can go ${SHORT.slice(0, -1)}, apart from an older model moving to its own newer version and easy requests that routing sends to a cheaper one.`,
+  );
+});
+
 test("verdict: a rounded 0% with money still left says under 1%", () => {
   const v = (r: EngineResult) => verdict(routedOn(r, []), mixedWorkload);
   expect(v(graded("A", 100, true, 60))).toBe(
@@ -160,7 +174,13 @@ test("verdict: a rounded 0% with money still left says under 1%", () => {
 // Each branch counts the lines it checked and must check some, so none can
 // pass by never running.
 test("verdict: the engine moves no request below the line's quality but as the sentence says", () => {
-  const seen = { switched: 0, frontier: 0, routed: 0, routedGoodEnough: 0 };
+  const seen = {
+    switched: 0,
+    frontier: 0,
+    routed: 0,
+    routedGoodEnough: 0,
+    newer: 0,
+  };
   for (const m of engineData.snapshot.models)
     for (const task of TASKS)
       for (const quality of QUALITIES) {
@@ -176,8 +196,12 @@ test("verdict: the engine moves no request below the line's quality but as the s
         // the line's quality.
         if (r.recommendedModelId !== m.id) {
           seen.switched++;
-          expect(candidates(input, engineData)).toContain(r.recommendedModelId);
-        }
+          const meets = candidates(input, engineData).includes(
+            r.recommendedModelId,
+          );
+          if (r.newerVersion) seen.newer++;
+          expect(meets, `${m.id} ${task} ${quality}`).toBe(!r.newerVersion);
+        } else expect(r.newerVersion).toBeUndefined();
         if (quality === "frontier") {
           seen.frontier++;
           expect(r.routedModelId).toBeNull();

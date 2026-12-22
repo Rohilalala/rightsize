@@ -4,6 +4,7 @@ import {
   type ModelPrice,
   type Tier,
 } from "@/data/types";
+import { familyOf, version } from "@/schema/family";
 import { overLimit } from "@/schema/fit";
 import type { QualityReq, TaskType, WorkloadLine } from "@/schema/workload";
 
@@ -60,6 +61,28 @@ export function candidates(line: WorkloadLine, data: EngineData): string[] {
   return data.snapshot.models
     .filter((m) => meetsTier(m, line, data) && takes(m, line))
     .map((m) => m.id);
+}
+
+// Whether `id` is the newer version of the model a line runs today ("Claude
+// Opus 4.8" → "Claude Opus 5.6"): the same family, a rated model, at list
+// prices no higher. Only for a model we have not rated: a rated one is
+// compared by its tiers.
+export function newerVersion(
+  id: string,
+  line: WorkloadLine,
+  data: EngineData,
+): boolean {
+  const cur = modelOf(line.modelId, data);
+  const m = modelOf(id, data);
+  return (
+    inputOnly(cur) &&
+    !inputOnly(m) &&
+    m.provider === cur.provider &&
+    familyOf(m.name) === familyOf(cur.name) &&
+    version(m.name) > version(cur.name) &&
+    m.inputPerM <= cur.inputPerM &&
+    m.outputPerM <= cur.outputPerM
+  );
 }
 
 // Lowest cost first. Ties go to the current model, then its provider, then the
