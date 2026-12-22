@@ -4,6 +4,7 @@ import { DEMO_LINES, sampleSentence } from "@/app/demo";
 import { PROMPT_WORDS } from "@/app/prompt";
 import { modelChoices } from "@/components/form/draft";
 import { snapshot } from "@/data/snapshots/2026-12-22";
+import { withName } from "./parts";
 import {
   addSentence,
   BLANK,
@@ -289,4 +290,54 @@ test("a sentence is added after a closed one", () => {
     "a support bot. It can wait.",
   );
   expect(addSentence("A bot.", "It can wait.")).toBe("A bot. It can wait.");
+});
+
+// A pasted table is mostly blank space; the patterns once took seconds on it.
+test.each([
+  "5",
+  "prompts",
+  "tokens",
+])("%s followed by a long run of blank space is read at once", (word) => {
+  for (const gap of [" ", "\t", "\n "]) {
+    const text = `${word}${gap.repeat(20_000)}x`;
+    const start = performance.now();
+    spot(text, models);
+    expect(performance.now() - start, JSON.stringify(gap)).toBeLessThan(100);
+  }
+});
+
+test("runs of blank space do not change what is found", () => {
+  expect(
+    found(
+      "1,500   tokens\tin and\n\n\n400 tokens out,  100,000 \t requests a month",
+    ),
+  ).toMatchObject({
+    input: "1,500 tokens",
+    output: "400 tokens",
+    requests: "100,000 a month",
+  });
+});
+
+test("an answer added after a full-length description is still read", () => {
+  const long = `${"word ".repeat(399)}words. The model is GPT-6.3 Astra.`;
+  expect(long.length).toBeGreaterThan(2000);
+  expect(found(long).model).toBe("GPT-6.3 Astra");
+});
+
+// The chat replaces the name in the visitor's own text, so it must find it.
+test("a name typed with a run of blank space can still be replaced", () => {
+  const text = "We use GPT \t  6.2 for support.";
+  const said = spot(text, models).names[0]?.said ?? "";
+  expect(withName(text, said, "GPT-6.2 Sol")).toBe(
+    "We use GPT-6.2 Sol for support.",
+  );
+});
+
+test.each([
+  " / ",
+  "\t",
+])("a header row's size word takes no number from the row below (%j)", (gap) => {
+  const table = `${["Model", "Requests", "Input", "Output"].join(gap)}\n${["GPT-6.2 Sol", "40,000", "1,500", "400"].join(gap === "\t" ? gap : " ")}`;
+  expect(found(table).output).toBeUndefined();
+  expect(found(table).input).toBeUndefined();
 });

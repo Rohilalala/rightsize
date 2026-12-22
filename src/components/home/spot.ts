@@ -3,6 +3,7 @@
 // reads the text itself afterwards and nothing found here is sent or used.
 // Its imports are leaves, so it costs the page little.
 import { retired } from "@/data/retired";
+import { MAX_DESCRIPTION } from "@/intake/shared";
 import { vagueQuality } from "@/schema/quality";
 import type { TaskType } from "@/schema/workload";
 import { readNames, type UnclearName } from "./names";
@@ -181,14 +182,18 @@ const unit = (u: string | undefined) =>
       ? u.toLowerCase()
       : ` ${u.toLowerCase()}`;
 
+// Between a size word and its number: never a line break, or a table's header
+// row takes a number from the row below.
+const GAP = String.raw`[ \t]*`;
+
 // "1,500 tokens in", "6k-token prompts", "prompts are about 12,000 tokens",
 // "long prompts".
 function size(text: string, words: string, side: "in" | "out") {
   const end = String.raw`(?=\s*(?:[,/;&+.)]|and\b|\d|$))`;
   const patterns = [
-    String.raw`${NUM}\s*-?\s*(tokens?|words?)?\s*(?:of |per )?(?:${words}\b|${side}(?:put)?${end})`,
-    String.raw`\b${words}\b[^.;\n\d]{0,40}?${NUM}\s*-?\s*(tokens?|words?)`,
-    String.raw`\b${words}\b\s*(?:tokens?)?\s*(?:is|are|of|:|=|~|about|around|averages?)?\s*(?:about |around |~)?${NUM}(?!\s*(?:requests?|calls?|chats?|a |per ))(tokens?|words?)?`,
+    String.raw`${NUM}${GAP}-?${GAP}(tokens?|words?)?${GAP}(?:of |per )?(?:${words}\b|${side}(?:put)?${end})`,
+    String.raw`\b${words}\b[^.;\n\d]{0,40}?${NUM}${GAP}-?${GAP}(tokens?|words?)`,
+    String.raw`\b${words}\b${GAP}(?:tokens?)?${GAP}(?:is|are|of|:|=|~|about|around|averages?)?${GAP}(?:about |around |~)?${NUM}(?!\s*(?:requests?|calls?|chats?|a |per ))(tokens?|words?)?`,
   ];
   for (const p of patterns)
     for (const m of text.matchAll(re(p)))
@@ -206,7 +211,34 @@ const first = (text: string, list: [RegExp, string, TaskType?][]) =>
     .filter((h) => h.at >= 0)
     .sort((a, b) => a.at - b.at);
 
-export function spot(text: string, all: SpotModel[]): Spotted {
+// The box has no length limit while typing, and follow-up answers are added
+// after the visitor's own words, so a little more than can be sent is read.
+const MAX_READ = MAX_DESCRIPTION + 1000;
+
+// Adjacent `\s*` in the patterns can split one run of blank space many ways,
+// which takes seconds on a pasted table. Single newlines stay: patterns stop
+// there.
+const squeeze = (text: string) =>
+  text
+    .replace(/[^\S\n]+/g, " ")
+    .replace(/\n[ \n]*\n/g, "\n")
+    .slice(0, MAX_READ);
+
+// A name is handed back spelled as the visitor typed it, blank runs included:
+// callers look for it in their own text (withName in parts.ts).
+function asTyped(said: string, typed: string): string {
+  const words = said
+    .split(/\s+/)
+    .map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const found = new RegExp(
+    `(?<![\\p{L}\\d])${words.join("\\s+")}(?![\\p{L}\\d]|\\.\\d)`,
+    "u",
+  ).exec(typed);
+  return found?.[0] ?? said;
+}
+
+export function spot(typed: string, all: SpotModel[]): Spotted {
+  const text = squeeze(typed);
   const { hits, unclear: names, rest } = readNames(text, all, retired);
   const plain = rest.replaceAll(BLANK, " ");
   const providers = [
@@ -247,7 +279,7 @@ export function spot(text: string, all: SpotModel[]): Spotted {
   return {
     found,
     unclear,
-    names,
+    names: names.map((n) => ({ ...n, said: asTyped(n.said, typed) })),
     all: hits.map((m) => m.name),
     task: tasks[0]?.task ?? "chat",
   };
