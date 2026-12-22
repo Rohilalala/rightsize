@@ -22,3 +22,11 @@ export function formatUsd(n: number): string {
   if (abs < 0.005) return "<$0.01";
   return (abs < 99.995 ? cents : dollars).format(n);
 }
+
+// A share of 0 to 1 as a whole percentage, never reading as nothing or as all
+// of it when it is neither.
+export function percentOf(share: number): string {
+  const rounded = Math.round(share * 100);
+  if (rounded === 0) return "under 1%";
+  return rounded === 100 && share < 1 ? "over 99%" : `${rounded}%`;
+}

@@ -20,7 +20,7 @@ export function OptionsTable(props: {
         Top model options, cheapest first
       </caption>
       <thead>
-        <tr className="whitespace-nowrap border-b border-hairline text-[15px] text-muted">
+        <tr className="border-b border-hairline text-[15px] text-muted">
           <th scope="col" className="py-2 pr-3 text-left font-medium">
             Model
           </th>
@@ -28,7 +28,7 @@ export function OptionsTable(props: {
             Tier
           </th>
           <th scope="col" className="py-2 text-right font-medium">
-            Monthly cost
+            Monthly cost, with all changes
           </th>
         </tr>
       </thead>

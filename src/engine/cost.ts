@@ -110,9 +110,21 @@ const cachesBatched = (m: ModelPrice, stance: Stance) =>
   m.caching.withBatch !== undefined &&
   m.caching.withBatch !== "separate";
 
+// Requests a month that keep `m`'s cache warm: its share's real-time ones, and
+// today its batched ones too where they get cache prices.
+export function sharingRequests(
+  m: ModelPrice,
+  line: WorkloadLine,
+  share: number,
+  opts: CostOptions,
+  stance: Stance,
+): number {
+  const b = cachesBatched(m, stance) ? 0 : batchedShare(m, line, opts);
+  return line.requestsPerMonth * share * (1 - b);
+}
+
 // Hit rate `m`'s cache sees for its share of the line. Today, an unpublished
-// lifetime counts every request as a hit and batched requests share the
-// cache where they get cache prices.
+// lifetime counts every request as a hit.
 export function hitRate(
   m: ModelPrice,
   line: WorkloadLine,
@@ -121,8 +133,7 @@ export function hitRate(
   stance: Stance,
 ): number {
   if (stance === "today" && m.caching.ttlAssumed) return 1;
-  const b = cachesBatched(m, stance) ? 0 : batchedShare(m, line, opts);
-  const cached = line.requestsPerMonth * share * (1 - b);
+  const cached = sharingRequests(m, line, share, opts, stance);
   return cacheHitRate(cached, m.caching.ttlSeconds ?? 0);
 }
 

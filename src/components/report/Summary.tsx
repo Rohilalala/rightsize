@@ -44,6 +44,8 @@ function LeverTile(props: {
   lever: Lever;
   saving: number;
   cut: ReturnType<typeof leverCut>;
+  // The switch is recommended though its own step changes no cost.
+  usedLater?: boolean;
 }) {
   const { lever, saving, cut } = props;
   // Sized to the tile like the headline figures, so a long saving fits a
@@ -86,7 +88,11 @@ function LeverTile(props: {
 
       <p className="mt-2 text-xs text-muted">
         {cut === null ? (
-          "Nothing left to gain"
+          props.usedLater ? (
+            "Saves nothing by itself; a later step uses it."
+          ) : (
+            "Nothing left to gain"
+          )
         ) : cut.kind === "costs-more" ? (
           "This step costs more here; later steps pay it back."
         ) : (
@@ -160,6 +166,12 @@ export function Summary(props: {
                 lever={lever}
                 saving={totals.savings[lever]}
                 cut={leverCut(result, lever)}
+                usedLater={
+                  lever === "downgrade" &&
+                  result.lines.some(
+                    (l) => l.recommendedModelId !== l.currentModelId,
+                  )
+                }
               />,
               false,
               lever,

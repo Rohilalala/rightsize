@@ -70,7 +70,7 @@ test("frontier requirement keeps the model", () => {
   expect(r.recommendedModelId).toBe("big");
   expect(r.savings.downgrade).toBe(0);
   expect(r.reason).toBe(
-    "Keep Big: it is the cheapest model rated top tier for classification or extraction; no other lever shows a saving at the cautious prices used for changes.",
+    "Keep Big: no model rated top tier for classification or extraction costs less; no other lever shows a saving at the cautious prices used for changes.",
   );
 });
 
@@ -1105,7 +1105,7 @@ test("caching is weighed before batch, since batched requests lose the cache", (
   expect(a.savings.batch).toBe(0);
   expect(a.savings.caching).toBeCloseTo(20_995.2, 1);
   expect(a.reason).toBe(
-    "Keep Big: it is the cheapest model rated top tier for classification or extraction; with caching, this line costs 79% less.",
+    "Keep Big: no model rated top tier for classification or extraction costs less; with caching, this line costs 79% less.",
   );
   const b = runLine({ ...cacheLine, batchableShare: 0.5 }, fixtureData);
   expect(b.optimisedCost).toBeCloseTo(5_702.4, 1);
@@ -1789,4 +1789,72 @@ test("real data: cache hits inside a Gemini 3 Flash Preview batch are not halved
     "gemini-3-flash-preview",
     "gemini-3.1-pro-preview",
   ]);
+});
+
+// Both batched and real-time requests share Sonnet 5.5's cache today, so all
+// 10,000 count: 1 − e^−(10,000 ÷ 2,592,000 × 300) = 68.57%. A request is
+// (2,000 × $2 + 8,000 × (0.6857 × $0.10 + 0.3143 × $2.50) + 500 × $10) / 1M
+// = $0.015834; half are batched at half price: $118.76.
+test("real data: the printed hit rate comes from the requests shown", () => {
+  const r = runLine(
+    {
+      ...base,
+      modelId: "claude-sonnet-5-5",
+      task: "code",
+      requestsPerMonth: 10_000,
+      inputTokens: 10_000,
+      outputTokens: 500,
+      cachedPrefixShare: 0.8,
+      batchableShare: 0.5,
+      usesCaching: true,
+      usesBatch: true,
+    },
+    engineData,
+  );
+  const today = r.math[0].inputs;
+  expect(today["claude-sonnet-5-5.requestsSharingCache"]).toBe(10_000);
+  expect(today["claude-sonnet-5-5.cacheHitRate"]).toBeCloseTo(0.6857, 4);
+  expect(r.currentCost).toBeCloseTo(118.76, 2);
+});
+
+test("a saving of nearly everything, or nearly nothing, never reads as 100% or 0%", () => {
+  const reason = (bigPrice: number, smallPrice: number) =>
+    runLine(
+      { ...base, quality: "cheapest" },
+      {
+        ...fixtureData,
+        snapshot: {
+          id: "two",
+          models: [
+            model("big", { inputPerM: bigPrice, outputPerM: bigPrice }),
+            model("small", { inputPerM: smallPrice, outputPerM: smallPrice }),
+          ],
+        },
+      },
+    ).reason;
+  expect(reason(1_000, 1)).toContain("this line costs over 99% less");
+  expect(reason(1, 0.999)).toContain("this line costs under 1% less");
+});
+
+test("caching switched on where writes cost more than they save: today stays at list, with a warning", () => {
+  // Big: writes $12.50 against $10 input; 100 requests a month and a 300 s
+  // lifetime almost never hit.
+  const note =
+    "At this volume prompt caching on Big may cost more than it saves. Check your cache hit rate.";
+  const line: WorkloadLine = {
+    ...base,
+    requestsPerMonth: 100,
+    cachedPrefixShare: 0.9,
+    usesCaching: true,
+  };
+  const r = runLine(line, fixtureData);
+  // List: 100 × (1,000 × $10 + 200 × $30) / 1M = $1.60.
+  expect(r.currentCost).toBeCloseTo(1.6, 6);
+  expect(r.notes).toContain(note);
+  expect(
+    runLine({ ...line, usesCaching: false }, fixtureData).notes,
+  ).not.toContain(note);
+  expect(
+    runLine({ ...line, requestsPerMonth: 100_000 }, fixtureData).notes,
+  ).not.toContain(note);
 });

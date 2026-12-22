@@ -838,3 +838,38 @@ test("a kept model that is ending is named in place of 'nothing to change'", () 
   expect(block("efficient")).not.toContain("needs changing");
   expect(block("nearly")).toContain("Nearly efficient, and a change is coming");
 });
+
+test("verdict and tiles: nearly all reads 'over 99%', and a switch used by a later step says so", () => {
+  const all = graded("F", 0, false, 400);
+  const paid = { ...all, totals: { ...all.totals, optimised: 1 } };
+  expect(verdict(routedOn(paid, []), mixedWorkload)).toContain(
+    "Over 99% of this spend can go",
+  );
+  // The model switch moves a line but cuts nothing at its own step.
+  const [first] = mixed.lines;
+  const flat: EngineResult = {
+    ...mixed,
+    totals: {
+      ...mixed.totals,
+      savings: { ...mixed.totals.savings, downgrade: 0 },
+    },
+    lines: [
+      {
+        ...first,
+        currentModelId: "gpt-4o",
+        recommendedModelId: "gpt-6-luna",
+        savings: { ...first.savings, downgrade: 0 },
+        costEntering: { ...first.costEntering, downgrade: 0 },
+        math: [],
+      },
+    ],
+  };
+  const text = renderToStaticMarkup(
+    createElement(Summary, {
+      result: flat,
+      workload: mixedWorkload,
+      idPrefix: "p",
+    }),
+  );
+  expect(text).toContain("Saves nothing by itself; a later step uses it.");
+});

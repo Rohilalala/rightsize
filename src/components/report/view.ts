@@ -8,6 +8,7 @@ import {
   PROMINENT_SAVINGS_ABOVE,
   type Totals,
 } from "@/engine";
+import { percentOf } from "@/schema/figures";
 import type { Workload, WorkloadLine } from "@/schema/workload";
 import { formatUsd, isZeroUsd } from "./format";
 
@@ -70,10 +71,14 @@ export function changeComing(result: EngineResult): string | null {
 export function verdict(result: EngineResult, workload: Workload): string {
   const { grade, totals } = result;
   const cut = 100 - grade.score;
+  // The score is rounded: never claim nothing, or all of it, when some is left
+  // or some is still paid.
   const pct =
     cut === 0 && !isZeroUsd(totals.monthlySavings)
       ? "under 1%"
-      : `about ${cut}%`;
+      : cut === 100 && !isZeroUsd(totals.optimised)
+        ? "over 99%"
+        : `about ${cut}%`;
   const left = formatUsd(totals.monthlySavings);
   const coming = changeComing(result);
   switch (standing(result)) {
@@ -265,14 +270,6 @@ export type LeverCut =
   | { kind: "cut"; share: number; pct: string; paysForEarlier: boolean }
   | { kind: "costs-more" }
   | null;
-const percentOf = (share: number) => {
-  const rounded = Math.round(share * 100);
-  return rounded === 0
-    ? "under 1%"
-    : rounded === 100 && share < 1
-      ? "over 99%"
-      : `${rounded}%`;
-};
 export function leverCut(result: EngineResult, lever: Lever): LeverCut {
   const saving = result.totals.savings[lever];
   const steps = result.lines.map((l) => {
