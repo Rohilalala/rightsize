@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { flushSync } from "react-dom";
 import { createReport } from "@/app/actions";
-import type { DraftWorkload, Workload } from "@/schema/workload";
+import type { DraftLine, DraftWorkload, Workload } from "@/schema/workload";
 import { clearUnknownModels, emptyLine, type ModelChoice } from "./draft";
 import { useFill } from "./fill";
 import { filledMessage, mergeLines } from "./merge";
@@ -28,6 +28,9 @@ export function Calculator({ models }: { models: ModelChoice[] }) {
   );
   // Said once above the rows, after the helper filled them.
   const [filled, setFilled] = useState("");
+  // The lines the helper added, in memory only: a new answer replaces those
+  // the visitor has not changed.
+  const helped = useRef<DraftLine[]>([]);
   // What storage holds now; null until it has been read.
   const saved = useRef<DraftWorkload | null>(null);
 
@@ -67,18 +70,12 @@ export function Calculator({ models }: { models: ModelChoice[] }) {
   useEffect(() => {
     fill.current = (lines) => {
       if (draft === null) return;
-      const merged = mergeLines(draft, lines, models);
-      const before = new Set(draft.lines.map((l) => l.id));
+      const merged = mergeLines(draft, lines, models, helped.current);
+      helped.current = merged.added;
       flushSync(() => {
-        setFilledIds(
-          new Set(
-            merged.draft.lines
-              .filter((l) => !before.has(l.id))
-              .map((l) => l.id),
-          ),
-        );
+        setFilledIds(new Set(merged.added.map((l) => l.id)));
         change(merged.draft);
-        setFilled(filledMessage(lines.length, merged.leftOut));
+        setFilled(filledMessage(merged));
       });
       const message = document.getElementById("form-filled");
       message?.focus({ preventScroll: true });

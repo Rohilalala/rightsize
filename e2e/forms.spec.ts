@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { Page } from "@playwright/test";
 import {
   expect,
@@ -9,6 +10,22 @@ import {
 } from "./fixtures";
 
 const GRADE = "Grade my LLM bill";
+// A line as /api/intake answers, with a new id each time and nothing assumed.
+const helped = (label: string) => ({
+  id: randomUUID(),
+  label,
+  modelId: "gpt-6.3-astra",
+  requestsPerMonth: 40_000,
+  task: "chat",
+  quality: "good_enough",
+  inputTokens: 1_500,
+  outputTokens: 400,
+  cachedPrefixShare: 0,
+  batchableShare: 0,
+  usesCaching: false,
+  usesBatch: false,
+  inferred: [],
+});
 // Says everything, so no question follows.
 const FULL =
   "Support bot on GPT-6.3 Astra, 40,000 requests a month, 1,500 tokens in and 400 tokens out, the same system prompt every time, good enough quality, replies in real time.";
@@ -96,3 +113,25 @@ for (const [name, description] of [
     await expect(page.getByRole("button", { name: GRADE })).toBeEnabled();
     await expect(page.getByRole("button", { name: "Reading…" })).toHaveCount(0);
   });
+
+test("sending the same description twice does not add the lines again", async ({
+  page,
+}) => {
+  await page.route("**/api/intake", (route) =>
+    route.fulfill({
+      json: {
+        ok: true,
+        lines: [helped("Bot"), helped("Tagger")],
+      },
+    }),
+  );
+  await openForm(page);
+  for (const _ of [1, 2]) {
+    await promptBox(page).fill(FULL);
+    await page.getByRole("button", { name: GRADE }).click();
+    await expect(
+      page.getByText("Found 2 lines.", { exact: true }),
+    ).toBeFocused();
+  }
+  await expect(page.getByRole("region", { name: /^Line \d$/ })).toHaveCount(2);
+});
