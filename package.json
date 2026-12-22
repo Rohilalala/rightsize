@@ -14,7 +14,7 @@
     "gen:docs": "vitest run scripts/gen-docs.test.ts -u",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "eval:intake": "RUN_INTAKE_EVAL=1 vitest run scripts/eval-intake.test.ts"
+    "eval:intake": "RUN_INTAKE_EVAL=1 vitest run scripts/eval-intake.test.ts --disableConsoleIntercept"
   },
   "dependencies": {
     "@ai-sdk/openai": "^4.0.142",
