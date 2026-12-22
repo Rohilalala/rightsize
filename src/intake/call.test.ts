@@ -14,7 +14,7 @@ import {
   TypeValidationError,
 } from "ai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { snapshot } from "@/data/snapshots/2026-12-20";
+import { snapshot } from "@/data/snapshots/2026-12-22";
 import text from "./fixtures/descriptions.json";
 import supportBot from "./fixtures/support-bot.json";
 import { buildPrompt, catalogueFor } from "./prompt";

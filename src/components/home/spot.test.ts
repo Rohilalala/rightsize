@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { DEMO_LINES, sampleSentence } from "@/app/demo";
 import { PROMPT_WORDS } from "@/app/prompt";
 import { modelChoices } from "@/components/form/draft";
-import { snapshot } from "@/data/snapshots/2026-12-20";
+import { snapshot } from "@/data/snapshots/2026-12-22";
 import { BLANK, NEEDED, SPOT_KEYS, spot } from "./spot";
 
 const models = modelChoices(snapshot);

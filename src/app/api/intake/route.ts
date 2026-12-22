@@ -1,4 +1,4 @@
-import { snapshot } from "@/data/snapshots/2026-12-20";
+import { snapshot } from "@/data/snapshots/2026-12-22";
 import { callIntake, classifyIntakeError, intakeConfig } from "@/intake/call";
 import { type IntakeResponse, respond } from "@/intake/respond";
 import { checkIntakeAll, checkLimit, clientIp } from "@/server/ratelimit";

@@ -701,9 +701,11 @@ test("real data: Qwen3.5 9B, with a 262,144-token window, is not chosen for 301,
     ["claude-sonnet-5-5", expect.closeTo(5_065, 6)],
   ]);
   const good = runLine({ ...line, quality: "good_enough" }, engineData);
-  expect(good.recommendedModelId).toBe("gemini-helium");
+  // Helium is adequate, not strong, for summaries since the 2026-12-22
+  // ratings, and every strong model costs more: today's model stays.
+  expect(good.recommendedModelId).toBe("claude-sonnet-5-5");
   expect(good.routedModelId).toBe("gemini-3.5-flash-lite");
-  expect(good.optimisedCost).toBeCloseTo(3_845, 6);
+  expect(good.optimisedCost).toBeCloseTo(5_065, 6);
 });
 
 // The reviewer's case: DeepSeek publishes no cache minimum and no lifetime.
@@ -1098,14 +1100,14 @@ test("batch still applies when caching saves nothing", () => {
   expect(r.savings.batch).toBeCloseTo(13_348.8, 6);
 });
 
-test("ties go to the current model, then its provider, then model ID", () => {
+test("ties go to the current model, then its provider, then the snapshot's order", () => {
   const twin = (id: string, provider: ModelPrice["provider"]) => ({
     ...fixtureMid,
     id,
     name: id,
     provider,
   });
-  // a-twin sorts before mid by ID, but mid is the current model.
+  // a-twin is listed before mid, but mid is the current model.
   const one = withModels(
     [twin("a-twin", "openai")],
     [],
@@ -1121,10 +1123,11 @@ test("ties go to the current model, then its provider, then model ID", () => {
     [...tiersFor("z-same", "B"), ...tiersFor("a-other", "B")],
   );
   const r2 = runLine({ ...base, modelId: "old", quality: "good_enough" }, two);
-  expect(r2.recommendedModelId).toBe("mid");
+  // z-same is listed before mid; a-other is another provider's.
+  expect(r2.recommendedModelId).toBe("z-same");
   expect(r2.options.map((o) => o.modelId)).toEqual([
-    "mid",
     "z-same",
+    "mid",
     "a-other",
   ]);
 });
@@ -1459,7 +1462,7 @@ test("an assumed cache lifetime shows as not published for today's model and 300
     {
       ...base,
       modelId: "gemini-4-neon",
-      task: "classification",
+      task: "code",
       quality: "good_enough",
       requestsPerMonth: 2_000_000,
       inputTokens: 5_000,
@@ -1487,4 +1490,17 @@ test("the formulas say when the cache minimum and batched caching apply, consist
   expect(text).toContain(
     "Weighed before batch because, in a change, batched requests get no cache prices.",
   );
+});
+
+test("real data: of two versions at the same price and rating, the newer one is recommended", () => {
+  const r = runLine(
+    {
+      ...base,
+      modelId: "claude-opus-5-6",
+      task: "agentic",
+      quality: "frontier",
+    },
+    engineData,
+  );
+  expect(r.recommendedModelId).toBe("claude-sonnet-5-6");
 });

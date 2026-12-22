@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { snapshot } from "@/data/snapshots/2026-12-20";
+import { snapshot } from "@/data/snapshots/2026-12-22";
 import type { Provider } from "@/data/types";
 
 const PROVIDERS: Provider[] = [

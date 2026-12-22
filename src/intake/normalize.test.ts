@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { snapshot } from "@/data/snapshots/2026-12-20";
+import { snapshot } from "@/data/snapshots/2026-12-22";
 import {
   type DraftLine,
   draftWorkloadSchema,

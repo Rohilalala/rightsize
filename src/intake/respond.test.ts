@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { snapshot } from "@/data/snapshots/2026-12-20";
+import { snapshot } from "@/data/snapshots/2026-12-22";
 import text from "./fixtures/descriptions.json";
 import fullyStated from "./fixtures/fully-stated.json";
 import supportBot from "./fixtures/support-bot.json";

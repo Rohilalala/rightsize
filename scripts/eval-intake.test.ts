@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { snapshot } from "@/data/snapshots/2026-12-20";
+import { snapshot } from "@/data/snapshots/2026-12-22";
 import type { ModelPrice } from "@/data/types";
 import supportBot from "@/intake/fixtures/support-bot.json";
 import { type NormalizeResult, normalize } from "@/intake/normalize";

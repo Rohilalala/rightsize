@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { snapshot } from "@/data/snapshots/2026-12-20";
+import { snapshot } from "@/data/snapshots/2026-12-22";
 import { overLimit as engineOverLimit } from "@/engine/select";
 import { overLimit } from "@/schema/fit";
 import { type DraftWorkload, workloadSchema } from "@/schema/workload";
@@ -117,7 +117,7 @@ describe("modelChoices", () => {
   const byId = (id: string) => choices.find((c) => c.id === id);
 
   it("lists every model, 9 of them older", () => {
-    expect(choices).toHaveLength(29);
+    expect(choices).toHaveLength(31);
     expect(choices.filter((c) => c.legacy)).toHaveLength(9);
   });
 

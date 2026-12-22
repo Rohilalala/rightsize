@@ -39,7 +39,7 @@ import {
   Output,
   TypeValidationError,
 } from "ai";
-import { snapshot } from "@/data/snapshots/2026-12-20";
+import { snapshot } from "@/data/snapshots/2026-12-22";
 import type { ModelPrice } from "@/data/types";
 import { LIMITS_BY_KIND } from "@/server/ratelimit";
 import { buildPrompt, catalogueFor } from "./prompt";

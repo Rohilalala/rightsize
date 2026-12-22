@@ -160,7 +160,7 @@ test("MODEL_TIERS.md has one row per tier entry, task by task in data order", ()
   const entries = TASKS.flatMap((task) =>
     engineData.tiers.filter((t) => t.task === task),
   );
-  expect(rows).toHaveLength(120);
+  expect(rows).toHaveLength(132);
   entries.forEach((t, i) => {
     const at = `${t.modelId} ${t.task}`;
     expect(rows[i], at).toContain(`\`${t.modelId}\``);

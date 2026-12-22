@@ -1,6 +1,6 @@
 # Pricing sources
 
-Every price the engine uses is listed below with the official page it was read from and the date it was read. All prices are US dollars per 1M tokens. This file is generated from `src/data/snapshots/2026-12-20.ts`: change the data, not this file, then run `npm run gen:docs`.
+Every price the engine uses is listed below with the official page it was read from and the date it was read. All prices are US dollars per 1M tokens. This file is generated from `src/data/snapshots/2026-12-22.ts`: change the data, not this file, then run `npm run gen:docs`.
 
 ## OpenAI
 
@@ -89,6 +89,26 @@ Every price the engine uses is listed below with the official page it was read f
 - Caching on batched requests: the two discounts combine — https://platform.claude.com/docs/en/about-claude/pricing — checked 2026-12-21
 - Batch: 50% off — https://platform.claude.com/docs/en/about-claude/pricing#batch-processing — checked 2026-12-20
 - Context window: 1,000,000 tokens (published as "1M tokens", rounded) — https://platform.claude.com/docs/en/about-claude/models/overview — checked 2026-12-21
+
+### Claude Opus 5.6
+
+- Claude Opus 5.6 (`claude-opus-5-6`): input $4.00 / output $20.00 per 1M tokens — https://platform.claude.com/docs/en/about-claude/pricing#model-pricing — checked 2026-12-22
+- Prompt caching: write $5.00 / read $0.20 per 1M tokens — https://platform.claude.com/docs/en/build-with-claude/prompt-caching — checked 2026-12-22
+- Caching details: needs a code change; cache lifetime 300 s
+- Minimum cacheable prefix: 512 tokens, worded both per request and per prefix — https://platform.claude.com/docs/en/build-with-claude/prompt-caching#cache-limitations — checked 2026-12-22
+- Caching on batched requests: the two discounts combine — https://platform.claude.com/docs/en/about-claude/pricing — checked 2026-12-22
+- Batch: 50% off — https://platform.claude.com/docs/en/about-claude/pricing#batch-processing — checked 2026-12-22
+- Context window: 1,000,000 tokens (published as "1M tokens", rounded) — https://platform.claude.com/docs/en/about-claude/models/overview — checked 2026-12-22
+
+### Claude Sonnet 5.6
+
+- Claude Sonnet 5.6 (`claude-sonnet-5-6`): input $2.00 / output $10.00 per 1M tokens — https://platform.claude.com/docs/en/about-claude/pricing#model-pricing — checked 2026-12-22
+- Prompt caching: write $2.50 / read $0.10 per 1M tokens — https://platform.claude.com/docs/en/build-with-claude/prompt-caching — checked 2026-12-22
+- Caching details: needs a code change; cache lifetime 300 s
+- Minimum cacheable prefix: 512 tokens, worded both per request and per prefix — https://platform.claude.com/docs/en/build-with-claude/prompt-caching#cache-limitations — checked 2026-12-22
+- Caching on batched requests: the two discounts combine — https://platform.claude.com/docs/en/about-claude/pricing — checked 2026-12-22
+- Batch: 50% off — https://platform.claude.com/docs/en/about-claude/pricing#batch-processing — checked 2026-12-22
+- Context window: 1,000,000 tokens (published as "1M tokens", rounded) — https://platform.claude.com/docs/en/about-claude/models/overview — checked 2026-12-22
 
 ### Claude Opus 5.5
 

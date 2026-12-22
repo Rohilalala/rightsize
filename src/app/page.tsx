@@ -10,7 +10,7 @@ import { DepthDial } from "@/components/motion/DepthDial";
 import { RollingNumber } from "@/components/motion/RollingNumber";
 import { RiseIn } from "@/components/RiseIn";
 import { SiteHeader } from "@/components/SiteHeader";
-import { snapshot } from "@/data/snapshots/2026-12-20";
+import { snapshot } from "@/data/snapshots/2026-12-22";
 import { DEMO_WORDS, demoSteps, promptExamples } from "./demo";
 import {
   CTA,

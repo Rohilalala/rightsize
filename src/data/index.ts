@@ -3,7 +3,7 @@ import {
   routingEasyShare,
   routingSourceUrl,
 } from "./defaults";
-import { snapshot } from "./snapshots/2026-12-20";
+import { snapshot } from "./snapshots/2026-12-22";
 import { tiers } from "./tiers";
 import type { EngineData } from "./types";
 

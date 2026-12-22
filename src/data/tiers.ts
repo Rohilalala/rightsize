@@ -1,6 +1,6 @@
 import type { TierEntry } from "@/data/types";
 
-// The day the leaderboards and provider pages behind these placements were read; update it when the tiers are re-read, independently of the price snapshot.
+// The day most leaderboards and provider pages behind these placements were read; update it when the tiers are re-read, independently of the price snapshot.
 export const TIERS_CHECKED_ON = "2026-12-20";
 
 export const tiers: TierEntry[] = [
@@ -43,6 +43,22 @@ export const tiers: TierEntry[] = [
     sourceUrl: "https://arena.ai/leaderboard/text",
     judgment: false,
     note: "Arena Text 1,506.6 (Max) against catalogue top 1,549.64 (gpt-6.3-astra, Max): gap 43.04, within 0.25·M = 46.21, so A by R3.",
+  },
+  {
+    modelId: "claude-opus-5-6",
+    task: "chat",
+    tier: "B",
+    sourceUrl: "https://artificialanalysis.ai/leaderboards/models",
+    judgment: true,
+    note: "Not on Arena Text yet; secondary AA Intelligence Index 58.91 (Medium, default) against catalogue top 58.91 (claude-opus-5-6, Medium): r = 1.000 (A before the cap), so C by R4 (capped at C, judgment true); raised to B by R8 because the cheaper claude-sonnet-5-5 ($2.00 vs $4.00 input per 1M) is B (Arena Text 1,473.2). Read 2026-12-22.",
+  },
+  {
+    modelId: "claude-sonnet-5-6",
+    task: "chat",
+    tier: "C",
+    sourceUrl: "https://artificialanalysis.ai/leaderboards/models",
+    judgment: true,
+    note: "Not on Arena Text yet; secondary AA Intelligence Index 49.07 (Medium, default) against catalogue top 58.91 (claude-opus-5-6, Medium): r = 0.833, so C by R4 (capped at C, judgment true). Read 2026-12-22.",
   },
   {
     modelId: "claude-opus-5-5",
@@ -138,7 +154,7 @@ export const tiers: TierEntry[] = [
     tier: "none",
     sourceUrl: "https://artificialanalysis.ai/leaderboards/models",
     judgment: true,
-    note: "Not on Arena Text (only the retired DeepSeek-V4-Flash is listed); secondary AA Intelligence Index 35.59 (V4.1 Flash 1214, High, default) against catalogue top 58.05 (claude-fable-5-2, High): r = 0.613, so none by R4 (capped at C, judgment true).",
+    note: "Not on Arena Text (only the retired DeepSeek-V4-Flash is listed); secondary AA Intelligence Index 35.59 (V4.1 Flash 1214, High, default) against catalogue top 58.91 (claude-opus-5-6, Medium): r = 0.604, so none by R4 (capped at C, judgment true). Read 2026-12-22.",
   },
   {
     modelId: "meta-models/Muse-Spark-Open-816B-A42B",
@@ -170,7 +186,7 @@ export const tiers: TierEntry[] = [
     tier: "B",
     sourceUrl: "https://artificialanalysis.ai/leaderboards/models",
     judgment: true,
-    note: "AA Intelligence Index 53.68 (Medium, default) against catalogue top 58.05 (claude-fable-5-2, High): r = 0.925, so B by R3; the index measures general capability, not this task, so judgment is true (R9).",
+    note: "AA Intelligence Index 53.68 (Medium, default) against catalogue top 58.91 (claude-opus-5-6, Medium): r = 0.911, so B by R3; the index measures general capability, not this task, so judgment is true (R9). Read 2026-12-22.",
   },
   {
     modelId: "gpt-6.2-sol",
@@ -178,7 +194,7 @@ export const tiers: TierEntry[] = [
     tier: "C",
     sourceUrl: "https://artificialanalysis.ai/leaderboards/models",
     judgment: true,
-    note: "AA Intelligence Index 47.89 (Medium, OpenAI's recommended start; default not stated) against catalogue top 58.05 (claude-fable-5-2, High): r = 0.825, so C by R3; the index measures general capability, not this task, so judgment is true (R9).",
+    note: "AA Intelligence Index 47.89 (Medium, OpenAI's recommended start; default not stated) against catalogue top 58.91 (claude-opus-5-6, Medium): r = 0.813, so C by R3; the index measures general capability, not this task, so judgment is true (R9). Read 2026-12-22.",
   },
   {
     modelId: "gpt-6.1-terra",
@@ -186,7 +202,7 @@ export const tiers: TierEntry[] = [
     tier: "C",
     sourceUrl: "https://developers.openai.com/api/docs/guides/model-selection",
     judgment: true,
-    note: 'AA Intelligence Index 33.70 (Medium, default) against catalogue top 58.05 (claude-fable-5-2, High): r = 0.581, none by R3, raised to C by the R5 floor: OpenAI\'s model-selection guide says "Navigate desktop apps, write concise summaries, and fix narrowly scoped bugs." (literal R5: the quote names summaries, not classification).',
+    note: 'AA Intelligence Index 33.70 (Medium, default) against catalogue top 58.91 (claude-opus-5-6, Medium): r = 0.572, none by R3, raised to C by the R5 floor: OpenAI\'s model-selection guide says "Navigate desktop apps, write concise summaries, and fix narrowly scoped bugs." (literal R5: the quote names summaries, not classification). Read 2026-12-22.',
   },
   {
     modelId: "gpt-6-luna",
@@ -194,7 +210,7 @@ export const tiers: TierEntry[] = [
     tier: "C",
     sourceUrl: "https://developers.openai.com/api/docs/guides/model-selection",
     judgment: true,
-    note: 'AA Intelligence Index 16.28 (Medium, default) against catalogue top 58.05 (claude-fable-5-2, High): r = 0.280, none by R3, raised to C by the R5 floor: OpenAI\'s model-selection guide says "GPT-6 Luna (Frequent, bounded tasks). Edit existing files, extract fields, and triage routine requests.".',
+    note: 'AA Intelligence Index 16.28 (Medium, default) against catalogue top 58.91 (claude-opus-5-6, Medium): r = 0.276, none by R3, raised to C by the R5 floor: OpenAI\'s model-selection guide says "GPT-6 Luna (Frequent, bounded tasks). Edit existing files, extract fields, and triage routine requests.". Read 2026-12-22.',
   },
   {
     modelId: "claude-fable-5-2",
@@ -202,7 +218,23 @@ export const tiers: TierEntry[] = [
     tier: "A",
     sourceUrl: "https://artificialanalysis.ai/leaderboards/models",
     judgment: true,
-    note: "AA Intelligence Index 58.05 (High, default) against catalogue top 58.05 (claude-fable-5-2, High): r = 1.000, so A by R3; the index measures general capability, not this task, so judgment is true (R9).",
+    note: "AA Intelligence Index 58.05 (High, default) against catalogue top 58.91 (claude-opus-5-6, Medium): r = 0.985, so A by R3; the index measures general capability, not this task, so judgment is true (R9). Read 2026-12-22.",
+  },
+  {
+    modelId: "claude-opus-5-6",
+    task: "classification",
+    tier: "A",
+    sourceUrl: "https://artificialanalysis.ai/leaderboards/models",
+    judgment: true,
+    note: "AA Intelligence Index 58.91 (Medium, default) against catalogue top 58.91 (claude-opus-5-6, Medium): r = 1.000, so A by R3; the index measures general capability, not this task, so judgment is true (R9). Read 2026-12-22.",
+  },
+  {
+    modelId: "claude-sonnet-5-6",
+    task: "classification",
+    tier: "C",
+    sourceUrl: "https://artificialanalysis.ai/leaderboards/models",
+    judgment: true,
+    note: "AA Intelligence Index 49.07 (Medium, default) against catalogue top 58.91 (claude-opus-5-6, Medium): r = 0.833, so C by R3; the index measures general capability, not this task, so judgment is true (R9). Read 2026-12-22.",
   },
   {
     modelId: "claude-opus-5-5",
@@ -210,7 +242,7 @@ export const tiers: TierEntry[] = [
     tier: "C",
     sourceUrl: "https://artificialanalysis.ai/leaderboards/models",
     judgment: true,
-    note: "AA Intelligence Index 44.71 (Medium, default) against catalogue top 58.05 (claude-fable-5-2, High): r = 0.770, so C by R3; the index measures general capability, not this task, so judgment is true (R9).",
+    note: "AA Intelligence Index 44.71 (Medium, default) against catalogue top 58.91 (claude-opus-5-6, Medium): r = 0.759, so C by R3; the index measures general capability, not this task, so judgment is true (R9). Read 2026-12-22.",
   },
   {
     modelId: "claude-sonnet-5-5",
@@ -219,7 +251,7 @@ export const tiers: TierEntry[] = [
     sourceUrl:
       "https://platform.claude.com/docs/en/build-with-claude/effort#recommended-effort-levels",
     judgment: true,
-    note: "AA Intelligence Index 37.67 (High, default) against catalogue top 58.05 (claude-fable-5-2, High): r = 0.649, none by R3; raised to C by R8 because the cheaper claude-haiku-5-5 ($0.10 vs $2.00 input per 1M) is C (R5 floor from Anthropic's effort guide).",
+    note: "AA Intelligence Index 37.67 (High, default) against catalogue top 58.91 (claude-opus-5-6, Medium): r = 0.639, none by R3; raised to C by R8 because the cheaper claude-haiku-5-5 ($0.10 vs $2.00 input per 1M) is C (R5 floor from Anthropic's effort guide). Read 2026-12-22.",
   },
   {
     modelId: "claude-haiku-5-5",
@@ -228,7 +260,7 @@ export const tiers: TierEntry[] = [
     sourceUrl:
       "https://platform.claude.com/docs/en/build-with-claude/effort#recommended-effort-levels",
     judgment: true,
-    note: 'AA Intelligence Index 22.10 (Medium, default) against catalogue top 58.05 (claude-fable-5-2, High): r = 0.381, none by R3, raised to C by the R5 floor: Anthropic\'s effort guide says "For high-volume, latency-sensitive tasks such as classification, extraction, and routing".',
+    note: 'AA Intelligence Index 22.10 (Medium, default) against catalogue top 58.91 (claude-opus-5-6, Medium): r = 0.375, none by R3, raised to C by the R5 floor: Anthropic\'s effort guide says "For high-volume, latency-sensitive tasks such as classification, extraction, and routing". Read 2026-12-22.',
   },
   {
     modelId: "gemini-4-carbon",
@@ -236,7 +268,7 @@ export const tiers: TierEntry[] = [
     tier: "A",
     sourceUrl: "https://artificialanalysis.ai/leaderboards/models",
     judgment: true,
-    note: "AA Intelligence Index 53.39 (Medium, default) against catalogue top 58.05 (claude-fable-5-2, High): r = 0.920, B by R3; raised to A by R8 because the cheaper gemini-4-neon ($3.00 vs $4.00 input per 1M) is A (AA Intelligence Index 56.83, r = 0.979).",
+    note: "AA Intelligence Index 53.39 (Medium, default) against catalogue top 58.91 (claude-opus-5-6, Medium): r = 0.906, B by R3; raised to A by R8 because the cheaper gemini-4-neon ($3.00 vs $4.00 input per 1M) is A (AA Intelligence Index 56.83, r = 0.965). Read 2026-12-22.",
   },
   {
     modelId: "gemini-4-neon",
@@ -244,15 +276,15 @@ export const tiers: TierEntry[] = [
     tier: "A",
     sourceUrl: "https://artificialanalysis.ai/leaderboards/models",
     judgment: true,
-    note: "AA Intelligence Index 56.83 (High, default) against catalogue top 58.05 (claude-fable-5-2, High): r = 0.979, so A by R3; the index measures general capability, not this task, so judgment is true (R9).",
+    note: "AA Intelligence Index 56.83 (High, default) against catalogue top 58.91 (claude-opus-5-6, Medium): r = 0.965, so A by R3; the index measures general capability, not this task, so judgment is true (R9). Read 2026-12-22.",
   },
   {
     modelId: "gemini-helium",
     task: "classification",
-    tier: "B",
+    tier: "C",
     sourceUrl: "https://artificialanalysis.ai/leaderboards/models",
     judgment: true,
-    note: "AA Intelligence Index 49.81 (High, default) against catalogue top 58.05 (claude-fable-5-2, High): r = 0.858, so B by R3; the index measures general capability, not this task, so judgment is true (R9).",
+    note: "AA Intelligence Index 49.81 (High, default) against catalogue top 58.91 (claude-opus-5-6, Medium): r = 0.846, so C by R3; the index measures general capability, not this task, so judgment is true (R9). Read 2026-12-22.",
   },
   {
     modelId: "gemini-3.5-flash-lite",
@@ -268,7 +300,7 @@ export const tiers: TierEntry[] = [
     tier: "none",
     sourceUrl: "https://artificialanalysis.ai/leaderboards/models",
     judgment: true,
-    note: "AA Intelligence Index 24.40 (High, default) against catalogue top 58.05 (claude-fable-5-2, High): r = 0.420, so none by R3; the index measures general capability, not this task, so judgment is true (R9).",
+    note: "AA Intelligence Index 24.40 (High, default) against catalogue top 58.91 (claude-opus-5-6, Medium): r = 0.414, so none by R3; the index measures general capability, not this task, so judgment is true (R9). Read 2026-12-22.",
   },
   {
     modelId: "mistral-small-2603",
@@ -300,7 +332,7 @@ export const tiers: TierEntry[] = [
     tier: "none",
     sourceUrl: "https://artificialanalysis.ai/leaderboards/models",
     judgment: true,
-    note: "AA Intelligence Index 35.59 (V4.1 Flash 1214, High, default) against catalogue top 58.05 (claude-fable-5-2, High): r = 0.613, so none by R3; the index measures general capability, not this task, so judgment is true (R9).",
+    note: "AA Intelligence Index 35.59 (V4.1 Flash 1214, High, default) against catalogue top 58.91 (claude-opus-5-6, Medium): r = 0.604, so none by R3; the index measures general capability, not this task, so judgment is true (R9). Read 2026-12-22.",
   },
   {
     modelId: "meta-models/Muse-Spark-Open-816B-A42B",
@@ -332,7 +364,7 @@ export const tiers: TierEntry[] = [
     tier: "B",
     sourceUrl: "https://artificialanalysis.ai/leaderboards/models",
     judgment: true,
-    note: "AA Intelligence Index 53.68 (Medium, default) against catalogue top 58.05 (claude-fable-5-2, High): r = 0.925, so B by R3; the index measures general capability, not this task, so judgment is true (R9).",
+    note: "AA Intelligence Index 53.68 (Medium, default) against catalogue top 58.91 (claude-opus-5-6, Medium): r = 0.911, so B by R3; the index measures general capability, not this task, so judgment is true (R9). Read 2026-12-22.",
   },
   {
     modelId: "gpt-6.2-sol",
@@ -340,7 +372,7 @@ export const tiers: TierEntry[] = [
     tier: "C",
     sourceUrl: "https://artificialanalysis.ai/leaderboards/models",
     judgment: true,
-    note: "AA Intelligence Index 47.89 (Medium, OpenAI's recommended start; default not stated) against catalogue top 58.05 (claude-fable-5-2, High): r = 0.825, so C by R3; the index measures general capability, not this task, so judgment is true (R9).",
+    note: "AA Intelligence Index 47.89 (Medium, OpenAI's recommended start; default not stated) against catalogue top 58.91 (claude-opus-5-6, Medium): r = 0.813, so C by R3; the index measures general capability, not this task, so judgment is true (R9). Read 2026-12-22.",
   },
   {
     modelId: "gpt-6.1-terra",
@@ -348,7 +380,7 @@ export const tiers: TierEntry[] = [
     tier: "C",
     sourceUrl: "https://developers.openai.com/api/docs/guides/model-selection",
     judgment: true,
-    note: 'AA Intelligence Index 33.70 (Medium, default) against catalogue top 58.05 (claude-fable-5-2, High): r = 0.581, none by R3, raised to C by the R5 floor: OpenAI\'s model-selection guide says "Navigate desktop apps, write concise summaries, and fix narrowly scoped bugs.".',
+    note: 'AA Intelligence Index 33.70 (Medium, default) against catalogue top 58.91 (claude-opus-5-6, Medium): r = 0.572, none by R3, raised to C by the R5 floor: OpenAI\'s model-selection guide says "Navigate desktop apps, write concise summaries, and fix narrowly scoped bugs.". Read 2026-12-22.',
   },
   {
     modelId: "gpt-6-luna",
@@ -356,7 +388,7 @@ export const tiers: TierEntry[] = [
     tier: "C",
     sourceUrl: "https://developers.openai.com/api/docs/guides/model-selection",
     judgment: true,
-    note: 'AA Intelligence Index 16.28 (Medium, default) against catalogue top 58.05 (claude-fable-5-2, High): r = 0.280, none by R3, raised to C by the R5 floor: OpenAI\'s model-selection guide says "GPT-6 Luna (Frequent, bounded tasks). Edit existing files, extract fields, and triage routine requests.".',
+    note: 'AA Intelligence Index 16.28 (Medium, default) against catalogue top 58.91 (claude-opus-5-6, Medium): r = 0.276, none by R3, raised to C by the R5 floor: OpenAI\'s model-selection guide says "GPT-6 Luna (Frequent, bounded tasks). Edit existing files, extract fields, and triage routine requests.". Read 2026-12-22.',
   },
   {
     modelId: "claude-fable-5-2",
@@ -364,7 +396,23 @@ export const tiers: TierEntry[] = [
     tier: "A",
     sourceUrl: "https://artificialanalysis.ai/leaderboards/models",
     judgment: true,
-    note: "AA Intelligence Index 58.05 (High, default) against catalogue top 58.05 (claude-fable-5-2, High): r = 1.000, so A by R3; the index measures general capability, not this task, so judgment is true (R9).",
+    note: "AA Intelligence Index 58.05 (High, default) against catalogue top 58.91 (claude-opus-5-6, Medium): r = 0.985, so A by R3; the index measures general capability, not this task, so judgment is true (R9). Read 2026-12-22.",
+  },
+  {
+    modelId: "claude-opus-5-6",
+    task: "summarisation",
+    tier: "A",
+    sourceUrl: "https://artificialanalysis.ai/leaderboards/models",
+    judgment: true,
+    note: "AA Intelligence Index 58.91 (Medium, default) against catalogue top 58.91 (claude-opus-5-6, Medium): r = 1.000, so A by R3; the index measures general capability, not this task, so judgment is true (R9). Read 2026-12-22.",
+  },
+  {
+    modelId: "claude-sonnet-5-6",
+    task: "summarisation",
+    tier: "C",
+    sourceUrl: "https://artificialanalysis.ai/leaderboards/models",
+    judgment: true,
+    note: "AA Intelligence Index 49.07 (Medium, default) against catalogue top 58.91 (claude-opus-5-6, Medium): r = 0.833, so C by R3; the index measures general capability, not this task, so judgment is true (R9). Read 2026-12-22.",
   },
   {
     modelId: "claude-opus-5-5",
@@ -372,7 +420,7 @@ export const tiers: TierEntry[] = [
     tier: "C",
     sourceUrl: "https://artificialanalysis.ai/leaderboards/models",
     judgment: true,
-    note: "AA Intelligence Index 44.71 (Medium, default) against catalogue top 58.05 (claude-fable-5-2, High): r = 0.770, so C by R3; the index measures general capability, not this task, so judgment is true (R9); Vectara 9.9% hallucination / 99.7% answer rate passes R7.",
+    note: "AA Intelligence Index 44.71 (Medium, default) against catalogue top 58.91 (claude-opus-5-6, Medium): r = 0.759, so C by R3; the index measures general capability, not this task, so judgment is true (R9); Vectara 9.9% hallucination / 99.7% answer rate passes R7. Read 2026-12-22.",
   },
   {
     modelId: "claude-sonnet-5-5",
@@ -381,7 +429,7 @@ export const tiers: TierEntry[] = [
     sourceUrl:
       "https://platform.claude.com/docs/en/build-with-claude/effort#recommended-effort-levels",
     judgment: true,
-    note: "AA Intelligence Index 37.67 (High, default) against catalogue top 58.05 (claude-fable-5-2, High): r = 0.649, none by R3; raised to C by R8 because the cheaper claude-haiku-5-5 ($0.10 vs $2.00 input per 1M) is C (R5 floor from Anthropic's effort guide).",
+    note: "AA Intelligence Index 37.67 (High, default) against catalogue top 58.91 (claude-opus-5-6, Medium): r = 0.639, none by R3; raised to C by R8 because the cheaper claude-haiku-5-5 ($0.10 vs $2.00 input per 1M) is C (R5 floor from Anthropic's effort guide). Read 2026-12-22.",
   },
   {
     modelId: "claude-haiku-5-5",
@@ -390,7 +438,7 @@ export const tiers: TierEntry[] = [
     sourceUrl:
       "https://platform.claude.com/docs/en/build-with-claude/effort#recommended-effort-levels",
     judgment: true,
-    note: 'AA Intelligence Index 22.10 (Medium, default) against catalogue top 58.05 (claude-fable-5-2, High): r = 0.381, none by R3, raised to C by the R5 floor: Anthropic\'s effort guide says "For high-volume, latency-sensitive tasks such as classification, extraction, and routing".',
+    note: 'AA Intelligence Index 22.10 (Medium, default) against catalogue top 58.91 (claude-opus-5-6, Medium): r = 0.375, none by R3, raised to C by the R5 floor: Anthropic\'s effort guide says "For high-volume, latency-sensitive tasks such as classification, extraction, and routing". Read 2026-12-22.',
   },
   {
     modelId: "gemini-4-carbon",
@@ -398,7 +446,7 @@ export const tiers: TierEntry[] = [
     tier: "A",
     sourceUrl: "https://artificialanalysis.ai/leaderboards/models",
     judgment: true,
-    note: "AA Intelligence Index 53.39 (Medium, default) against catalogue top 58.05 (claude-fable-5-2, High): r = 0.920, B by R3; raised to A by R8 because the cheaper gemini-4-neon ($3.00 vs $4.00 input per 1M) is A (AA Intelligence Index 56.83, r = 0.979).",
+    note: "AA Intelligence Index 53.39 (Medium, default) against catalogue top 58.91 (claude-opus-5-6, Medium): r = 0.906, B by R3; raised to A by R8 because the cheaper gemini-4-neon ($3.00 vs $4.00 input per 1M) is A (AA Intelligence Index 56.83, r = 0.965). Read 2026-12-22.",
   },
   {
     modelId: "gemini-4-neon",
@@ -406,15 +454,15 @@ export const tiers: TierEntry[] = [
     tier: "A",
     sourceUrl: "https://artificialanalysis.ai/leaderboards/models",
     judgment: true,
-    note: "AA Intelligence Index 56.83 (High, default) against catalogue top 58.05 (claude-fable-5-2, High): r = 0.979, so A by R3; the index measures general capability, not this task, so judgment is true (R9).",
+    note: "AA Intelligence Index 56.83 (High, default) against catalogue top 58.91 (claude-opus-5-6, Medium): r = 0.965, so A by R3; the index measures general capability, not this task, so judgment is true (R9). Read 2026-12-22.",
   },
   {
     modelId: "gemini-helium",
     task: "summarisation",
-    tier: "B",
+    tier: "C",
     sourceUrl: "https://artificialanalysis.ai/leaderboards/models",
     judgment: true,
-    note: "AA Intelligence Index 49.81 (High, default) against catalogue top 58.05 (claude-fable-5-2, High): r = 0.858, so B by R3; the index measures general capability, not this task, so judgment is true (R9).",
+    note: "AA Intelligence Index 49.81 (High, default) against catalogue top 58.91 (claude-opus-5-6, Medium): r = 0.846, so C by R3; the index measures general capability, not this task, so judgment is true (R9). Read 2026-12-22.",
   },
   {
     modelId: "gemini-3.5-flash-lite",
@@ -431,7 +479,7 @@ export const tiers: TierEntry[] = [
     tier: "none",
     sourceUrl: "https://artificialanalysis.ai/leaderboards/models",
     judgment: true,
-    note: "AA Intelligence Index 24.40 (High, default) against catalogue top 58.05 (claude-fable-5-2, High): r = 0.420, so none by R3; the index measures general capability, not this task, so judgment is true (R9).",
+    note: "AA Intelligence Index 24.40 (High, default) against catalogue top 58.91 (claude-opus-5-6, Medium): r = 0.414, so none by R3; the index measures general capability, not this task, so judgment is true (R9). Read 2026-12-22.",
   },
   {
     modelId: "mistral-small-2603",
@@ -463,7 +511,7 @@ export const tiers: TierEntry[] = [
     tier: "none",
     sourceUrl: "https://artificialanalysis.ai/leaderboards/models",
     judgment: true,
-    note: "AA Intelligence Index 35.59 (V4.1 Flash 1214, High, default) against catalogue top 58.05 (claude-fable-5-2, High): r = 0.613, so none by R3; the index measures general capability, not this task, so judgment is true (R9); Vectara 4.2% hallucination / 99.9% answer rate passes R7.",
+    note: "AA Intelligence Index 35.59 (V4.1 Flash 1214, High, default) against catalogue top 58.91 (claude-opus-5-6, Medium): r = 0.604, so none by R3; the index measures general capability, not this task, so judgment is true (R9); Vectara 4.2% hallucination / 99.9% answer rate passes R7. Read 2026-12-22.",
   },
   {
     modelId: "meta-models/Muse-Spark-Open-816B-A42B",
@@ -528,6 +576,22 @@ export const tiers: TierEntry[] = [
     sourceUrl: "https://arena.ai/leaderboard/code/webdev",
     judgment: false,
     note: "Arena WebDev 1,818 (xHigh) against catalogue top 1,942 (gpt-6.3-astra, Max): gap 124.00, over 0.25·M but within 0.5·M = 221.00, so B by R3.",
+  },
+  {
+    modelId: "claude-opus-5-6",
+    task: "code",
+    tier: "C",
+    sourceUrl: "https://www.vals.ai/benchmarks/terminal-bench-4-1",
+    judgment: true,
+    note: "Not on Arena WebDev yet; secondary Terminal-Bench 4.1 67.17% (Mini-SWE-agent, variant not stated) against catalogue top 71.72% (gpt-6.3-astra): r = 0.937 (B before the cap), so C by R4 (capped at C, judgment true). Read 2026-12-22.",
+  },
+  {
+    modelId: "claude-sonnet-5-6",
+    task: "code",
+    tier: "C",
+    sourceUrl: "https://www.vals.ai/benchmarks/terminal-bench-4-1",
+    judgment: true,
+    note: "Not on Arena WebDev yet; secondary Terminal-Bench 4.1 62.63% (Mini-SWE-agent, variant not stated) against catalogue top 71.72% (gpt-6.3-astra): r = 0.873 (B before the cap), so C by R4 (capped at C, judgment true). Read 2026-12-22.",
   },
   {
     modelId: "claude-opus-5-5",
@@ -655,7 +719,7 @@ export const tiers: TierEntry[] = [
     tier: "B",
     sourceUrl: "https://artificialanalysis.ai/leaderboards/models",
     judgment: true,
-    note: "AA Intelligence Index 53.68 (Medium, default) against catalogue top 58.05 (claude-fable-5-2, High): r = 0.925, so B by R3; the index measures general capability, not this task, so judgment is true (R9).",
+    note: "AA Intelligence Index 53.68 (Medium, default) against catalogue top 58.91 (claude-opus-5-6, Medium): r = 0.911, so B by R3; the index measures general capability, not this task, so judgment is true (R9). Read 2026-12-22.",
   },
   {
     modelId: "gpt-6.2-sol",
@@ -663,7 +727,7 @@ export const tiers: TierEntry[] = [
     tier: "C",
     sourceUrl: "https://artificialanalysis.ai/leaderboards/models",
     judgment: true,
-    note: "AA Intelligence Index 47.89 (Medium, OpenAI's recommended start; default not stated) against catalogue top 58.05 (claude-fable-5-2, High): r = 0.825, so C by R3; the index measures general capability, not this task, so judgment is true (R9).",
+    note: "AA Intelligence Index 47.89 (Medium, OpenAI's recommended start; default not stated) against catalogue top 58.91 (claude-opus-5-6, Medium): r = 0.813, so C by R3; the index measures general capability, not this task, so judgment is true (R9). Read 2026-12-22.",
   },
   {
     modelId: "gpt-6.1-terra",
@@ -671,7 +735,7 @@ export const tiers: TierEntry[] = [
     tier: "none",
     sourceUrl: "https://artificialanalysis.ai/leaderboards/models",
     judgment: true,
-    note: "AA Intelligence Index 33.70 (Medium, default) against catalogue top 58.05 (claude-fable-5-2, High): r = 0.581, so none by R3; the index measures general capability, not this task, so judgment is true (R9).",
+    note: "AA Intelligence Index 33.70 (Medium, default) against catalogue top 58.91 (claude-opus-5-6, Medium): r = 0.572, so none by R3; the index measures general capability, not this task, so judgment is true (R9). Read 2026-12-22.",
   },
   {
     modelId: "gpt-6-luna",
@@ -679,7 +743,7 @@ export const tiers: TierEntry[] = [
     tier: "none",
     sourceUrl: "https://artificialanalysis.ai/leaderboards/models",
     judgment: true,
-    note: "AA Intelligence Index 16.28 (Medium, default) against catalogue top 58.05 (claude-fable-5-2, High): r = 0.280, so none by R3; the index measures general capability, not this task, so judgment is true (R9).",
+    note: "AA Intelligence Index 16.28 (Medium, default) against catalogue top 58.91 (claude-opus-5-6, Medium): r = 0.276, so none by R3; the index measures general capability, not this task, so judgment is true (R9). Read 2026-12-22.",
   },
   {
     modelId: "claude-fable-5-2",
@@ -687,7 +751,23 @@ export const tiers: TierEntry[] = [
     tier: "A",
     sourceUrl: "https://artificialanalysis.ai/leaderboards/models",
     judgment: true,
-    note: "AA Intelligence Index 58.05 (High, default) against catalogue top 58.05 (claude-fable-5-2, High): r = 1.000, so A by R3; the index measures general capability, not this task, so judgment is true (R9).",
+    note: "AA Intelligence Index 58.05 (High, default) against catalogue top 58.91 (claude-opus-5-6, Medium): r = 0.985, so A by R3; the index measures general capability, not this task, so judgment is true (R9). Read 2026-12-22.",
+  },
+  {
+    modelId: "claude-opus-5-6",
+    task: "rag",
+    tier: "A",
+    sourceUrl: "https://artificialanalysis.ai/leaderboards/models",
+    judgment: true,
+    note: "AA Intelligence Index 58.91 (Medium, default) against catalogue top 58.91 (claude-opus-5-6, Medium): r = 1.000, so A by R3; the index measures general capability, not this task, so judgment is true (R9). Read 2026-12-22.",
+  },
+  {
+    modelId: "claude-sonnet-5-6",
+    task: "rag",
+    tier: "C",
+    sourceUrl: "https://artificialanalysis.ai/leaderboards/models",
+    judgment: true,
+    note: "AA Intelligence Index 49.07 (Medium, default) against catalogue top 58.91 (claude-opus-5-6, Medium): r = 0.833, so C by R3; the index measures general capability, not this task, so judgment is true (R9). Read 2026-12-22.",
   },
   {
     modelId: "claude-opus-5-5",
@@ -695,7 +775,7 @@ export const tiers: TierEntry[] = [
     tier: "C",
     sourceUrl: "https://artificialanalysis.ai/leaderboards/models",
     judgment: true,
-    note: "AA Intelligence Index 44.71 (Medium, default) against catalogue top 58.05 (claude-fable-5-2, High): r = 0.770, so C by R3; the index measures general capability, not this task, so judgment is true (R9); Vectara 9.9% hallucination / 99.7% answer rate passes R7.",
+    note: "AA Intelligence Index 44.71 (Medium, default) against catalogue top 58.91 (claude-opus-5-6, Medium): r = 0.759, so C by R3; the index measures general capability, not this task, so judgment is true (R9); Vectara 9.9% hallucination / 99.7% answer rate passes R7. Read 2026-12-22.",
   },
   {
     modelId: "claude-sonnet-5-5",
@@ -703,7 +783,7 @@ export const tiers: TierEntry[] = [
     tier: "none",
     sourceUrl: "https://artificialanalysis.ai/leaderboards/models",
     judgment: true,
-    note: "AA Intelligence Index 37.67 (High, default) against catalogue top 58.05 (claude-fable-5-2, High): r = 0.649, so none by R3; the index measures general capability, not this task, so judgment is true (R9).",
+    note: "AA Intelligence Index 37.67 (High, default) against catalogue top 58.91 (claude-opus-5-6, Medium): r = 0.639, so none by R3; the index measures general capability, not this task, so judgment is true (R9). Read 2026-12-22.",
   },
   {
     modelId: "claude-haiku-5-5",
@@ -711,7 +791,7 @@ export const tiers: TierEntry[] = [
     tier: "none",
     sourceUrl: "https://artificialanalysis.ai/leaderboards/models",
     judgment: true,
-    note: "AA Intelligence Index 22.10 (Medium, default) against catalogue top 58.05 (claude-fable-5-2, High): r = 0.381, so none by R3; the index measures general capability, not this task, so judgment is true (R9).",
+    note: "AA Intelligence Index 22.10 (Medium, default) against catalogue top 58.91 (claude-opus-5-6, Medium): r = 0.375, so none by R3; the index measures general capability, not this task, so judgment is true (R9). Read 2026-12-22.",
   },
   {
     modelId: "gemini-4-carbon",
@@ -719,7 +799,7 @@ export const tiers: TierEntry[] = [
     tier: "A",
     sourceUrl: "https://artificialanalysis.ai/leaderboards/models",
     judgment: true,
-    note: "AA Intelligence Index 53.39 (Medium, default) against catalogue top 58.05 (claude-fable-5-2, High): r = 0.920, B by R3; raised to A by R8 because the cheaper gemini-4-neon ($3.00 vs $4.00 input per 1M) is A (AA Intelligence Index 56.83, r = 0.979).",
+    note: "AA Intelligence Index 53.39 (Medium, default) against catalogue top 58.91 (claude-opus-5-6, Medium): r = 0.906, B by R3; raised to A by R8 because the cheaper gemini-4-neon ($3.00 vs $4.00 input per 1M) is A (AA Intelligence Index 56.83, r = 0.965). Read 2026-12-22.",
   },
   {
     modelId: "gemini-4-neon",
@@ -727,15 +807,15 @@ export const tiers: TierEntry[] = [
     tier: "A",
     sourceUrl: "https://artificialanalysis.ai/leaderboards/models",
     judgment: true,
-    note: "AA Intelligence Index 56.83 (High, default) against catalogue top 58.05 (claude-fable-5-2, High): r = 0.979, so A by R3; the index measures general capability, not this task, so judgment is true (R9).",
+    note: "AA Intelligence Index 56.83 (High, default) against catalogue top 58.91 (claude-opus-5-6, Medium): r = 0.965, so A by R3; the index measures general capability, not this task, so judgment is true (R9). Read 2026-12-22.",
   },
   {
     modelId: "gemini-helium",
     task: "rag",
-    tier: "B",
+    tier: "C",
     sourceUrl: "https://artificialanalysis.ai/leaderboards/models",
     judgment: true,
-    note: "AA Intelligence Index 49.81 (High, default) against catalogue top 58.05 (claude-fable-5-2, High): r = 0.858, so B by R3; the index measures general capability, not this task, so judgment is true (R9).",
+    note: "AA Intelligence Index 49.81 (High, default) against catalogue top 58.91 (claude-opus-5-6, Medium): r = 0.846, so C by R3; the index measures general capability, not this task, so judgment is true (R9). Read 2026-12-22.",
   },
   {
     modelId: "gemini-3.5-flash-lite",
@@ -751,7 +831,7 @@ export const tiers: TierEntry[] = [
     tier: "none",
     sourceUrl: "https://artificialanalysis.ai/leaderboards/models",
     judgment: true,
-    note: "AA Intelligence Index 24.40 (High, default) against catalogue top 58.05 (claude-fable-5-2, High): r = 0.420, so none by R3; the index measures general capability, not this task, so judgment is true (R9).",
+    note: "AA Intelligence Index 24.40 (High, default) against catalogue top 58.91 (claude-opus-5-6, Medium): r = 0.414, so none by R3; the index measures general capability, not this task, so judgment is true (R9). Read 2026-12-22.",
   },
   {
     modelId: "mistral-small-2603",
@@ -783,7 +863,7 @@ export const tiers: TierEntry[] = [
     tier: "none",
     sourceUrl: "https://artificialanalysis.ai/leaderboards/models",
     judgment: true,
-    note: "AA Intelligence Index 35.59 (V4.1 Flash 1214, High, default) against catalogue top 58.05 (claude-fable-5-2, High): r = 0.613, so none by R3; the index measures general capability, not this task, so judgment is true (R9); Vectara 4.2% hallucination / 99.9% answer rate passes R7.",
+    note: "AA Intelligence Index 35.59 (V4.1 Flash 1214, High, default) against catalogue top 58.91 (claude-opus-5-6, Medium): r = 0.604, so none by R3; the index measures general capability, not this task, so judgment is true (R9); Vectara 4.2% hallucination / 99.9% answer rate passes R7. Read 2026-12-22.",
   },
   {
     modelId: "meta-models/Muse-Spark-Open-816B-A42B",
@@ -848,6 +928,22 @@ export const tiers: TierEntry[] = [
     sourceUrl: "https://www.vals.ai/benchmarks/vals_index",
     judgment: false,
     note: "Vals Index 70.35% (variant not stated) against catalogue top 71.74% (gpt-6.3-astra): r = 0.981, so A by R3.",
+  },
+  {
+    modelId: "claude-opus-5-6",
+    task: "agentic",
+    tier: "A",
+    sourceUrl: "https://www.vals.ai/benchmarks/vals_index",
+    judgment: false,
+    note: "Vals Index 70.03% (variant not stated) against catalogue top 71.74% (gpt-6.3-astra): r = 0.976, so A by R3. Read 2026-12-22.",
+  },
+  {
+    modelId: "claude-sonnet-5-6",
+    task: "agentic",
+    tier: "A",
+    sourceUrl: "https://www.vals.ai/benchmarks/vals_index",
+    judgment: false,
+    note: "Vals Index 68.28% (variant not stated) against catalogue top 71.74% (gpt-6.3-astra): r = 0.952, so A by R3. Read 2026-12-22.",
   },
   {
     modelId: "claude-opus-5-5",

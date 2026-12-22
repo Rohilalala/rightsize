@@ -57,9 +57,12 @@ export function candidates(line: WorkloadLine, data: EngineData): string[] {
     .map((m) => m.id);
 }
 
-// Lowest cost first. Ties go to the current model, then its provider, then ID.
+// Lowest cost first. Ties go to the current model, then its provider, then the
+// snapshot's order, which lists a provider's newer version before its older one.
 export function byCost(line: WorkloadLine, data: EngineData) {
   const provider = modelOf(line.modelId, data).provider;
+  const place = (id: string) =>
+    data.snapshot.models.findIndex((m) => m.id === id);
   const rank = (id: string) =>
     id === line.modelId ? 0 : modelOf(id, data).provider === provider ? 1 : 2;
   return (
@@ -70,6 +73,6 @@ export function byCost(line: WorkloadLine, data: EngineData) {
     const gap = a.optimisedCost - b.optimisedCost;
     if (Math.abs(gap) > tolerance(Math.max(a.optimisedCost, b.optimisedCost)))
       return gap;
-    return rank(x) - rank(y) || (x < y ? -1 : x > y ? 1 : 0);
+    return rank(x) - rank(y) || place(x) - place(y);
   };
 }
