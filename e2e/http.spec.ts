@@ -165,6 +165,30 @@ test("the preview image answers 200 PNG with the success cache header, and 404 f
   }
 });
 
+// Next keeps the first request's query string in the page it caches.
+test("a first visitor's query string is not served to the next reader", async ({
+  page,
+  request,
+  sql,
+  marker,
+}) => {
+  const id = await createReport(page, [`Query ${marker}`]);
+  // The form's own navigation already rendered and cached the report, so use
+  // a second copy of the row that no request has seen.
+  const fresh = unknownId();
+  await sql`insert into reports select (jsonb_populate_record(r, ${sql.json({ id: fresh })})).* from reports r where id = ${id}`;
+  const first = await request.get(`/r/${fresh}?mc_eid=FIRSTVISITOR`);
+  expect(first.status()).toBe(307);
+  expect(first.headers().location).toBe(`/r/${fresh}`);
+  const second = await request.get(`/r/${fresh}`);
+  expect(second.status()).toBe(200);
+  expect(await second.text()).not.toContain("FIRSTVISITOR");
+
+  await page.goto(`/r/${id}?utm_source=mail`);
+  await expect(page).toHaveURL(`/r/${id}`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+});
+
 test("a report is cached for 30 days and served again without the database; a missing ID for a minute", async ({
   page,
   request,
