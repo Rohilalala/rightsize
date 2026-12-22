@@ -165,6 +165,33 @@ test("the preview image answers 200 PNG with the success cache header, and 404 f
   }
 });
 
+const SECURITY = {
+  "content-security-policy":
+    "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'",
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "strict-origin-when-cross-origin",
+  "permissions-policy": "camera=(), microphone=(), geolocation=()",
+};
+
+test("the home page, a report, the preview image and the intake endpoint carry the security headers", async ({
+  page,
+  request,
+  marker,
+}) => {
+  const id = await createReport(page, [`Headers ${marker}`]);
+  const card = await request.get(`/r/${id}/opengraph-image/card`);
+  expect(card.headers()["cache-control"]).toBe(CARD_CACHE);
+  for (const res of [
+    await request.get("/"),
+    await request.get(`/r/${id}`),
+    card,
+    await request.post("/api/intake", { data: { description: "a bot" } }),
+  ]) {
+    expect(res.headers(), res.url()).toMatchObject(SECURITY);
+    expect(res.headers()["x-powered-by"], res.url()).toBeUndefined();
+  }
+});
+
 // Next keeps the first request's query string in the page it caches.
 test("a first visitor's query string is not served to the next reader", async ({
   page,

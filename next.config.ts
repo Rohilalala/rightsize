@@ -7,6 +7,25 @@ const nextConfig: NextConfig = {
   // a lead's email and company, a workload's labels. Nothing typed may reach
   // a log (next-config-js/logging.md, "Server Functions").
   logging: { serverFunctions: false },
+  poweredByHeader: false,
+  headers: async () => [
+    {
+      source: "/:path*",
+      headers: [
+        {
+          key: "Content-Security-Policy",
+          value:
+            "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'",
+        },
+        { key: "X-Content-Type-Options", value: "nosniff" },
+        { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        {
+          key: "Permissions-Policy",
+          value: "camera=(), microphone=(), geolocation=()",
+        },
+      ],
+    },
+  ],
   turbopack: {
     rules: {
       "*.css": {
