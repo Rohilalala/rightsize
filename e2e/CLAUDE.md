@@ -4,7 +4,7 @@
 Playwright suite against a production build (`next build` + `next start`) and a real Postgres: the main path, status codes and caching, link-preview bots, the report's lead form, sharing, page structure, phone layout and a keyboard pass. It is not part of `npm test` (Vitest includes only `src/` and `scripts/`) and not in CI, which has no database.
 
 ## Run / test
-- Local Postgres, once: `docker run -d --name rightsize-e2e-pg -e POSTGRES_PASSWORD=e2e -p 5544:5432 postgres:17`
+- Local Postgres, once: `docker run -d --name rightsize-e2e-pg -e POSTGRES_PASSWORD=e2e -p 127.0.0.1:5544:5432 postgres:17`
 - `export DATABASE_URL=postgres://postgres:e2e@localhost:5544/postgres && npm run db:migrate`
 - `npm run test:e2e` — builds, starts :3491 (real database) and :3492 (same build, database on a closed port), runs every spec in Chromium at 1280 × 800 and `layout.spec.ts` at 375 × 667. About 20 s with the build.
 - One file: `npm run test:e2e -- e2e/http.spec.ts`; one test: `npm run test:e2e -- -g "Enter pressed twice"`; one project: `npm run test:e2e -- --project=phone`

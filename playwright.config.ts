@@ -5,7 +5,7 @@ import postgres from "postgres";
 // stop here instead of building the app and failing test by test.
 if (!process.env.DATABASE_URL) {
   console.error(
-    "DATABASE_URL is not set: start a local Postgres (docker run -d --name rightsize-e2e-pg -e POSTGRES_PASSWORD=e2e -p 5544:5432 postgres:17), then run `DATABASE_URL=postgres://postgres:e2e@localhost:5544/postgres npm run db:migrate` and `npm run test:e2e` with the same DATABASE_URL.",
+    "DATABASE_URL is not set: start a local Postgres (docker run -d --name rightsize-e2e-pg -e POSTGRES_PASSWORD=e2e -p 127.0.0.1:5544:5432 postgres:17), then run `DATABASE_URL=postgres://postgres:e2e@localhost:5544/postgres npm run db:migrate` and `npm run test:e2e` with the same DATABASE_URL.",
   );
   process.exit(1);
 }
