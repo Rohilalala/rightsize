@@ -129,7 +129,8 @@ export function LineEditor(props: {
       className={`rounded-row px-[13px] max-[480px]:px-3 ${open ? "pb-5" : "hover:bg-ink/6"}`}
     >
       <div className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 py-1.5">
-        <div className="min-w-0 flex-1">
+        {/* Never squeezed to nothing: a long status goes under it instead. */}
+        <div className="min-w-24 flex-1">
           <h3 id={id("heading")} className="text-[15px] font-medium text-muted">
             Line {index + 1}
           </h3>

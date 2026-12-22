@@ -434,6 +434,35 @@ test("the chat notes an answer starting with a capital", async ({ page }) => {
   ).toContainText("Noted. Evenly.");
 });
 
+test("a report's five-item menu is on one row at 375 px", async ({
+  page,
+  marker,
+}) => {
+  await page.setViewportSize({ width: 375, height: 700 });
+  await createReport(page, [`Menu ${marker}`]);
+  expect(
+    await page
+      .getByRole("navigation", { name: "Sections" })
+      .getByRole("list")
+      .evaluate((e) => e.scrollWidth - e.clientWidth),
+  ).toBeLessThanOrEqual(0);
+});
+
+test("on a phone a long status leaves the line's heading whole", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 700 });
+  await openForm(page);
+  await line(page, 1).getByLabel("Provider").selectOption({ label: "OpenAI" });
+  await line(page, 1)
+    .getByLabel("Model", { exact: true })
+    .selectOption({ label: "GPT-6 Luna" });
+  await expect(line(page, 1)).toContainText("Needs requests per month");
+  const heading = line(page, 1).getByRole("heading", { name: "Line 1" });
+  // One line of text.
+  expect((await heading.boundingBox())?.height).toBeLessThan(30);
+});
+
 test("the phone menu is 14 px and fits at 320 px", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await openForm(page);
