@@ -93,14 +93,19 @@ export function FollowUp(props: {
   const log = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const question = useRef<HTMLParagraphElement>(null);
+  const asking = useRef<HTMLDivElement>(null);
+  const status = useRef<HTMLParagraphElement>(null);
+  const again = useRef<HTMLButtonElement>(null);
 
   // The newest message stays in view, and the whole box with the place to
   // answer.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs per message
   useLayoutEffect(() => {
     log.current?.scrollTo({ top: log.current.scrollHeight });
-    box.current?.scrollIntoView({ block: "nearest" });
+    if (!ask) box.current?.scrollIntoView({ block: "nearest" });
   }, [said.length, state, ask?.id]);
+  // With a question up, what must be on screen is it and the place to answer,
+  // on a short window too.
   // Ready to type, except on a touch screen, where that would open the
   // keyboard over the answers: there the question itself takes focus.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs per question
@@ -108,7 +113,27 @@ export function FollowUp(props: {
     if (!ask) return;
     const typing = matchMedia("(pointer: fine)").matches;
     (typing ? input : question).current?.focus({ preventScroll: true });
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const wrapper = asking.current;
+    if (!wrapper) return;
+    // The answers grow in from no height (globals.css, ".answers"): measure
+    // once they have.
+    Promise.allSettled(
+      wrapper.getAnimations({ subtree: true }).map((a) => a.finished),
+    ).then(() =>
+      wrapper.scrollIntoView({
+        block: "nearest",
+        behavior: still ? "auto" : "smooth",
+      }),
+    );
   }, [ask?.id]);
+
+  // The questions and their controls go once the text is sent: focus waits on
+  // the last message ("Reading it now…"), then on "Try again".
+  useEffect(() => {
+    if (state === "sending") status.current?.focus({ preventScroll: true });
+    if (state === "failed") again.current?.focus();
+  }, [state]);
 
   const tell = (...more: Said[]) => setSaid((s) => [...s, ...more]);
 
@@ -284,6 +309,8 @@ export function FollowUp(props: {
           <p
             // biome-ignore lint/suspicious/noArrayIndexKey: only ever appended
             key={i}
+            ref={i === said.length - 1 ? status : undefined}
+            tabIndex={-1}
             className={
               m.who === "you"
                 ? "said max-w-[85%] self-end whitespace-pre-wrap rounded-[22px] rounded-br-md bg-action px-5 py-3 text-on-action [overflow-wrap:anywhere]"
@@ -296,82 +323,86 @@ export function FollowUp(props: {
       </div>
 
       {ask && words && (
-        <div key={ask.id} className="answers px-6 pt-3 pb-5 max-sm:px-4">
+        <div ref={asking} className="scroll-mb-4">
+          {/* Mounted from question to question, so each new one is announced. */}
           <p
             ref={question}
             id={`${id}-ask`}
             tabIndex={-1}
             aria-live="polite"
-            className="text-xl/7 font-name tracking-name outline-none"
+            className="px-6 pt-3 text-xl/7 font-name tracking-name outline-none max-sm:px-4"
           >
             {words.ask}
           </p>
-          <p className="mt-1 mb-4 max-w-[68ch] text-muted">
-            {words.warn && (
-              <span className="text-warning-ink">{words.warn} </span>
+          <div key={ask.id} className="answers px-6 pb-5 max-sm:px-4">
+            <p className="mt-1 mb-4 max-w-[68ch] text-muted">
+              {words.warn && (
+                <span className="text-warning-ink">{words.warn} </span>
+              )}
+              {words.why} {words.note}
+            </p>
+            {ask.kind === "name" ? (
+              <ModelPicker
+                words={w}
+                models={
+                  ask.name.gone
+                    ? models.filter(
+                        (m) => m.providerLabel === ask.name.gone?.provider,
+                      )
+                    : models
+                }
+                only={
+                  !ask.name.gone && ask.name.options.length > 0
+                    ? ask.name.options
+                    : undefined
+                }
+                labelledBy={`${id}-ask`}
+                onPick={(full) => name(ask, full, full)}
+              />
+            ) : ask.kind === "part" && ask.key === "model" ? (
+              <ModelPicker
+                words={w}
+                models={models}
+                only={optionsFor("model", text, ctx).map((o) => o.label)}
+                labelledBy={`${id}-ask`}
+                onPick={(full) => write(w.modelIs.replace(BLANK, full), full)}
+              />
+            ) : (
+              <Answers
+                labelledBy={`${id}-ask`}
+                options={
+                  ask.kind === "split"
+                    ? w.splitOptions
+                    : optionsFor(ask.key, text, ctx)
+                }
+                onPick={(o) => write(o.add, o.label)}
+              />
             )}
-            {words.why} {words.note}
-          </p>
-          {ask.kind === "name" ? (
-            <ModelPicker
-              words={w}
-              models={
-                ask.name.gone
-                  ? models.filter(
-                      (m) => m.providerLabel === ask.name.gone?.provider,
-                    )
-                  : models
-              }
-              only={
-                !ask.name.gone && ask.name.options.length > 0
-                  ? ask.name.options
-                  : undefined
-              }
-              labelledBy={`${id}-ask`}
-              onPick={(full) => name(ask, full, full)}
-            />
-          ) : ask.kind === "part" && ask.key === "model" ? (
-            <ModelPicker
-              words={w}
-              models={models}
-              only={optionsFor("model", text, ctx).map((o) => o.label)}
-              labelledBy={`${id}-ask`}
-              onPick={(full) => write(w.modelIs.replace(BLANK, full), full)}
-            />
-          ) : (
-            <Answers
-              labelledBy={`${id}-ask`}
-              options={
-                ask.kind === "split"
-                  ? w.splitOptions
-                  : optionsFor(ask.key, text, ctx)
-              }
-              onPick={(o) => write(o.add, o.label)}
-            />
-          )}
-          <form onSubmit={onReply} className="mt-3 flex gap-2">
-            <label htmlFor={`${id}-reply`} className="sr-only">
-              {w.reply}
-            </label>
-            <input
-              ref={input}
-              id={`${id}-reply`}
-              type="text"
-              value={reply}
-              maxLength={300}
-              autoComplete="off"
-              onChange={(e) => setReply(e.target.value)}
-              placeholder={`${w.reply}. ${words.retry}`}
-              className="min-h-12 min-w-0 flex-1 rounded-full border border-control bg-transparent px-5 text-ellipsis placeholder:text-muted"
-            />
-            <button
-              type="submit"
-              className="inline-flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-full bg-action text-on-action transition-[color,background-color] duration-150 hover:bg-action-hover motion-reduce:transition-none"
-            >
-              <Glyph d="M8 13V3.5M3.5 8L8 3.5 12.5 8" />
-              <span className="sr-only">{w.send}</span>
-            </button>
-          </form>
+            <form onSubmit={onReply} className="mt-3 flex gap-2">
+              <label htmlFor={`${id}-reply`} className="sr-only">
+                {w.reply}
+              </label>
+              <input
+                ref={input}
+                id={`${id}-reply`}
+                aria-describedby={`${id}-ask`}
+                type="text"
+                value={reply}
+                maxLength={300}
+                autoComplete="off"
+                onChange={(e) => setReply(e.target.value)}
+                placeholder={`${w.reply}. ${words.retry}`}
+                className="min-h-12 min-w-0 flex-1 rounded-full border border-control bg-transparent px-5 text-ellipsis placeholder:text-muted"
+              />
+              <button
+                type="submit"
+                className="inline-flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-full bg-action text-on-action transition-[color,background-color] duration-150 hover:bg-action-hover motion-reduce:transition-none"
+              >
+                <Glyph d="M8 13V3.5M3.5 8L8 3.5 12.5 8" />
+                <span className="sr-only">{w.send}</span>
+              </button>
+            </form>
+          </div>
         </div>
       )}
 
@@ -414,6 +445,7 @@ export function FollowUp(props: {
           )}
           {state === "failed" && (
             <button
+              ref={again}
               type="button"
               onClick={() => send(text, [])}
               className={quiet}

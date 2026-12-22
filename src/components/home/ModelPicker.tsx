@@ -53,7 +53,8 @@ export function ModelPicker(props: {
       <ul
         aria-labelledby={props.labelledBy}
         // Half a row shows at the end, so it is plain that there are more.
-        className="relative -mx-1 max-h-80 divide-y divide-hairline overflow-y-auto px-1"
+        // On a very short window it gives way to the question and the reply.
+        className="relative -mx-1 max-h-80 divide-y divide-hairline overflow-y-auto px-1 [@media(max-height:520px)]:max-h-24"
       >
         {byFamily(models.filter((m) => m.providerLabel === provider)).map(
           ([family, versions]) => (

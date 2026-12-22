@@ -207,3 +207,87 @@ test("the chat takes a one-word answer, and says what it wants when it cannot re
     page.getByText('You wrote "opus". Which one is it?'),
   ).toBeVisible();
 });
+
+test("a description close to the limit is sent as it is, with no questions", async ({
+  page,
+}) => {
+  const long = `A support bot. ${"We help people with their orders. ".repeat(50)}`;
+  expect(long.length).toBeGreaterThan(1600);
+  let sent = "";
+  await page.route("**/api/intake", (route) => {
+    sent = route.request().postDataJSON().description;
+    return route.fulfill({ json: { ok: true, lines: [helped("Bot")] } });
+  });
+  await openForm(page);
+  await promptBox(page).fill(long);
+  await page.getByRole("button", { name: GRADE }).click();
+  await expect(page.getByText("Found 1 line.", { exact: true })).toBeFocused();
+  expect(sent.trim()).toBe(long.trim());
+});
+
+test("focus waits on the chat's status while it reads, then goes to Try again", async ({
+  page,
+}) => {
+  let answer: () => void = () => {};
+  const answered = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await page.route("**/api/intake", async (route) => {
+    await answered;
+    await route.fulfill({ json: { ok: false, reason: "disabled" } });
+  });
+  await openForm(page);
+  await promptBox(page).fill("A support bot.");
+  await page.getByRole("button", { name: GRADE }).click();
+  await page.getByRole("button", { name: "Send it as it is" }).click();
+  await expect(
+    page.getByText("That is everything. Reading it now…"),
+  ).toBeFocused();
+  answer();
+  await expect(page.getByRole("button", { name: "Try again" })).toBeFocused();
+});
+
+test("the reply field is described by its question, which stays one live region", async ({
+  page,
+}) => {
+  await openForm(page);
+  await promptBox(page).fill("A support bot.");
+  await page.getByRole("button", { name: GRADE }).click();
+  const reply = page.getByRole("textbox", { name: "Type your answer" });
+  await expect(reply).toHaveAccessibleDescription(
+    "Which model do you run today?",
+  );
+  const region = await page
+    .locator('[aria-live="polite"][tabindex="-1"]')
+    .elementHandle();
+  await page.getByRole("button", { name: "Skip this one" }).click();
+  await expect(reply).toHaveAccessibleDescription(
+    "About how many requests a month?",
+  );
+  expect(await region?.evaluate((e) => e.isConnected && e.textContent)).toBe(
+    "About how many requests a month?",
+  );
+});
+
+for (const height of [680, 450])
+  test(`each question and its reply field are on screen at 1280 × ${height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height });
+    await openForm(page);
+    await promptBox(page).fill("We have a thing.");
+    await page.getByRole("button", { name: GRADE }).click();
+    const reply = page.getByRole("textbox", { name: "Type your answer" });
+    const question = page.locator('[aria-live="polite"][tabindex="-1"]');
+    for (const ask of [
+      "Which model do you run today?",
+      "About how many requests a month?",
+      "What does it mostly do?",
+      "How long is a typical prompt?",
+    ]) {
+      await expect(question).toHaveText(ask);
+      await expect(reply).toBeInViewport({ ratio: 1 });
+      await expect(question).toBeInViewport({ ratio: 1 });
+      await page.getByRole("button", { name: "Skip this one" }).click();
+    }
+  });

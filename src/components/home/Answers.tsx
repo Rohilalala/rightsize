@@ -11,7 +11,7 @@ export function Answers(props: {
   return (
     <ul
       aria-labelledby={props.labelledBy}
-      className="relative -mx-1 grid max-h-72 grid-cols-2 gap-2 overflow-y-auto p-1 md:grid-cols-3"
+      className="relative -mx-1 grid max-h-72 grid-cols-2 gap-2 overflow-y-auto p-1 md:grid-cols-3 [@media(max-height:520px)]:max-h-32"
     >
       {props.options.map((o) => {
         const on = props.picked?.(o);
