@@ -256,3 +256,24 @@ test("a model reply with no version is kept and asked about next", () => {
   const text = withAnswer("model", add ?? "", "A bot.", ctx);
   expect(toAsk(text, models)[0]?.id).toBe("name:opus");
 });
+
+test("a negated reply is not read as the thing it rules out", () => {
+  for (const [key, reply] of [
+    ["quality", "not the cheapest"],
+    ["quality", "it isn't the best"],
+    ["input", "not long"],
+    ["output", "they are never short"],
+    ["requests", "not 5000"],
+    ["model", "not Claude Opus 5.6"],
+    ["provider", "anything without OpenAI"],
+    ["task", "we don't do coding"],
+  ] as const)
+    expect(read(key, reply), `${key}: ${reply}`).toBeNull();
+  const name = toAsk("a bot on GPT 6.2", models)[0];
+  if (name?.kind !== "name") throw new Error("no name question");
+  expect(readName("not Sol", name.name, models)).toBeNull();
+  expect(readSplit("not evenly", ctx)).toBeNull();
+  expect(read("repeats", "no, never")).toBe(
+    "Nothing long repeats between requests.",
+  );
+});

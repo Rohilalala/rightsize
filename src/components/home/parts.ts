@@ -120,6 +120,10 @@ const number = (reply: string) => {
   return m && `${m[1]}${m[2] ? (m[2].length > 1 ? " " : "") + m[2] : ""}`;
 };
 
+// "not the cheapest", "not long": the words name the answer the writer is
+// ruling out. Only a yes/no question can read a no.
+const NEGATED = /\b(?:not|no|never|without|nothing|isnt)\b|n['’]t\b/i;
+
 // A typed reply, read as an answer to one question and nothing else: it
 // becomes one of the part's own sentences (at most with a number or a model
 // name of ours in it), or null when it is not an answer. The reply itself is
@@ -139,6 +143,7 @@ export function readReply(
     (o) => o.label.toLowerCase() === reply.toLowerCase(),
   );
   if (same) return same.add;
+  if (key !== "repeats" && key !== "wait" && NEGATED.test(reply)) return null;
   const s = spot(reply, models);
   const { gap } = w.parts[key];
 
@@ -246,7 +251,7 @@ export function readName(
   models: SpotModel[],
 ): string | null {
   const reply = typed.trim().slice(0, 300);
-  if (reply === "") return null;
+  if (reply === "" || NEGATED.test(reply)) return null;
   // With the maker in front, so "soul" is read as it is beside "GPT".
   const maker = name.options.some((o) => o.startsWith("GPT")) ? "GPT" : "model";
   const { hits, unclear } = readNames(`${maker} ${reply}`, models);
@@ -286,6 +291,7 @@ export const splitAnswer = (add: string, names: string[]): string =>
 
 // A reply to the question about shared requests.
 export function readSplit(typed: string, { words: w }: PartsContext) {
+  if (NEGATED.test(typed)) return null;
   const [even, each] = w.splitOptions;
   if (/\beven|\bequal|\bsplit|\btotal\b|\bshare/i.test(typed)) return even;
   return /\beach\b|\bper model\b|\bevery\b|\ball of them\b/i.test(typed)
