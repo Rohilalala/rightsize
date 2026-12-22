@@ -100,6 +100,10 @@ export function LineEditor(props: {
     setTouched((t) => new Set(t).add(field));
   const inferred = (field: keyof WorkloadLine) => line.inferred.includes(field);
   // Every field of a line shows its own mark, so the count matches the dots.
+  // With no provider there is no model to choose: the error is Provider's.
+  const noProvider = provider === "" ? error("modelId") : undefined;
+  const providerError = noProvider && "Choose a provider";
+  const modelError = noProvider ? undefined : error("modelId");
   const toCheck = line.inferred.length;
   const set = <K extends keyof WorkloadLine>(key: K, value: DraftLine[K]) =>
     onChange(setField(line, key, value));
@@ -189,9 +193,9 @@ export function LineEditor(props: {
             />
           </Field>
 
-          <Field id={id("provider")} label="Provider">
+          <Field id={id("provider")} label="Provider" error={providerError}>
             <select
-              {...aria(id("provider"))}
+              {...aria(id("provider"), providerError)}
               value={provider}
               onChange={(e) => {
                 const next = e.target.value as Provider | "";
@@ -213,10 +217,10 @@ export function LineEditor(props: {
             id={id("modelId")}
             label="Model"
             inferred={inferred("modelId")}
-            error={error("modelId")}
+            error={modelError}
           >
             <select
-              {...aria(id("modelId"), error("modelId"))}
+              {...aria(id("modelId"), modelError)}
               value={line.modelId ?? ""}
               onChange={(e) => set("modelId", e.target.value || null)}
               onBlur={touch("modelId")}

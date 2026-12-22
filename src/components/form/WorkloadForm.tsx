@@ -95,7 +95,13 @@ export function WorkloadForm(props: {
         true,
       );
     });
-    if (first) document.getElementById(first)?.focus();
+    if (!first) return;
+    // A model cannot be chosen before its provider (LineEditor).
+    const provider = document.getElementById(
+      first.replace(/modelId$/, "provider"),
+    ) as HTMLSelectElement | null;
+    const needsProvider = first.endsWith("modelId") && provider?.value === "";
+    (needsProvider ? provider : document.getElementById(first))?.focus();
   }
 
   function remove(i: number) {

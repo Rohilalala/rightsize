@@ -291,3 +291,17 @@ for (const height of [680, 450])
       await page.getByRole("button", { name: "Skip this one" }).click();
     }
   });
+
+test("Calculate with no provider asks for the provider, not the model", async ({
+  page,
+}) => {
+  await openForm(page);
+  await page.getByRole("button", { name: "Calculate" }).click();
+  const provider = line(page, 1).getByLabel("Provider");
+  await expect(provider).toBeFocused();
+  await expect(provider).toHaveAccessibleDescription("Choose a provider");
+  const model = line(page, 1).getByLabel("Model", { exact: true });
+  await expect(model).not.toHaveAttribute("aria-invalid");
+  await provider.selectOption({ label: "OpenAI" });
+  await expect(model).toHaveAccessibleDescription("Choose a model");
+});
