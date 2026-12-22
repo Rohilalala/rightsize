@@ -1,5 +1,6 @@
 import "server-only";
 import { and, eq, isNull, sql } from "drizzle-orm";
+import { oneLine } from "@/schema/text";
 import { type Lead, leadSchema } from "@/schema/workload";
 import { db } from "@/server/db/client";
 import { leads } from "@/server/db/schema";
@@ -50,6 +51,8 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
 // Trimmed, and an empty string becomes absent.
 const tidy = (v: unknown) =>
   typeof v === "string" ? v.trim() || undefined : v;
+// Company and role are free text: only the email may be refused.
+const tidyText = (v: unknown) => tidy(typeof v === "string" ? oneLine(v) : v);
 
 // A class-like name ("Error", "TypeError"); anything else could carry
 // submitted text, so it is logged as "Error".
@@ -77,8 +80,8 @@ export async function saveLeadWith(
         ? {
             ...input,
             email: tidy(input.email),
-            company: tidy(input.company),
-            role: tidy(input.role),
+            company: tidyText(input.company),
+            role: tidyText(input.role),
           }
         : input,
     );

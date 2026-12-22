@@ -1,6 +1,7 @@
 import { newId } from "@/components/form/draft";
 import { TOKEN_DEFAULTS } from "@/data/defaults";
 import { vagueQuality } from "@/schema/quality";
+import { oneLine } from "@/schema/text";
 import {
   type DraftLine,
   LIMITS,
@@ -33,14 +34,6 @@ function cut(text: string, max: number): string {
   }
   return out;
 }
-
-// The browser's schema refuses control characters and lone surrogates, after
-// the call is paid for.
-const clean = (label: string) =>
-  label
-    .replace(/\p{Cs}/gu, "")
-    .replace(/[\s\p{Cc}]+/gu, " ")
-    .trim();
 
 // Model output → draft form lines. Every value the user did not state is
 // filled from a fixed default and listed in `inferred`; a missing volume or an
@@ -123,7 +116,7 @@ export function normalize(
 
     return {
       id: newId(),
-      label: cut(clean(l.label ?? ""), LIMITS.label).trimEnd(),
+      label: cut(oneLine(l.label ?? ""), LIMITS.label).trimEnd(),
       modelId,
       requestsPerMonth: l.requestsPerMonth,
       inputTokens,

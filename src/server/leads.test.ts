@@ -550,6 +550,21 @@ test("empty optional text becomes absent", async () => {
   expect(rows[0]).not.toHaveProperty("website");
 });
 
+test.each([
+  ["a pasted tab", "Acme\tInc", "Acme Inc"],
+  ["pasted line breaks", "Acme\r\n\nInc\n", "Acme Inc"],
+  ["control characters", "Ac\u0007me\u0000Inc\u007f", "Ac me Inc"],
+  ["a lone surrogate", "Acme\uD800 \uDC00Inc", "Acme Inc"],
+  ["nothing but controls", "\u0000\t", undefined],
+])("%s in company or role is tidied, not refused", async (_, typed, stored) => {
+  const { rows, save } = setup();
+  await expect(
+    save({ ...input, company: typed, role: typed }),
+  ).resolves.toEqual(OK);
+  expect(rows[0]?.company).toBe(stored);
+  expect(rows[0]?.role).toBe(stored);
+});
+
 test("a spend band is kept", async () => {
   const { rows, save } = setup();
   await save({ ...input, spendBand: "10k-50k" });
@@ -557,10 +572,6 @@ test("a spend band is kept", async () => {
 });
 
 test.each([
-  ["a control character in company", { company: "Ac\u0007me" }],
-  ["a lone surrogate in company", { company: "Acme\uD800" }],
-  ["a control character in role", { role: "C\u0000TO" }],
-  ["a lone surrogate in role", { role: "\uDC00CTO" }],
   ["an unknown spend band", { spendBand: "lots" }],
 ])("%s is invalid", async (_, extra) => {
   const { rows, save } = setup();
