@@ -66,7 +66,7 @@ const FORMULA: Record<MathStep["step"], string> = {
   baseline: `Today: the current model with the batch and caching used today.${TODAY}${PRICING}`,
   downgrade: `Every request moves to the recommended model, batch and caching unchanged; always applied. Keeping the current model changes nothing, so it costs today's bill.${CAUTIOUS}${PRICING}`,
   routing: `The routed share of requests moves to the routed model: the model rated ${TIER_WORDS.C} or better for the task that costs least on its own after every lever. Routing is kept only if the line ends cheaper with it, after caching and batch, than without it.${CAUTIOUS}${PRICING}`,
-  caching: `Explicit caching turned on; kept only if it lowers the cost. Weighed before batch because, in a change, batched requests get no cache prices.${CAUTIOUS}${PRICING}`,
+  caching: `Explicit caching turned on; kept only if it lowers the cost. On a line that runs batch today, caching with batch off is tried too, and the cheaper of the two kept. Weighed before batch because, in a change, batched requests get no cache prices.${CAUTIOUS}${PRICING}`,
   batch: `The batchable share goes through the batch API; kept only if it lowers the cost that already includes caching.${CAUTIOUS}${PRICING}`,
   meterline:
     "Meterline saving = optimised cost × committed-capacity discount; cost = optimised cost − Meterline saving.",
@@ -175,8 +175,13 @@ export function reasonFor(
   applied: Lever[],
   pool: string[],
   ruledOut: boolean,
+  stopsBatch: boolean,
   data: EngineData,
 ) {
+  const words = (l: Lever) =>
+    l === "caching" && stopsBatch
+      ? "caching in place of batch"
+      : LEVER_WORDS[l];
   const cur = modelOf(line.modelId, data).name;
   const pct =
     r.currentCost > 0
@@ -184,7 +189,7 @@ export function reasonFor(
       : 0;
   const saved =
     applied.length > 0
-      ? `with ${and(applied.map((l) => LEVER_WORDS[l]))}, this line costs ${pct}% less`
+      ? `with ${and(applied.map(words))}, this line costs ${pct}% less`
       : "no other lever shows a saving at the cautious prices used for changes";
   if (r.recommendedModelId !== line.modelId) {
     const rec = modelOf(r.recommendedModelId, data).name;
@@ -225,6 +230,7 @@ export function notesFor(
   hasOptions: boolean,
   ruledOut: boolean,
   recStance: Stance,
+  stopsBatch: boolean,
   data: EngineData,
 ) {
   const recId = r.recommendedModelId;
@@ -259,6 +265,10 @@ export function notesFor(
   if (paid.costlier.includes("routing") && r.routedModelId !== null)
     notes.push(
       `Routing the easy share to ${modelOf(r.routedModelId, data).name} costs more before the other levers, and pays off through ${by}.`,
+    );
+  if (stopsBatch)
+    notes.push(
+      "This plan stops the batch you run today: with caching on, sending these requests in real time costs less than batching them without it.",
     );
   for (const m of new Set([cur, rec]))
     if (pastBand(m, line))

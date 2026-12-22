@@ -1,6 +1,7 @@
 import { describe, expect, it, test } from "vitest";
 import { engineData } from "@/data";
 import type { EngineData, ModelPrice, Tier, TierEntry } from "@/data/types";
+import { runEngine } from "@/engine";
 import { costOf } from "@/engine/cost";
 import { TRADE_OFF } from "@/engine/explain";
 import { fixtureData } from "@/engine/fixture";
@@ -1640,5 +1641,46 @@ describe("the recommendation is read as today's model is (real data)", () => {
     });
     expect(r.recommendedModelId).toBe("deepseek-flash");
     expect(r.optimisedCost).toBeCloseTo(275.4, 6);
+  });
+});
+
+describe("a batch in use can give way to caching (real data)", () => {
+  // Haiku 5.5, 3,000 in (2,700 repeated) and 20 out, 10,000,000 requests, all
+  // able to wait. Batched: (3,000 × $0.10 + 20 × $0.50) / 1M ÷ 2 =
+  // $0.000155, $1,550. Cached in real time, nearly every request a hit:
+  // (300 × $0.10 + 2,700 × $0.01 + 20 × $0.50) / 1M = $0.000067, $670.
+  const line: WorkloadLine = {
+    ...base,
+    modelId: "claude-haiku-5-5",
+    quality: "cheapest",
+    requestsPerMonth: 10_000_000,
+    inputTokens: 3_000,
+    outputTokens: 20,
+    cachedPrefixShare: 0.9,
+    batchableShare: 1,
+    usesBatch: true,
+  };
+  const note =
+    "This plan stops the batch you run today: with caching on, sending these requests in real time costs less than batching them without it.";
+
+  it("stops the batch, says so, and saves as much as without one", () => {
+    const r = runEngine({ lines: [line] }, engineData);
+    const [on] = r.lines;
+    const off = runLine({ ...line, usesBatch: false }, engineData);
+    expect(on.currentCost).toBeCloseTo(1_550, 6);
+    expect(on.optimisedCost).toBeCloseTo(off.optimisedCost, 6);
+    expect(on.optimisedCost).toBeCloseTo(670, 0);
+    expect(r.grade.letter).not.toBe("A");
+    expect(on.notes).toContain(note);
+    expect(on.reason).toContain("caching in place of batch");
+    expect(off.notes).not.toContain(note);
+    expect(on.math.at(-1)?.inputs.batch).toBe("off");
+  });
+
+  it("keeps the batch where it is the cheaper of the two", () => {
+    // No repeated prompt: batching is the only discount.
+    const r = runLine({ ...line, cachedPrefixShare: 0 }, engineData);
+    expect(r.notes).not.toContain(note);
+    expect(r.math.at(-1)?.inputs.batch).toBe("on");
   });
 });

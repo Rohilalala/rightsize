@@ -112,6 +112,13 @@ function settle(raw: Record<Lever, number>) {
   return { savings, carry, paidOffBy };
 }
 
+// Whether `c` leaves off a batch the line runs today, on a model that has one.
+const dropsBatch = (line: WorkloadLine, c: Config, data: EngineData) =>
+  !c.opts.batch &&
+  line.usesBatch &&
+  line.batchableShare > 0 &&
+  c.alloc.some((a) => modelOf(a.modelId, data).batchDiscount !== null);
+
 const todayOpts = (line: WorkloadLine): CostOptions => ({
   batch: line.usesBatch,
   explicitCaching: line.usesCaching,
@@ -234,6 +241,8 @@ function priced(line: WorkloadLine, c: Config, data: EngineData) {
 // `routedId` is given, the easy share routed to it. The model switch and that
 // routing are always made; caching and batch are kept only if they lower the
 // cost. runLine decides whether to route by running both ways.
+// A step may offer more than one way to make it: the first is the step itself,
+// and another replaces it only if it ends cheaper still.
 // ponytail: caching, then batch, is each kept greedily at the flags left by
 // the steps before it, not chosen by searching every combination of the two.
 function runFor(
@@ -243,36 +252,46 @@ function runFor(
   data: EngineData,
 ): Run {
   const share = data.routingEasyShare[line.task];
-  const steps: { lever: Lever; next: (c: Config) => Config | null }[] = [
+  const steps: { lever: Lever; next: (c: Config) => Config[] }[] = [
     // Keeping today's model changes nothing: the same config, not repriced.
     {
       lever: "downgrade",
-      next: (c) =>
+      next: (c) => [
         modelId === line.modelId ? c : { ...c, alloc: all(modelId) },
+      ],
     },
     {
       lever: "routing",
       next: (c) =>
         routedId === null
-          ? null
-          : {
-              ...c,
-              alloc: [
-                { modelId, share: 1 - share },
-                { modelId: routedId, share },
-              ],
-            },
+          ? []
+          : [
+              {
+                ...c,
+                alloc: [
+                  { modelId, share: 1 - share },
+                  { modelId: routedId, share },
+                ],
+              },
+            ],
     },
     {
       lever: "caching",
-      next: (c) => ({ ...c, opts: { ...c.opts, explicitCaching: true } }),
+      // Someone batching today may be better off caching in real time, so that
+      // is tried too, where the prompt has a part to cache.
+      next: (c) => {
+        const on = { ...c, opts: { ...c.opts, explicitCaching: true } };
+        const realTime = { ...on, opts: { ...on.opts, batch: false } };
+        return line.usesBatch && line.cachedPrefixShare > 0
+          ? [on, realTime]
+          : [on];
+      },
     },
     // ponytail: batch is all-or-nothing per line (the whole batchable share or
-    // none), and a batch already in use is never switched off even if caching
-    // alone would be cheaper; searching the batched fraction would fix both.
+    // none); searching the batched fraction would fix that.
     {
       lever: "batch",
-      next: (c) => ({ ...c, opts: { ...c.opts, batch: true } }),
+      next: (c) => [{ ...c, opts: { ...c.opts, batch: true } }],
     },
   ];
 
@@ -298,16 +317,23 @@ function runFor(
   ];
   for (const { lever, next } of steps) {
     costEntering[lever] = cost;
-    const n = next(config);
-    if (n === null) continue;
+    const ways = next(config);
+    if (ways.length === 0) continue;
     const before = config.alloc;
-    if (!changes(line, config, n, data)) {
+    let best: { n: Config; trial: number } | undefined;
+    for (const [i, n] of ways.entries()) {
+      if (!changes(line, config, n, data)) continue;
+      const trial = priceOf(line, n, currentCost, data);
+      const beat = Math.min(cost, best?.trial ?? cost);
+      if (i === 0 || beat - trial > tolerance(beat)) best = { n, trial };
+    }
+    if (best === undefined) {
       const costs = { costBefore: cost, applied: "no", cost };
       const step = { ...priced(line, config, data), costs, alsoFrom: before };
       math.push(mathStep(lever, line, step, data));
       continue;
     }
-    const trial = priceOf(line, n, currentCost, data);
+    const { n, trial } = best;
     const forced = lever === "downgrade" || lever === "routing";
     const applied = trial < cost || forced;
     if (applied) {
@@ -488,9 +514,10 @@ export function runLine(line: WorkloadLine, data: EngineData): LineResult {
       ),
     }));
   const result = { ...chosen, savings };
+  const stopsBatch = dropsBatch(line, plan, data);
   return {
     ...result,
-    reason: reasonFor(line, result, applied, pool, ruledOut, data),
+    reason: reasonFor(line, result, applied, pool, ruledOut, stopsBatch, data),
     notes: notesFor(
       line,
       chosen,
@@ -498,6 +525,7 @@ export function runLine(line: WorkloadLine, data: EngineData): LineResult {
       options.length > 0,
       ruledOut,
       stanceOf(line, chosen.recommendedModelId, plan.opts, data, true),
+      stopsBatch,
       data,
     ),
     // Each model's own note: current, recommended, then routed, once per text.
