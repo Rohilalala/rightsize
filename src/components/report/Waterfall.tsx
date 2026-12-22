@@ -1,8 +1,60 @@
+import { SpendStrip } from "@/components/motion/SpendStrip";
 import type { Lever, Totals } from "@/engine";
 import { CostRibbon } from "./CostRibbon";
+import { formatPct, formatUsd } from "./format";
 import { Money } from "./Money";
-import { Swatch } from "./Swatch";
+import { LEVER_BG, Swatch } from "./Swatch";
 import { costPoints, hasLeverSavings, isLever, waterfallBars } from "./view";
+
+// Today's bill cut into what is still paid and what each lever takes off it,
+// by the tiles' settled savings, so the parts sum to the bill. The strip is
+// decorative; the list under it says every amount and share.
+function Split({ totals }: { totals: Totals }) {
+  const parts = [
+    { key: "kept", name: "Still paid", value: totals.optimised, bg: "bg-ink" },
+    ...waterfallBars(totals)
+      .filter(isLever)
+      .map((b) => ({
+        key: b.key,
+        name: b.label,
+        value: b.value,
+        bg: LEVER_BG[b.key as Lever],
+      })),
+  ];
+  const share = (value: number) => {
+    const of = value / totals.current;
+    return of > 0 && of < 0.005 ? "<1%" : formatPct(of);
+  };
+  return (
+    <div className="mt-4">
+      <SpendStrip
+        parts={parts.map((p) => ({
+          key: p.key,
+          value: p.value,
+          // LEVER_BG is "bg-<colour name>".
+          color: `var(--color-${p.bg.slice(3)})`,
+        }))}
+      />
+      <ul
+        aria-label="Today's bill, split"
+        className="flex flex-wrap gap-x-6 gap-y-1 text-[15px] max-sm:flex-col"
+      >
+        {parts.map((p) => (
+          <li key={p.key} className="flex flex-wrap items-center gap-x-2">
+            <span
+              aria-hidden="true"
+              className={`size-[9px] rounded-[3px] ${p.bg}`}
+            />
+            <span className="text-muted">{p.name}</span>
+            <span className="tabular-nums">
+              {formatUsd(p.value)} a month, {share(p.value)}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 // The cost ribbon; with no lever saving, one sentence and the table instead.
 // The lever gauges are in the summary's lever tiles (Summary.tsx).
@@ -29,6 +81,7 @@ export function Waterfall(props: { totals: Totals; idPrefix: string }) {
             Monthly spend, then each change in turn. Every step starts where the
             last one ended, so no saving is counted twice.
           </p>
+          <Split totals={totals} />
           {/* The ribbon has its own padding; it stops just inside the card's
               hairline. */}
           <div className="-mx-[22px] mt-4 max-[480px]:-mx-[15px]">

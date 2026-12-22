@@ -1139,3 +1139,19 @@ input[type="checkbox"]:disabled {
     scroll-behavior: smooth;
   }
 }
+
+/* The cost ribbon cuts its axis labels at a share of its width, which on a
+   phone is shorter than "After routing": there they take two lines. */
+.report .activity-ribbon__tick {
+  max-width: 36%;
+}
+@media (width < 640px) {
+  .report .activity-ribbon__tick,
+  .report .activity-ribbon__stamp {
+    white-space: normal;
+    line-height: 1.25;
+  }
+  .report .activity-ribbon {
+    padding-bottom: 2.5rem;
+  }
+}

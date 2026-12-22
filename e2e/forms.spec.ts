@@ -323,3 +323,44 @@ test("a workload of no requests or no input makes no report", async ({
   await expect(input).toHaveAccessibleDescription(/Enter at least 1\./);
   await expect(page).toHaveURL("/");
 });
+
+test("the cost section splits today's bill by lever, and fits 320 px", async ({
+  page,
+  marker,
+}) => {
+  await createReport(page, [`Split ${marker}`]);
+  await page.setViewportSize({ width: 320, height: 640 });
+  const split = page.getByRole("list", { name: "Today's bill, split" });
+  await expect(split.getByRole("listitem")).toContainText([
+    /Still paid\$[\d,.]+ a month, \d+%/,
+    /Model switch/,
+    /Routing/,
+    /Caching/,
+    /Batch/,
+  ]);
+  // The parts add up to today's bill, to the rounding of each figure.
+  const amounts = (await split.getByRole("listitem").allTextContents()).map(
+    (t) => Number(t.match(/\$([\d,.]+)/)?.[1]?.replaceAll(",", "")),
+  );
+  await page.getByText("Chart data as a table").click();
+  const today = await page
+    .getByRole("row", { name: /^Current/ })
+    .getByRole("cell")
+    .last()
+    .textContent();
+  expect(
+    Math.abs(
+      amounts.reduce((a, b) => a + b, 0) - Number(today?.replace(/[$,]/g, "")),
+    ),
+  ).toBeLessThan(5);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(320);
+  // The ribbon's middle label is whole (on two lines here), not cut with dots.
+  expect(
+    await page
+      .getByText("After routing", { exact: true })
+      .first()
+      .evaluate((e) => e.scrollWidth - e.clientWidth),
+  ).toBeLessThanOrEqual(0);
+});
