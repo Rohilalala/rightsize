@@ -441,7 +441,7 @@ test("missing parts are asked for in a chat that takes answers only, and the des
 
   const chat = page.getByRole("log", { name: "Follow-up questions" });
   await expect(chat).toContainText("Got it so far: GPT-6.3 Astra");
-  await expect(chat).toContainText("4 things are missing.");
+  await expect(chat).toContainText("4 things to clear up.");
   // What nothing can stand in for comes first.
   await expect(
     page.getByText("About how many requests a month?"),
@@ -457,7 +457,7 @@ test("missing parts are asked for in a chat that takes answers only, and the des
     await reply.fill(other);
     await page.keyboard.press("Enter");
     await expect(chat).toContainText(other);
-    await expect(page.getByText("Question 1 of 4")).toBeVisible();
+    await expect(page.getByText("4 to go")).toBeVisible();
   }
   await expect(chat).toContainText(
     "We can only talk about your LLM workload here.",
@@ -472,7 +472,7 @@ test("missing parts are asked for in a chat that takes answers only, and the des
   ).toBeVisible();
   await reply.fill("high");
   await page.keyboard.press("Enter");
-  await expect(page.getByText("Question 2 of 4")).toBeVisible();
+  await expect(page.getByText("3 to go")).toBeVisible();
   await page.getByRole("button", { name: /^Cheapest that works/ }).click();
 
   await page.getByRole("button", { name: "Skip this one" }).click();
@@ -492,6 +492,157 @@ test("missing parts are asked for in a chat that takes answers only, and the des
   await page.getByRole("button", { name: "Edit my description" }).click();
   await expect(promptBox(page)).toBeFocused();
   await expect(promptBox(page)).toHaveValue(full);
+});
+
+test("the model menu goes by maker, family and version, with prices, and writes the full name", async ({
+  page,
+}) => {
+  await openForm(page);
+  const list = page.getByRole("list", { name: "What your description covers" });
+  await promptBox(page).fill("A support bot.");
+  await list.getByRole("button", { name: /^Model/ }).click();
+  const menu = page.getByRole("list", {
+    name: "Which model do you run today?",
+  });
+  const names = (family: string) =>
+    menu
+      .getByRole("listitem")
+      .filter({ has: page.getByText(family, { exact: true }) })
+      .first()
+      .getByRole("button")
+      .allInnerTexts();
+  expect((await names("Sol")).map((t) => t.split("\n")[0])).toEqual([
+    "GPT-6.2 Sol",
+    "GPT-6.1 Sol",
+    "GPT-6 Sol",
+    "GPT-5.6 Sol",
+  ]);
+  await expect(
+    menu.getByRole("button", { name: "GPT-6 Luna $0.10 / $0.50" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Anthropic", exact: true }).click();
+  await expect(menu.getByRole("button", { name: /^GPT-/ })).toHaveCount(0);
+  await menu.getByRole("button", { name: /^Claude Opus 4\.8/ }).click();
+  await expect(promptBox(page)).toHaveValue(
+    "A support bot. The model is Claude Opus 4.8.",
+  );
+  await expect(list).toContainText("Claude Opus 4.8");
+});
+
+test("unclear model names are asked about one by one, then how they share the requests", async ({
+  page,
+}) => {
+  const sent: string[] = [];
+  await page.route("**/api/intake", async (route) => {
+    sent.push(route.request().postDataJSON().description);
+    await route.fulfill({ json: { ok: false, reason: "disabled" } });
+  });
+  await openForm(page);
+  await promptBox(page).fill(
+    "A support bot on gpt 5.5, GPT 6.2 and Opus, 5,000 requests a month.",
+  );
+  await expect(
+    page.getByText("Model names to check: GPT 6.2, Opus"),
+  ).toBeVisible();
+  await page.getByRole("button", { name: GRADE }).click();
+  const chat = page.getByRole("log", { name: "Follow-up questions" });
+  const reply = page.getByRole("textbox", { name: "Type your answer" });
+
+  // Only the two it could be.
+  const which = page.getByRole("list", {
+    name: 'You wrote "GPT 6.2". Which one is it?',
+  });
+  await expect(which.getByRole("button")).toHaveCount(2);
+  await reply.fill("soul");
+  await page.keyboard.press("Enter");
+  await expect(chat).toContainText("Noted. GPT-6.2 Sol.");
+
+  await expect(
+    page.getByText('You wrote "Opus". Which one is it?'),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /^Claude Opus 4\.8/ }).click();
+
+  await expect(
+    page.getByText(/^You named 3 models and one number of requests\./),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /^Evenly/ }).click();
+  await page.getByRole("button", { name: "Grade it now" }).click();
+  await expect
+    .poll(() => sent)
+    .toEqual([
+      "A support bot on gpt 5.5, GPT-6.2 Sol and Claude Opus 4.8, 5,000 requests a month. The requests are split evenly between these models.",
+    ]);
+});
+
+test("a model that was shut down says so, with what its provider suggests", async ({
+  page,
+}) => {
+  await openForm(page);
+  await promptBox(page).fill("Ticket tagging on gpt-5-mini, 200k a month");
+  await page.getByRole("button", { name: GRADE }).click();
+  await expect(page.getByText("Which model do you run now?")).toBeVisible();
+  await expect(
+    page.getByText("GPT-5 mini was shut down on 11 December 2026."),
+  ).toBeVisible();
+  await expect(
+    page.getByText(/The provider suggests GPT-6\.1 Terra\./),
+  ).toBeVisible();
+});
+
+test("the header's menu scrolls to its section, and at once with reduced motion", async ({
+  page,
+}) => {
+  await openForm(page);
+  const faq = page
+    .getByRole("navigation", { name: "Sections" })
+    .getByRole("link", { name: "FAQ" });
+  const y = () => page.evaluate(() => scrollY);
+  // Every position on the way, from the browser's own scroll events.
+  await page.evaluate(() => {
+    const seen: number[] = [];
+    Object.assign(window, { seen });
+    addEventListener("scroll", () => seen.push(scrollY));
+  });
+  await faq.click();
+  await expect(
+    page.getByRole("heading", { name: "Questions" }),
+  ).toBeInViewport();
+  const seen = () =>
+    page.evaluate(() => (window as unknown as { seen: number[] }).seen);
+  await expect.poll(async () => (await seen()).length).toBeGreaterThan(5);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.evaluate(() => scrollTo(0, 0));
+  await faq.click();
+  await expect.poll(y).toBeGreaterThan(500);
+  expect(
+    await page.evaluate(
+      () => getComputedStyle(document.documentElement).scrollBehavior,
+    ),
+  ).toBe("auto");
+});
+
+test("copying the live demo's sentence takes its words once", async ({
+  page,
+}) => {
+  await openForm(page);
+  const said = page.getByText(/^We run a/).first();
+  await said.scrollIntoViewIfNeeded();
+  // Through at least two changes of sample.
+  for (let i = 0; i < 6; i++) {
+    const text = await said.evaluate((e) => {
+      const s = getSelection();
+      s?.selectAllChildren(e);
+      const copied = s?.toString() ?? "";
+      s?.removeAllRanges();
+      return copied.replace(/\s+/g, " ").trim();
+    });
+    expect(text).toMatch(
+      /^We run a [\w& ]+ on (GPT|Claude)[\w. -]+, about [\d,]+ requests a month,? [\w -]+\.$/,
+    );
+    expect(text.match(/GPT|Claude/g)).toHaveLength(1);
+    await page.waitForTimeout(900);
+  }
 });
 
 test("a question from outside, sent as the description, is met with what this tool does", async ({

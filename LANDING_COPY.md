@@ -36,8 +36,8 @@ The button sends the text once to an AI model, which fills in the form below. Th
 
 Under the answers: Not sure? Skip it. We fill in a usual value and mark it for you to check. Sizes show "About ___ tokens" for the task. Parts with a number also offer: Type an exact number. The panel's button: Close.
 
-- **Model.** Which model do you run today? Not listed? Pick the closest one.
-  - The models in the price list, each with its provider or "Older model": "The model is ___."
+- **Model.** Which model do you run today? Every general text model these providers list a price for. Not here? Pick the closest one.
+  - The models in the price list, by provider, then family ("Sol", "Opus"), then version, each with its price: "The model is ___." Under them: Prices are for 1M tokens in / out, before discounts.
 - **Requests.** About how many requests a month?
   - About 1,000: "About 1,000 requests a month."
   - About 10,000: "About 10,000 requests a month."
@@ -80,14 +80,14 @@ One line sums it up:
 - Model or requests missing: "Still needed: model and requests" (or the one that is missing)
 - Both there: Enough to grade. Add more for a closer number.
 - All nine there: Everything is here.
-- Under it, when a version is named that is not one model of ours: "Model names to check: GPT 5.5"
+- Under it, when a name could be several models or none of ours: "Model names to check: GPT 6.2"
 
 **Follow-up questions.** When something is missing, pressing the button opens a short chat in the box. It is not an AI: the questions are this fixed list, and a reply is read in the browser as an answer to the question on screen or turned away. The description goes to the AI helper once, at the end.
 
-- It opens with what it understood: "Got it so far: GPT-6.3 Astra, 5,000 a month." Then "One thing is missing." or "___ things are missing. You can skip any of them."
+- It opens with what it understood: "Got it so far: GPT-6.3 Astra, 5,000 a month." Then "One thing to clear up." or "___ things to clear up. You can skip any of them."
 - Nothing recognised: We can only work out what an LLM workload costs, and we could not see one in that. Let's start with the basics. If you wrote in another language, send it as it is.
 - More than one job described: You described more than one job. These answers count for all of them; you can change each one in the form. (and in the text: "The rest applies to all of them.")
-- Above the question: Question ___ of 6. Reply box: Type your answer. Button: Send.
+- How far along: "___ to go". Reply box: Type your answer. Button: Send.
 - After an answer: "Noted. Requests: 40k a month." After a reply that is not one: We could not read that as an answer. We can only talk about your LLM workload here. Then the question's own hint, below.
 - After skipping: Fine. You can add it in the form. (model and requests) or Fine. We will fill in a usual value and mark it for you to check.
 - At the end: That is everything. Reading it now…
@@ -96,7 +96,13 @@ One line sums it up:
 Why each question is asked, what it says when the part was unclear, and its hint:
 
 - **Model.** It sets today's price, and what counts as cheaper. You named a model without saying which version. Hint: Type a model from our price list, such as Claude Sonnet 5.6, or pick one.
-- **Requests.** This turns a price into a bill. Hint: Type a number, such as 40k a month.
+- **A name that could be several models** ("GPT 6.2", "Opus"): You wrote "___". Which one is it? The versions have different prices. Hint: Type its name and version, or pick one. Capitals, spacing, order and common misspellings are read as they are, so "gpt 6.2 soul" is not asked about.
+- **A name we have no price for** ("Llama 3.1 70B"): the same question, then: We do not have a price for it. Pick the closest one.
+- **A model that no longer answers:** "___ was shut down on" and the date, then: Which model do you run now? "The provider suggests" and the model on its deprecations page.
+- **Several models, one number of requests:** You named ___ models and one number of requests. How do they share it? Each model is priced on its own requests. Hint: Say evenly, or that each one gets that many.
+  - Evenly (The number is the total): "The requests are split evenly between these models."
+  - Each gets that many (The number is per model): "Each of these models gets that many requests."
+- **Requests.** This turns a price into a bill. A rate per hour, minute or second needs the hours you run it. Hint: Type a number, such as 40k a month.
 - **Provider.** Prices and discounts differ by provider. Hint: Type a provider, such as OpenAI.
 - **Task.** A model can be strong at one kind of work and weak at another. Hint: Say what it does, such as summarising calls.
 - **Prompt size.** Every request pays for its whole prompt. Hint: Type a number of tokens, or say short, medium or long.
@@ -109,11 +115,11 @@ Why each question is asked, what it says when the part was unclear, and its hint
 
 Under the hero, five sample workloads follow each other. Each is priced by the engine when the site is built, so no figure in it is typed by hand; `src/app/demo.test.ts` checks that each sentence states the workload that is priced.
 
-- We run a support bot on GPT-6.3 Astra, about 100,000 requests a month, and most of it can wait overnight.
-- We run a meeting summariser on Mistral Large 4, about 40,000 requests a month, with a long shared system prompt.
-- We run a docs Q&A bot on Claude Haiku 5.5, about 250,000 requests a month, with medium-length prompts.
-- We run a coding assistant on Claude Sonnet 5.5, about 100,000 requests a month, with medium-length prompts.
-- We run a sales chatbot on DeepSeek-V4-Pro, about 250,000 requests a month, with a long shared system prompt.
+- We run a support bot on Claude Sonnet 4.6, about 80,000 requests a month, with a long shared system prompt.
+- We run a call summariser on GPT-5.4, about 20,000 requests a month, and most of it can wait overnight.
+- We run a ticket tagger on GPT-6 Luna, about 200,000 requests a month, with medium-length prompts.
+- We run a docs Q&A bot on Claude Sonnet 5.5, about 40,000 requests a month, with a long shared system prompt.
+- We run a code reviewer on GPT-6.2 Sol, about 12,000 requests a month, with medium-length prompts.
 
 Around it: Today, Could be and Saved a year, with "/month" after the monthly figures and "/ 100" after the score; the bill's parts, Still paid, Model switch, Routing, Caching and Batch; the caption "Sample workloads, priced by the same engine as your report."; and controls named "Sample 1: support bot" and so on, "Pause the samples" and "Play the samples".
 
@@ -197,9 +203,9 @@ If you use the box at the top, describe the workload rather than pasting real pr
 
 ### Which providers and models does it cover?
 
-OpenAI, Anthropic, Google, Mistral, DeepSeek, and open-weight models hosted on Together. For each: its current flagship, its smallest current model, and mid-tier models where they exist.
+OpenAI, Anthropic, Google, Mistral, DeepSeek, and open-weight models hosted on Together. You can enter any general text model these providers list a price for, older ones included. Fine-tuned and self-hosted models are not covered, nor are models made for one job, such as speech, images or embeddings.
 
-Older and retired models can be entered as what you run today, but the tool never recommends switching to one. Fine-tuned and self-hosted models are not covered.
+We have rated 22 of them for quality, from public leaderboards and provider documentation: each provider's current flagship, its smallest current model, and mid-tier models where they exist. The others can be entered as what you run today, but the tool never recommends switching to one. A model that has been shut down has no price; the box says what its provider suggests instead.
 
 ### Where each answer comes from
 

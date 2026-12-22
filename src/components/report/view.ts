@@ -8,7 +8,7 @@ import {
   type Totals,
 } from "@/engine";
 import type { Workload, WorkloadLine } from "@/schema/workload";
-import { formatPct, formatUsd, isZeroUsd } from "./format";
+import { formatUsd, isZeroUsd } from "./format";
 
 // When the summary's own motion starts: after its tiles have risen in.
 export const INTRO_MS = 450;

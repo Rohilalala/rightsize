@@ -131,7 +131,7 @@ function clientRoots(): string[] {
 }
 
 const under = (file: string, dir: string) =>
-  file.startsWith(join(SRC, dir) + "/");
+  file.startsWith(`${join(SRC, dir)}/`);
 
 function forbidden(e: Edge): string | null {
   if (e.spec === "zod" || e.spec.startsWith("zod/")) return "zod";

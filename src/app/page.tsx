@@ -33,6 +33,12 @@ import {
 import { PROMPT_WORDS } from "./prompt";
 
 const models = modelChoices(snapshot);
+// The prompt box's list: names to read and pick, with today's prices.
+const spotModels = models.map(({ id, name, providerLabel, legacy }) => {
+  const m = snapshot.models.find((x) => x.id === id);
+  const price = m && ([m.inputPerM, m.outputPerM] as [number, number]);
+  return { name, providerLabel, legacy, price };
+});
 
 // The root layout's metadataBase makes the relative og:url absolute.
 export const metadata: Metadata = {
@@ -86,11 +92,7 @@ export default function Home() {
                 note={CTA_NOTE}
                 examples={promptExamples()}
                 sizes={TOKEN_DEFAULTS}
-                models={models.map(({ name, providerLabel, legacy }) => ({
-                  name,
-                  providerLabel,
-                  legacy,
-                }))}
+                models={spotModels}
               />
             </div>
           </div>

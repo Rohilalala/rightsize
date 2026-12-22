@@ -1,6 +1,7 @@
 import type { PartOption, PROMPT_WORDS } from "@/app/prompt";
 import type { TOKEN_DEFAULTS } from "@/data/defaults";
 import type { TaskType } from "@/schema/workload";
+import { readNames, type UnclearName } from "./names";
 import {
   addSentence,
   BLANK,
@@ -38,13 +39,10 @@ export function optionsFor(
     const own = models.filter(
       (m) => by === undefined || m.providerLabel.startsWith(by),
     );
-    return (own.length > 0 ? own : models)
-      .toSorted((a, b) => Number(a.legacy) - Number(b.legacy))
-      .map((m) => ({
-        label: m.name,
-        hint: m.legacy ? w.older : m.providerLabel,
-        add: say(w.modelIs, m.name),
-      }));
+    return (own.length > 0 ? own : models).map((m) => ({
+      label: m.name,
+      add: say(w.modelIs, m.name),
+    }));
   }
   if (key === "provider")
     return [...new Set(models.map((m) => m.providerLabel))].map((name) => ({
@@ -73,11 +71,17 @@ export function written(
   text: string,
   ctx: PartsContext,
 ): string | undefined {
-  const { words: w, models } = ctx;
-  const known = [
-    ...optionsFor(key, text, ctx).map((o) => o.add),
-    ...(key === "model" ? models.map((m) => say(w.modelIs, m.name)) : []),
-  ];
+  const { words: w } = ctx;
+  // "The model is GPT-6.2 Sol.": up to the full stop that ends it.
+  const named = { model: w.modelIs, provider: w.providerIs, requests: "" };
+  const lead = key in named ? named[key as keyof typeof named] : "";
+  if (lead) {
+    const [before] = lead.split(BLANK);
+    return text.match(
+      new RegExp(`${literal(before)}[^\\n]{1,60}?\\.(?=\\s|$)`),
+    )?.[0];
+  }
+  const known = optionsFor(key, text, ctx).map((o) => o.add);
   const gap = w.parts[key].gap
     ?.split(BLANK)
     .map(literal)
@@ -141,7 +145,10 @@ export function readReply(
   switch (key) {
     case "model": {
       const name = s.found.model?.replace(/ \+\d+$/, "");
-      return name ? say(w.modelIs, name) : null;
+      if (name) return say(w.modelIs, name);
+      // "Opus", "GPT 6.2": kept as said, and asked about next.
+      const part = s.names.find((n) => !n.gone && n.options.length > 0);
+      return part ? say(w.modelIs, part.said) : null;
     }
     case "provider": {
       const by = s.found.provider?.replace(/ \+\d+$/, "");
@@ -192,13 +199,88 @@ export function readReply(
   }
 }
 
-// What to ask after the visitor presses the button, most important first:
-// what nothing can stand in for, then what was said in a way we cannot use,
-// then the rest. The provider comes with the model.
-export function toAsk(text: string, models: SpotModel[]): SpotKey[] {
-  const { found, unclear } = spot(text, models);
-  const open = SPOT_KEYS.filter((k) => !found[k] && k !== "provider");
+// One thing to clear up: a model name that could be several, a part of the
+// description, or how several models share one number of requests.
+export type Ask =
+  | { kind: "name"; id: string; name: UnclearName }
+  | { kind: "part"; id: string; key: SpotKey }
+  | { kind: "split"; id: string; models: number };
+
+const SHARED =
+  /\b(split|evenly|equally|each of|each one|respectively|per model|every model|half)\b|\d\s*%/iu;
+
+// What is left to ask, most important first: which models exactly, then what
+// nothing can stand in for, then what was said in a way we cannot use, then
+// the rest. The provider comes with the model. Worked out from the text each
+// time, so an answer can raise or settle another question.
+export function toAsk(text: string, models: SpotModel[]): Ask[] {
+  const { found, unclear, names, count } = spot(text, models);
+  const open = SPOT_KEYS.filter(
+    (k) =>
+      !found[k] && k !== "provider" && !(k === "model" && names.length > 0),
+  );
   const weight = (k: SpotKey) =>
     NEEDED.includes(k) ? 0 : unclear.includes(k) ? 1 : 2;
-  return open.toSorted((a, b) => weight(a) - weight(b));
+  const parts = open
+    .toSorted((a, b) => weight(a) - weight(b))
+    .map((key): Ask => ({ kind: "part", id: key, key }));
+  const needed = parts.filter((a) => a.kind === "part" && weight(a.key) === 0);
+  const one = found.requests !== undefined && !/\+\d+$/.test(found.requests);
+  const several = found.task?.includes("+") ?? false;
+  return [
+    ...names.map(
+      (name): Ask => ({ kind: "name", id: `name:${name.said}`, name }),
+    ),
+    ...needed,
+    ...(count > 1 && one && !several && !SHARED.test(text)
+      ? [{ kind: "split", id: "split", models: count } as const]
+      : []),
+    ...parts.filter((a) => !needed.includes(a)),
+  ];
+}
+
+// A typed reply to "which one is it?": one of our models, or null.
+export function readName(
+  typed: string,
+  name: UnclearName,
+  models: SpotModel[],
+): string | null {
+  const reply = typed.trim().slice(0, 300);
+  if (reply === "") return null;
+  // With the maker in front, so "soul" is read as it is beside "GPT".
+  const maker = name.options.some((o) => o.startsWith("GPT")) ? "GPT" : "model";
+  const { hits, unclear } = readNames(`${maker} ${reply}`, models);
+  const [hit] = hits;
+  if (hit) return hit.name;
+  // "Sol" to "GPT 6.2", or "6.2" to "Sol": the one both allow.
+  const words = [
+    ...reply.toLowerCase().matchAll(/\d+(?:\.\d+)?|\p{L}{2,}/gu),
+  ].map((m) => m[0]);
+  const both = name.options.filter(
+    (o) =>
+      unclear.some((u) => u.said !== maker && u.options.includes(o)) ||
+      words.some((w) =>
+        o
+          .toLowerCase()
+          .split(/[\s-]+/)
+          .includes(w),
+      ),
+  );
+  return both.length === 1 ? (both[0] ?? null) : null;
+}
+
+// Puts the model's full name where the unclear one was written.
+export const withName = (text: string, said: string, name: string): string =>
+  text.replaceAll(
+    new RegExp(`(?<![\\p{L}\\d])${literal(said)}(?![\\p{L}\\d]|\\.\\d)`, "gu"),
+    name,
+  );
+
+// A reply to the question about shared requests.
+export function readSplit(typed: string, { words: w }: PartsContext) {
+  const [even, each] = w.splitOptions;
+  if (/\beven|\bequal|\bsplit|\btotal\b|\bshare/i.test(typed)) return even;
+  return /\beach\b|\bper model\b|\bevery\b|\ball of them\b/i.test(typed)
+    ? each
+    : null;
 }

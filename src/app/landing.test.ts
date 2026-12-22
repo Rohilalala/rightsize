@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test, vi } from "vitest";
+import { engineData } from "@/data";
+import { inputOnly } from "@/data/types";
 import * as copy from "./landing";
 import Home, { metadata } from "./page";
 
@@ -111,9 +113,11 @@ test("the FAQ states the email, long-prompt and caching rules as the code has th
   // older model is not.
   const coverage = answer("Which providers and models does it cover?");
   expect(coverage).toContain(
-    "Older and retired models can be entered as what you run today, but the tool never recommends switching to one.",
+    "The others can be entered as what you run today, but the tool never recommends switching to one.",
   );
   expect(coverage).not.toMatch(/never recommended/);
+  const rated = engineData.snapshot.models.filter((m) => !inputOnly(m));
+  expect(coverage).toContain(`We have rated ${rated.length} of them`);
   // The call: a booking link, or a stored request a person follows up; the
   // tool sends no such email itself (server/leads.ts stores wants_call only).
   expect(stored).toContain(

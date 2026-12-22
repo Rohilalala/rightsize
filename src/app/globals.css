@@ -496,6 +496,7 @@ select {
   display: block;
 }
 .rw-clip > [data-old] {
+  user-select: none; /* copying takes the current word only */
   position: absolute;
   inset: 0 auto auto 0;
 }
@@ -1163,5 +1164,13 @@ input[type="checkbox"]:disabled {
   from {
     height: 0;
     padding-block: 0;
+  }
+}
+
+/* In-page links scroll to their section. Next turns this off while it changes
+   page (data-scroll-behavior on <html>, app/layout.tsx). */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
   }
 }

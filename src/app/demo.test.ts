@@ -6,10 +6,10 @@ import { PROMPT_WORDS } from "./prompt";
 
 const TASKS: Record<string, string> = {
   "support bot": "chat",
-  "sales chatbot": "chat",
-  "coding assistant": "code",
+  "call summariser": "summarisation",
+  "ticket tagger": "classification",
   "docs Q&A bot": "rag",
-  "meeting summariser": "summarisation",
+  "code reviewer": "code",
 };
 // What each sentence ending states: "most of it" is 80%, "a long shared
 // system prompt" is long prompts of which 80% repeats.
@@ -59,11 +59,12 @@ test("LANDING_COPY.md holds the demo's and the prompt box's words", () => {
     "utf8",
   );
   const { sentence: _, levers, ...rest } = DEMO_WORDS;
-  const { parts, ...prompt } = PROMPT_WORDS;
+  const { parts, splitOptions, ...prompt } = PROMPT_WORDS;
   for (const text of [
     ...Object.values(rest),
     ...Object.values(levers),
     ...Object.values(prompt),
+    ...splitOptions.flatMap((o) => [o.label, o.hint, o.add]),
     ...Object.values(parts).flatMap((p) => [
       p.name,
       p.ask,

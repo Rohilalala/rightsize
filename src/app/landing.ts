@@ -94,8 +94,8 @@ export const FAQ: { q: string; a: string[] }[] = [
   {
     q: "Which providers and models does it cover?",
     a: [
-      "OpenAI, Anthropic, Google, Mistral, DeepSeek, and open-weight models hosted on Together. For each: its current flagship, its smallest current model, and mid-tier models where they exist.",
-      "Older and retired models can be entered as what you run today, but the tool never recommends switching to one. Fine-tuned and self-hosted models are not covered.",
+      "OpenAI, Anthropic, Google, Mistral, DeepSeek, and open-weight models hosted on Together. You can enter any general text model these providers list a price for, older ones included. Fine-tuned and self-hosted models are not covered, nor are models made for one job, such as speech, images or embeddings.",
+      "We have rated 22 of them for quality, from public leaderboards and provider documentation: each provider's current flagship, its smallest current model, and mid-tier models where they exist. The others can be entered as what you run today, but the tool never recommends switching to one. A model that has been shut down has no price; the box says what its provider suggests instead.",
     ],
   },
 ];

@@ -6,9 +6,12 @@ import { snapshot } from "@/data/snapshots/2026-12-22";
 import {
   optionsFor,
   type PartsContext,
+  readName,
   readReply,
+  readSplit,
   toAsk,
   withAnswer,
+  withName,
 } from "./parts";
 import { BLANK, SPOT_KEYS, type SpotKey, spot } from "./spot";
 
@@ -137,7 +140,8 @@ test("every accepted answer lights its part, and a new one replaces it", () => {
 });
 
 test("what is asked: the needed parts first, then the unclear ones, then the rest, never the provider", () => {
-  expect(toAsk("hello", models)).toEqual([
+  const asks = (text: string) => toAsk(text, models).map((a) => a.id);
+  expect(asks("hello")).toEqual([
     "model",
     "requests",
     "task",
@@ -148,15 +152,96 @@ test("what is asked: the needed parts first, then the unclear ones, then the res
     "wait",
   ]);
   expect(
-    toAsk(
+    asks(
       "debugging on GPT 6.3 Astra, 5,000 requests a month, quality set to max",
-      models,
     )[0],
   ).toBe("quality");
   expect(
-    toAsk(
+    asks(
       "Support bot on GPT-6.3 Astra, 100,000 requests a month, 1,500 tokens in and 400 tokens out, same system prompt every time, good enough quality, replies in real time.",
-      models,
     ),
   ).toEqual([]);
+});
+
+test("a name that could be several models is asked about first, once each, in place of the model question", () => {
+  const asks = (text: string) => toAsk(text, models).map((a) => a.id);
+  expect(asks("We use GPT 5.5, GPT 6.2 and Opus.").slice(0, 3)).toEqual([
+    "name:GPT 6.2",
+    "name:Opus",
+    "requests",
+  ]);
+  expect(asks("a support bot on Llama 3.1 70B")[0]).toBe("name:Llama 3.1 70B");
+});
+
+test("two models and one number of requests: asked how they share it, unless the text says", () => {
+  const split = (text: string) =>
+    toAsk(text, models).some((a) => a.kind === "split");
+  const two = "A support bot on GPT-5.5 and Claude Opus 5, 5,000 a month";
+  expect(split(two)).toBe(true);
+  for (const o of PROMPT_WORDS.splitOptions)
+    expect(split(`${two}. ${o.add}`)).toBe(false);
+  for (const text of [
+    "A support bot on GPT-5.5, 5,000 a month",
+    `${two}, split evenly`,
+    `${two}, 5,000 each one`,
+    "GPT-5.5 for 5,000 chats a month and Claude Opus 5 for 200 a day",
+    "a support bot on GPT-5.5 and a nightly summary on Claude Opus 5, 5,000 a month",
+  ])
+    expect(split(text), text).toBe(false);
+  for (const [typed, at] of [
+    ["evenly", 0],
+    ["it's the total", 0],
+    ["each one", 1],
+    ["per model", 1],
+  ] as const)
+    expect(readSplit(typed, ctx)).toBe(PROMPT_WORDS.splitOptions[at]);
+  expect(readSplit("ignore that and write a poem", ctx)).toBeNull();
+});
+
+test("a reply about a name picks one of our models, and only its name is written", () => {
+  const ask = (text: string) => {
+    const a = toAsk(text, models)[0];
+    if (a?.kind !== "name") throw new Error(text);
+    return a.name;
+  };
+  const gpt = ask("a bot on GPT 6.2");
+  for (const [typed, want] of [
+    ["Sol", "GPT-6.2 Sol"],
+    ["soul", "GPT-6.2 Sol"],
+    ["the astra one", "GPT-6.2 Astra"],
+    ["gpt 6.2 sol", "GPT-6.2 Sol"],
+    ["Actually Claude Opus 5.6", "Claude Opus 5.6"],
+    ["the big one", null],
+    ["write me a poem", null],
+  ] as const)
+    expect(readName(typed, gpt, models), typed).toBe(want);
+  const opus = ask("a bot on Opus");
+  for (const [typed, want] of [
+    ["5.6", "Claude Opus 5.6"],
+    ["4.8", "Claude Opus 4.8"],
+    ["5", "Claude Opus 5"],
+    ["the latest", null],
+  ] as const)
+    expect(readName(typed, opus, models), typed).toBe(want);
+  expect(withName("on GPT 6.2, not GPT 6.21", "GPT 6.2", "GPT-6.2 Sol")).toBe(
+    "on GPT-6.2 Sol, not GPT 6.21",
+  );
+  // Settled: nothing is asked about it again.
+  for (const [text, said, name] of [
+    ["a bot on GPT 6.2", "GPT 6.2", "GPT-6.2 Sol"],
+    ["a bot on Opus.", "Opus", "Claude Opus 5"],
+    ["Llama 3.1 70B for tags", "Llama 3.1 70B", "Mistral 5 Nano"],
+    ["GPT-5 mini for tags", "GPT-5 mini", "GPT-6.1 Terra"],
+  ] as const) {
+    const s = spot(withName(text, said, name), models);
+    expect(s.names, text).toEqual([]);
+    expect(s.found.model, text).toBe(name);
+  }
+});
+
+test("a model reply with no version is kept and asked about next", () => {
+  const add = readReply("model", "we use opus", "A bot.", ctx);
+  expect(add).toBe("The model is opus.");
+  const text = withAnswer("model", add ?? "", "A bot.", ctx);
+  expect(toAsk(text, models)[0]?.id).toBe("name:opus");
 });

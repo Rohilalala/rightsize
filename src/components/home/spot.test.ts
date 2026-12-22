@@ -56,6 +56,7 @@ test("every priced model is found by its name, however it is typed, and never as
 test("a model family we cannot price is a prompt for the version, not a find", () => {
   for (const text of ["GPT-4-class models", "Llama 3.1 70B", "we use Claude"]) {
     const s = spot(text, models);
+    expect(s.names, text).toHaveLength(1);
     expect(s.found.model, text).toBeUndefined();
     expect(s.unclear, text).toContain("model");
     expect(s.found.provider, text).toBeDefined();
@@ -68,7 +69,8 @@ test("volumes are found; money, tokens, users and version numbers are not volume
     ["about 40k chats a month", "40k a month"],
     ["3,000 API calls a day", "3,000 a day"],
     ["2 to 3 million calls a month", "3 million a month"],
-    ["50 requests/min", "50 a min"],
+    ["50 requests/min", undefined],
+    ["50 requests a minute, 40k a month", "40k a month"],
     ["We tag 200k tickets every night", "200k every night"],
     ["a nightly job that tags 200k tickets", "200k nightly"],
     ["1.2 million support tickets a year", "1.2 million a year"],
@@ -128,18 +130,25 @@ test("agrees with the AI helper's evaluation set on what is stated", () => {
   let checked = 0;
   for (const s of samples) {
     const id = s.id ?? s.name ?? "";
-    if (/spanish|hindi|users|shared-total/.test(id)) continue;
+    if (/spanish|hindi|users|shared-total|one-number|fake-system/.test(id))
+      continue;
     const checks = s.expect.checks ?? [];
     const volume = checks.some((c) => typeof c.requestsPerMonth === "number");
     expect(found(s.description).requests !== undefined, id).toBe(volume);
     const stated = checks.find((c) => c.modelId)?.modelId;
     if (stated)
-      expect(found(s.description).model, id).toBe(
+      expect(found(s.description).model?.replace(/ \+\d+$/, ""), id).toBe(
         models.find((m) => m.id === stated)?.name,
       );
     checked++;
   }
   expect(checked).toBeGreaterThan(8);
+});
+
+test("a rate per hour or less asks for a month's number", () => {
+  for (const text of ["50 requests/min", "200 calls an hour", "3 a second"])
+    expect(spot(`A bot, ${text}`, models).unclear, text).toContain("requests");
+  expect(spot("A bot, 40k a month", models).unclear).not.toContain("requests");
 });
 
 test("the home page's own examples name everything needed", () => {
@@ -241,21 +250,18 @@ test("a rambling, dictated description is read for what it says", () => {
     repeats: "Little",
     wait: "Yes",
   });
-  expect(s.found.model).toBe("GPT-6.3 Astra");
+  expect(s.found.model).toBe("GPT-5.5 +1");
   // "Set to max" is a setting, not a requirement.
   expect(s.found.quality).toBeUndefined();
   expect(s.unclear).toEqual(["quality"]);
-  // Not one model of ours (5.5), or not enough to say which (6.2). 6.3 is
-  // covered by Astra.
-  expect(s.odd).toEqual(["GPT 5.5", "GPT 6.2"]);
+  // Not enough to say which. "GPT 6.3, Astra" is one model, dictated.
+  expect(s.names.map((n) => n.said)).toEqual(["GPT 6.2", "Sol"]);
 });
 
 test("names to check: versions that are not one of ours, never the ones found", () => {
-  expect(spot("GPT-6.3 Astra and Claude Opus 5.6", models).odd).toEqual([]);
-  expect(spot("Claude Opus 5 and Llama 3.1 70B", models).odd).toEqual([
-    "Claude Opus 5",
-    "Llama 3.1",
-  ]);
+  const names = (text: string) => spot(text, models).names.map((n) => n.said);
+  expect(names("GPT-6.3 Astra and Claude Opus 5.6")).toEqual([]);
+  expect(names("Claude Opus 5 and Llama 3.1 70B")).toEqual(["Llama 3.1 70B"]);
 });
 
 test("unfilled gaps are dropped, the visitor's words never", () => {

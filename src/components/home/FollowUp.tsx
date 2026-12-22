@@ -10,27 +10,39 @@ import {
 } from "react";
 import { Answers } from "./Answers";
 import { Glyph } from "./Glyph";
+import { ModelPicker } from "./ModelPicker";
 import {
+  type Ask,
   optionsFor,
   type PartsContext,
+  readName,
   readReply,
+  readSplit,
   toAsk,
   withAnswer,
+  withName,
 } from "./parts";
-import { BLANK, NEEDED, SPOT_KEYS, type SpotKey, spot } from "./spot";
+import { addSentence, BLANK, NEEDED, SPOT_KEYS, spot } from "./spot";
 
 interface Said {
   who: "us" | "you";
   text: string;
 }
+const day = (iso: string) =>
+  new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
 
 // The follow-up, once the visitor presses the button and something is
-// missing: a short chat that says what we understood and asks for the rest,
-// one question at a time. Not an AI: the questions are the fixed list in
-// app/prompt.ts, and a reply is read in the browser as an answer to the
-// question on screen or turned away (`readReply`), so it cannot be asked
-// anything else. Each answer writes one of our sentences into the
-// description, which goes to the AI helper once, at the end.
+// missing or unclear: a short chat that says what we understood and asks for
+// the rest, one question at a time. Not an AI: the questions are the fixed
+// list in app/prompt.ts, and a reply is read in the browser as an answer to
+// the question on screen or turned away (parts.ts), so it cannot be asked
+// anything else. Each answer writes one of our sentences, or one of our model
+// names, into the description, which goes to the AI helper once, at the end.
 export function FollowUp(props: {
   ctx: PartsContext;
   text: string;
@@ -42,13 +54,14 @@ export function FollowUp(props: {
   const { ctx, text } = props;
   const { words: w, models } = ctx;
   const id = useId();
-  // Fixed when the chat opens: an answer never changes what else is asked.
-  const [queue] = useState<SpotKey[]>(() => toAsk(text, models));
-  const [at, setAt] = useState(0);
+  const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set());
+  const [done, setDone] = useState(0);
   const [reply, setReply] = useState("");
   const [state, setState] = useState<"asking" | "sending" | "failed">("asking");
+  const left = toAsk(text, models).filter((a) => !skipped.has(a.id));
+  const ask = state === "asking" ? left[0] : undefined;
   const [said, setSaid] = useState<Said[]>(() => {
-    const { found, unclear, odd } = spot(text, models);
+    const { found, unclear } = spot(text, models);
     const got = SPOT_KEYS.flatMap((k) => {
       const v = found[k];
       if (!v || k === "repeats" || k === "wait") return [];
@@ -60,10 +73,9 @@ export function FollowUp(props: {
         ? w.none
         : [
             got.length > 0 && `${w.got} ${got.join(", ")}.`,
-            odd.length > 0 && `${w.odd} ${odd.join(", ")}.`,
-            queue.length === 1
+            left.length === 1
               ? w.missingOne
-              : w.missingMany.replace(BLANK, String(queue.length)),
+              : w.missingMany.replace(BLANK, String(left.length)),
             found.task?.includes("+") && w.several,
           ]
             .filter(Boolean)
@@ -81,25 +93,21 @@ export function FollowUp(props: {
   const input = useRef<HTMLInputElement>(null);
   const question = useRef<HTMLParagraphElement>(null);
 
-  const key = state === "asking" ? queue[at] : undefined;
-  const part = key && w.parts[key];
-  const open = NEEDED.filter((k) => !spot(text, models).found[k]);
-
-  // The newest message stays in view.
+  // The newest message stays in view, and the whole box with the place to
+  // answer.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs per message
   useLayoutEffect(() => {
     log.current?.scrollTo({ top: log.current.scrollHeight });
-    // And the whole box, with the place to answer.
     box.current?.scrollIntoView({ block: "nearest" });
-  }, [said.length, state, at]);
+  }, [said.length, state, ask?.id]);
   // Ready to type, except on a touch screen, where that would open the
   // keyboard over the answers: there the question itself takes focus.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs per question
   useEffect(() => {
-    if (state !== "asking") return;
+    if (!ask) return;
     const typing = matchMedia("(pointer: fine)").matches;
     (typing ? input : question).current?.focus({ preventScroll: true });
-  }, [at]);
+  }, [ask?.id]);
 
   const tell = (...more: Said[]) => setSaid((s) => [...s, ...more]);
 
@@ -112,51 +120,123 @@ export function FollowUp(props: {
     setState("failed");
   }
 
-  // On to the next question, or, after the last one, off to be read.
-  function next(description: string, ...messages: Said[]) {
+  // On to the next question, or, with none left, off to be read.
+  function next(
+    description: string,
+    without: ReadonlySet<string>,
+    ...messages: Said[]
+  ) {
     setReply("");
     setLogged(false);
-    if (at + 1 >= queue.length) return void send(description, messages);
+    setDone(done + 1);
+    if (toAsk(description, models).every((a) => without.has(a.id)))
+      return void send(description, messages);
     tell(...messages);
-    setAt(at + 1);
   }
 
-  const asked = (k: SpotKey): Said[] =>
-    logged ? [] : [{ who: "us", text: w.parts[k].ask }];
+  const words = ask && wording(ask);
+  function wording(a: Ask): {
+    ask: string;
+    why: string;
+    note?: string;
+    warn?: string;
+    retry: string;
+  } {
+    if (a.kind === "split")
+      return {
+        ask: w.splitAsk.replace(BLANK, String(a.models)),
+        why: w.splitWhy,
+        retry: w.splitRetry,
+      };
+    if (a.kind === "name") {
+      const { said: written, gone, options } = a.name;
+      return gone
+        ? {
+            ask: w.goneNow,
+            warn: `${w.goneName.replace(BLANK, gone.name)} ${day(gone.on)}.`,
+            why: `${w.goneHint} ${gone.instead}.`,
+            retry: w.retryName,
+          }
+        : {
+            ask: w.whichName.replace(BLANK, written),
+            why: options.length > 0 ? w.whyName : w.notOurs,
+            retry: w.retryName,
+          };
+    }
+    const part = w.parts[a.key];
+    const vague = spot(text, models).unclear.includes(a.key);
+    return {
+      ask: part.ask,
+      why: part.why,
+      note: part.note,
+      warn: vague ? part.unclear : undefined,
+      retry: part.retry,
+    };
+  }
+  const asked = (): Said[] =>
+    logged || !words
+      ? []
+      : [
+          {
+            who: "us",
+            text: words.warn ? `${words.warn} ${words.ask}` : words.ask,
+          },
+        ];
 
-  function answer(sentence: string, shown: string) {
-    if (!key) return;
-    const several = spot(text, models).found.task?.includes("+");
-    const base =
-      several && !text.includes(w.forAll)
-        ? `${text.trimEnd()}${/[.!?]$/.test(text.trimEnd()) ? "" : "."} ${w.forAll}`
-        : text;
-    const description = withAnswer(key, sentence, base, ctx);
+  function settle(description: string, shown: string, noted: string) {
     props.onText(description);
-    const read = spot(description, models).found[key];
     next(
       description,
-      ...asked(key),
+      skipped,
+      ...asked(),
       { who: "you", text: shown },
-      {
-        who: "us",
-        text: `${w.noted} ${w.parts[key].name}: ${read}.`,
-      },
+      { who: "us", text: `${w.noted} ${noted}.` },
+    );
+  }
+  function name(a: Ask & { kind: "name" }, full: string, shown: string) {
+    settle(withName(text, a.name.said, full), shown, full);
+  }
+  function write(sentence: string, shown: string) {
+    if (ask?.kind === "split")
+      return settle(addSentence(text, sentence), shown, shown.toLowerCase());
+    if (ask?.kind !== "part") return;
+    const several = spot(text, models).found.task?.includes("+");
+    const base =
+      several && !text.includes(w.forAll) ? addSentence(text, w.forAll) : text;
+    const description = withAnswer(ask.key, sentence, base, ctx);
+    const read = spot(description, models).found[ask.key];
+    settle(
+      description,
+      shown,
+      read ? `${w.parts[ask.key].name}: ${read}` : shown,
     );
   }
 
   function onReply(e: FormEvent) {
     e.preventDefault();
-    if (!key || !part || reply.trim() === "") return;
-    const sentence = readReply(key, reply, text, ctx);
-    if (sentence !== null) return answer(sentence, reply.trim());
-    const vague = part.unclear && spot(reply, models).unclear.includes(key);
+    const typed = reply.trim();
+    if (!ask || !words || typed === "") return;
+    if (ask.kind === "name") {
+      const full = readName(typed, ask.name, models);
+      if (full) return name(ask, full, typed);
+    } else if (ask.kind === "split") {
+      const option = readSplit(typed, ctx);
+      if (option) return write(option.add, typed);
+    } else {
+      const sentence = readReply(ask.key, typed, text, ctx);
+      if (sentence !== null) return write(sentence, typed);
+    }
+    const part = ask.kind === "part" ? w.parts[ask.key] : undefined;
+    const vague =
+      part?.unclear &&
+      ask.kind === "part" &&
+      spot(typed, models).unclear.includes(ask.key);
     tell(
-      ...asked(key),
-      { who: "you", text: reply.trim() },
+      ...asked(),
+      { who: "you", text: typed },
       {
         who: "us",
-        text: `${vague ? `${part.unclear} ${part.note}` : w.off} ${part.retry}`,
+        text: `${vague ? [part.unclear, part.note].filter(Boolean).join(" ") : w.off} ${words.retry}`,
       },
     );
     setLogged(true);
@@ -164,14 +244,18 @@ export function FollowUp(props: {
   }
 
   function skip() {
-    if (!key) return;
-    next(text, ...asked(key), {
-      who: "us",
-      text: NEEDED.includes(key) ? w.laterForm : w.laterUsual,
-    });
+    if (!ask) return;
+    const without = new Set(skipped).add(ask.id);
+    setSkipped(without);
+    const inForm =
+      ask.kind !== "part" || NEEDED.includes(ask.key)
+        ? w.laterForm
+        : w.laterUsual;
+    next(text, without, ...asked(), { who: "us", text: inForm });
   }
 
-  const unclear = key !== undefined && spot(text, models).unclear.includes(key);
+  const { found, names } = spot(text, models);
+  const ready = NEEDED.every((k) => found[k]) && names.length === 0;
   const quiet =
     "min-h-11 cursor-pointer underline underline-offset-4 hover:no-underline";
 
@@ -185,7 +269,7 @@ export function FollowUp(props: {
         ref={log}
         role="log"
         aria-label={w.chat}
-        className="flex max-h-72 flex-col gap-3 overflow-y-auto px-6 pt-6 pb-2 max-sm:px-4"
+        className="flex max-h-72 flex-col gap-3 overflow-y-auto scroll-auto px-6 pt-6 pb-2 max-sm:px-4"
       >
         {said.map((m, i) => (
           <p
@@ -202,8 +286,8 @@ export function FollowUp(props: {
         ))}
       </div>
 
-      {key && part && (
-        <div key={key} className="answers px-6 pt-3 pb-5 max-sm:px-4">
+      {ask && words && (
+        <div key={ask.id} className="answers px-6 pt-3 pb-5 max-sm:px-4">
           <p
             ref={question}
             id={`${id}-ask`}
@@ -211,19 +295,51 @@ export function FollowUp(props: {
             aria-live="polite"
             className="text-xl/7 font-name tracking-name outline-none"
           >
-            {part.ask}
+            {words.ask}
           </p>
           <p className="mt-1 mb-4 max-w-[68ch] text-muted">
-            {unclear && part.unclear && (
-              <span className="text-warning-ink">{part.unclear} </span>
+            {words.warn && (
+              <span className="text-warning-ink">{words.warn} </span>
             )}
-            {part.why} {part.note}
+            {words.why} {words.note}
           </p>
-          <Answers
-            labelledBy={`${id}-ask`}
-            options={optionsFor(key, text, ctx)}
-            onPick={(o) => answer(o.add, o.label)}
-          />
+          {ask.kind === "name" ? (
+            <ModelPicker
+              words={w}
+              models={
+                ask.name.gone
+                  ? models.filter(
+                      (m) => m.providerLabel === ask.name.gone?.provider,
+                    )
+                  : models
+              }
+              only={
+                !ask.name.gone && ask.name.options.length > 0
+                  ? ask.name.options
+                  : undefined
+              }
+              labelledBy={`${id}-ask`}
+              onPick={(full) => name(ask, full, full)}
+            />
+          ) : ask.kind === "part" && ask.key === "model" ? (
+            <ModelPicker
+              words={w}
+              models={models}
+              only={optionsFor("model", text, ctx).map((o) => o.label)}
+              labelledBy={`${id}-ask`}
+              onPick={(full) => write(w.modelIs.replace(BLANK, full), full)}
+            />
+          ) : (
+            <Answers
+              labelledBy={`${id}-ask`}
+              options={
+                ask.kind === "split"
+                  ? w.splitOptions
+                  : optionsFor(ask.key, text, ctx)
+              }
+              onPick={(o) => write(o.add, o.label)}
+            />
+          )}
           <form onSubmit={onReply} className="mt-3 flex gap-2">
             <label htmlFor={`${id}-reply`} className="sr-only">
               {w.reply}
@@ -236,7 +352,7 @@ export function FollowUp(props: {
               maxLength={300}
               autoComplete="off"
               onChange={(e) => setReply(e.target.value)}
-              placeholder={`${w.reply}. ${part.retry}`}
+              placeholder={`${w.reply}. ${words.retry}`}
               className="min-h-12 min-w-0 flex-1 rounded-full border border-control bg-transparent px-5 text-ellipsis placeholder:text-muted"
             />
             <button
@@ -253,16 +369,17 @@ export function FollowUp(props: {
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-t border-hairline px-6 py-3 max-sm:px-4">
         <div className="flex items-center gap-4">
           <span aria-hidden="true" className="flex h-7 gap-[5px]">
-            {queue.map((k, i) => (
+            {Array.from({ length: done + left.length }, (_, i) => (
               <span
-                key={k}
-                className={`w-[3px] rounded-full transition-[background-color,transform] duration-300 motion-reduce:transition-none ${state !== "asking" || i < at ? "bg-ink" : i === at ? "bg-amber" : "scale-y-[0.55] bg-hairline"}`}
+                // biome-ignore lint/suspicious/noArrayIndexKey: a tick per question
+                key={i}
+                className={`w-[3px] rounded-full transition-[background-color,transform] duration-300 motion-reduce:transition-none ${state !== "asking" || i < done ? "bg-ink" : i === done ? "bg-amber" : "scale-y-[0.55] bg-hairline"}`}
               />
             ))}
           </span>
-          {state === "asking" && (
+          {ask && (
             <p className="text-sm tabular-nums">
-              {w.step.replace(BLANK, String(at + 1))} {w.of} {queue.length}
+              {w.left.replace(BLANK, String(left.length))}
             </p>
           )}
         </div>
@@ -272,7 +389,7 @@ export function FollowUp(props: {
               {w.edit}
             </button>
           )}
-          {state === "asking" && (
+          {ask && (
             <>
               <button type="button" onClick={skip} className={quiet}>
                 {w.skipOne}
@@ -282,7 +399,7 @@ export function FollowUp(props: {
                 onClick={() => send(text, [])}
                 className={quiet}
               >
-                {open.length > 0 ? w.asIs : w.now}
+                {ready ? w.now : w.asIs}
               </button>
             </>
           )}

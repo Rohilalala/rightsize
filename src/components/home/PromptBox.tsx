@@ -11,7 +11,6 @@ import type { TOKEN_DEFAULTS } from "@/data/defaults";
 // Client-safe contract only: no prompt, model schema, or server code.
 import {
   INTAKE_MESSAGES,
-  type IntakeFailure,
   type IntakeResponse,
   MAX_DESCRIPTION,
   readIntakeResponse,
@@ -19,6 +18,7 @@ import {
 import { Answers } from "./Answers";
 import { FollowUp } from "./FollowUp";
 import { Glyph } from "./Glyph";
+import { ModelPicker } from "./ModelPicker";
 import {
   optionsFor,
   type PartsContext,
@@ -175,7 +175,7 @@ export function PromptBox(props: {
   }
 
   const value = text ?? "";
-  const { found, unclear, odd } = spot(checked, props.models);
+  const { found, unclear, names } = spot(checked, props.models);
   const ctx: PartsContext = {
     words: w,
     models: props.models,
@@ -342,12 +342,25 @@ export function PromptBox(props: {
                   </button>
                 </div>
                 <div className="mt-3">
-                  <Answers
-                    labelledBy={`${id}-ask`}
-                    options={optionsFor(asking, value, ctx)}
-                    picked={(o) => value.includes(o.add)}
-                    onPick={(o) => pick(asking, o.add)}
-                  />
+                  {asking === "model" ? (
+                    <ModelPicker
+                      words={w}
+                      models={props.models}
+                      only={optionsFor("model", value, ctx).map((o) => o.label)}
+                      picked={found.model}
+                      labelledBy={`${id}-ask`}
+                      onPick={(name) =>
+                        pick("model", w.modelIs.replace(BLANK, name))
+                      }
+                    />
+                  ) : (
+                    <Answers
+                      labelledBy={`${id}-ask`}
+                      options={optionsFor(asking, value, ctx)}
+                      picked={(o) => value.includes(o.add)}
+                      onPick={(o) => pick(asking, o.add)}
+                    />
+                  )}
                 </div>
                 <div className="mt-2 flex flex-wrap items-center gap-x-6 text-[15px] text-muted">
                   {w.parts[asking].gap && (
@@ -379,9 +392,9 @@ export function PromptBox(props: {
                 </span>
                 <p id={`${id}-status`} aria-live="polite" className="text-sm">
                   {status}
-                  {odd.length > 0 && (
+                  {names.length > 0 && (
                     <span className="block text-warning-ink">
-                      {w.odd} {odd.join(", ")}
+                      {w.odd} {names.map((n) => n.said).join(", ")}
                     </span>
                   )}
                 </p>

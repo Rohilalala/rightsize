@@ -1,9 +1,11 @@
 // What a description already says, spotted in the browser as it is typed: plain
 // patterns, no AI and no request. A guide for the writer only: the AI helper
 // reads the text itself afterwards and nothing found here is sent or used.
-// Its one import is a leaf, so it costs the page almost nothing.
+// Its imports are leaves, so it costs the page little.
+import { retired } from "@/data/retired";
 import { vagueQuality } from "@/schema/quality";
 import type { TaskType } from "@/schema/workload";
+import { readNames, type UnclearName } from "./names";
 
 export const SPOT_KEYS = [
   "model",
@@ -26,8 +28,9 @@ export interface Spotted {
   // Mentioned, but not in a way we can use: a model family without a version
   // we price ("GPT-4-class"), a quality given as an effort level ("medium").
   unclear: SpotKey[];
-  // Versions named that are not one model of ours ("GPT 5.5"), as written.
-  odd: string[];
+  // Model names that could be more than one of ours, or none.
+  names: UnclearName[];
+  count: number; // models named clearly
   task: TaskType; // for the size of a "long" prompt; chat when none is found
 }
 
@@ -35,6 +38,7 @@ export interface SpotModel {
   name: string;
   providerLabel: string;
   legacy: boolean;
+  price?: [number, number]; // USD per 1M tokens, input and output
 }
 
 // The gap left in a sentence added for the writer to fill in.
@@ -83,9 +87,6 @@ const PROVIDERS: [RegExp, string][] = [
     "Open-weight",
   ],
 ];
-const FAMILY =
-  /\b(gpt|claude|gemini|mi(?:ni)?stral|deep\s?seek|llama|qwen|muse)(?![a-z])/iu;
-
 const TASKS: [RegExp, string, TaskType][] = [
   [/\bchat|\bsupport (bot|agent)|\bhelp\s?desk\b/iu, "Chat", "chat"],
   [/\bsummar|\bdigests?\b|\brecaps?\b/iu, "Summarisation", "summarisation"],
@@ -133,51 +134,14 @@ const SIZE = "(very long|long|short|medium|large|big|huge|small|tiny)";
 const INPUT_WORDS = String.raw`(?:inputs?|prompts?|contexts?)`;
 const OUTPUT_WORDS = String.raw`(?:outputs?|responses?|repl(?:y|ies)|answers?|completions?|summar(?:y|ies))`;
 
-const literal = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
-// A model's name however it is spaced or cased ("gpt 6.3 astra"), never as
-// part of a longer one ("GPT-4o" in "GPT-4o mini").
-const nameRe = (name: string) =>
-  re(
-    String.raw`(?<![\p{L}\d])${name
-      .split(/[\s-]+/)
-      .map(literal)
-      .join(String.raw`[\s-]*`)}(?![\p{L}\d])`,
-  );
-
-function models(text: string, all: SpotModel[]) {
-  const hits: SpotModel[] = [];
-  let rest = text;
-  const take = (pattern: RegExp, model: SpotModel) => {
-    const next = rest.replace(pattern, " ");
-    if (next === rest) return;
-    rest = next;
-    if (!hits.includes(model)) hits.push(model);
-  };
-  const longestFirst = [...all].sort((a, b) => b.name.length - a.name.length);
-  for (const m of longestFirst) take(nameRe(m.name), m);
-  // Without its first word where that is still one model: "Sonnet 5.5".
-  for (const m of longestFirst) {
-    const short = m.name.split(" ").slice(1).join(" ");
-    if (
-      short.length >= 4 &&
-      /[a-z]{3}/i.test(short) &&
-      all.filter((o) => o.name.endsWith(short)).length === 1
-    )
-      take(nameRe(short), m);
-  }
-  return { hits, rest };
-}
-
-const VERSION =
-  /\b(?:gpt|claude|gemini|llama)(?:[\s-]+[a-z]+)?[\s-]*\d+(?:\.\d+)*(?![\w.]*\d)/giu;
-
 const tidy = (s: string) => s.replace(/\s+/g, " ").trim();
 const more = (n: number) => (n > 1 ? ` +${n - 1}` : "");
 
 // "40k a month", "200k every night", "nightly … 200k". Amounts of money,
-// tokens and people are not requests.
-function requests(text: string): string | undefined {
+// tokens and people are not requests. A rate per hour or less says nothing
+// about a month without the hours of use: `rate` is true if that is all there
+// is.
+function requests(text: string): { value?: string; rate: boolean } {
   const NOT = /token|word|character|page|users?\b|customers?\b|people/iu;
   const found: string[] = [];
   const after = re(
@@ -202,7 +166,13 @@ function requests(text: string): string | undefined {
     if (!found.some((f) => f.startsWith(value)))
       found.push(`${value} ${m[1].toLowerCase()}`);
   }
-  return found[0] && `${found[0]}${more(found.length)}`;
+  const monthly = found.filter(
+    (f) => !/ (?:h(?:ou)?r|min(?:ute)?|sec(?:ond)?|hourly)$/.test(f),
+  );
+  return {
+    value: monthly[0] && `${monthly[0]}${more(monthly.length)}`,
+    rate: found.length > 0 && monthly.length === 0,
+  };
 }
 const unit = (u: string | undefined) =>
   u === undefined
@@ -237,18 +207,12 @@ const first = (text: string, list: [RegExp, string, TaskType?][]) =>
     .sort((a, b) => a.at - b.at);
 
 export function spot(text: string, all: SpotModel[]): Spotted {
-  const { hits, rest } = models(text, all);
-  // Version numbers of models we do not price are not volumes either.
-  const plain = rest
-    .replaceAll(BLANK, " ")
-    .replace(
-      /\b(gpt|claude|gemini|llama|qwen|mi(?:ni)?stral)[\s-]*(?:[a-z]+[\s-]*)?\d+(?:\.\d+)*[a-z]*(?:\s*\d+b)?/giu,
-      "$1 ",
-    );
+  const { hits, unclear: names, rest } = readNames(text, all, retired);
+  const plain = rest.replaceAll(BLANK, " ");
   const providers = [
     ...new Set([
       ...hits.map((m) => m.providerLabel.replace(/ \(.*/, "")),
-      ...first(plain, PROVIDERS).map((h) => h.label),
+      ...first(text, PROVIDERS).map((h) => h.label),
     ]),
   ];
   const named = first(plain, TASKS);
@@ -258,9 +222,10 @@ export function spot(text: string, all: SpotModel[]): Spotted {
       ? named
       : first(plain, [[/\bassistant\b|\bbots?\b/iu, "Chat", "chat"]]);
   const quality = first(plain, QUALITY)[0]?.label;
+  const volume = requests(plain);
   const found: Spotted["found"] = {
     model: hits[0] && `${hits[0].name}${more(hits.length)}`,
-    requests: requests(plain),
+    requests: volume.value,
     provider: providers[0] && `${providers[0]}${more(providers.length)}`,
     task: tasks[0] && `${tasks[0].label}${more(tasks.length)}`,
     input: size(plain, INPUT_WORDS, "in"),
@@ -276,11 +241,14 @@ export function spot(text: string, all: SpotModel[]): Spotted {
     wait: WAIT.test(plain) ? "Yes" : LIVE.test(plain) ? "No" : undefined,
   };
   const unclear: SpotKey[] = [];
-  if (!found.model && FAMILY.test(plain)) unclear.push("model");
+  if (!found.model && names.length > 0) unclear.push("model");
+  if (volume.rate) unclear.push("requests");
   if (!quality && vagueQuality(plain)) unclear.push("quality");
-  const compact = (t: string) => t.toLowerCase().replace(/[\s-]+/g, "");
-  const odd = [
-    ...new Set([...rest.matchAll(VERSION)].map((m) => tidy(m[0]))),
-  ].filter((v) => !hits.some((h) => compact(h.name).startsWith(compact(v))));
-  return { found, unclear, odd, task: tasks[0]?.task ?? "chat" };
+  return {
+    found,
+    unclear,
+    names,
+    count: hits.length,
+    task: tasks[0]?.task ?? "chat",
+  };
 }

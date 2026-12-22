@@ -37,7 +37,7 @@ const parts: Record<SpotKey, Part> = {
     retry:
       "Type a model from our price list, such as Claude Sonnet 5.6, or pick one.",
     unclear: "You named a model without saying which version.",
-    note: "Not listed? Pick the closest one.",
+    note: "Every general text model these providers list a price for. Not here? Pick the closest one.",
     options: [],
   },
   requests: {
@@ -47,6 +47,7 @@ const parts: Record<SpotKey, Part> = {
     retry: "Type a number, such as 40k a month.",
     options: ["1,000", "10,000", "100,000", "1,000,000"].map(about),
     gap: "It handles ___ requests a month.",
+    unclear: "A rate per hour, minute or second needs the hours you run it.",
   },
   provider: {
     name: "Provider",
@@ -194,7 +195,7 @@ export const PROMPT_WORDS = {
   parts,
   modelIs: "The model is ___.",
   providerIs: "The provider is ___.",
-  older: "Older model",
+  prices: "Prices are for 1M tokens in / out, before discounts.",
   tokens: "About ___ tokens",
   exact: "Type an exact number",
   skip: "Not sure? Skip it. We fill in a usual value and mark it for you to check.",
@@ -202,6 +203,31 @@ export const PROMPT_WORDS = {
   which: "which one?",
   start: "Start with what it does, the model and the monthly requests.",
   odd: "Model names to check:",
+  // Asked for a name that could be several models, or none.
+  whichName: 'You wrote "___". Which one is it?',
+  whyName: "The versions have different prices.",
+  goneName: "___ was shut down on",
+  goneNow: "Which model do you run now?",
+  goneHint: "The provider suggests",
+  notOurs: "We do not have a price for it. Pick the closest one.",
+  retryName: "Type its name and version, or pick one.",
+  // Asked when several models share one number of requests.
+  splitAsk:
+    "You named ___ models and one number of requests. How do they share it?",
+  splitWhy: "Each model is priced on its own requests.",
+  splitRetry: "Say evenly, or that each one gets that many.",
+  splitOptions: [
+    {
+      label: "Evenly",
+      hint: "The number is the total",
+      add: "The requests are split evenly between these models.",
+    },
+    {
+      label: "Each gets that many",
+      hint: "The number is per model",
+      add: "Each of these models gets that many requests.",
+    },
+  ],
   still: "Still needed:",
   and: "and",
   enough: "Enough to grade. Add more for a closer number.",
@@ -209,8 +235,8 @@ export const PROMPT_WORDS = {
   // The follow-up questions, after the button is pressed.
   chat: "Follow-up questions",
   got: "Got it so far:",
-  missingOne: "One thing is missing.",
-  missingMany: "___ things are missing. You can skip any of them.",
+  missingOne: "One thing to clear up.",
+  missingMany: "___ things to clear up. You can skip any of them.",
   none: "We can only work out what an LLM workload costs, and we could not see one in that. Let's start with the basics. If you wrote in another language, send it as it is.",
   several:
     "You described more than one job. These answers count for all of them; you can change each one in the form.",
@@ -223,8 +249,7 @@ export const PROMPT_WORDS = {
   done: "That is everything. Reading it now…",
   reply: "Type your answer",
   send: "Send",
-  step: "Question ___",
-  of: "of",
+  left: "___ to go",
   skipOne: "Skip this one",
   now: "Grade it now",
   asIs: "Send it as it is",
