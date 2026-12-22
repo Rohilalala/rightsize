@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import type { EngineResult } from "@/engine";
-import { type Workload, workloadSchema } from "@/schema/workload";
+import { storedWorkloadSchema, type Workload } from "@/schema/workload";
 import { db } from "@/server/db/client";
 import { reports } from "@/server/db/schema";
 import { resultSchema } from "@/server/result-schema";
@@ -94,8 +94,10 @@ export const reportStore: ReportStore = {
   },
 };
 
+// A stored workload may hold the 0 requests or input tokens that a new one
+// may not (createReport uses workloadSchema): its report must keep opening.
 const storedSchema = z.object({
-  workload: workloadSchema,
+  workload: storedWorkloadSchema,
   result: resultSchema,
 });
 

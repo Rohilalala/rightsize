@@ -265,3 +265,16 @@ test.each([
   expect(logged).not.toContain(SECRET);
   expect(log).toHaveBeenCalledWith("createReport failed", { name: error.name });
 });
+
+test.each([
+  "requestsPerMonth",
+  "inputTokens",
+] as const)("a new workload with %s of 0 is refused and nothing is stored", async (field) => {
+  const { rows, store } = memoryStore();
+  const none = { lines: [{ ...workload.lines[0], [field]: 0 }] };
+  await expect(createReportWith(none, deps({ store }))).resolves.toEqual({
+    ok: false,
+    error: "invalid",
+  });
+  expect(rows.size).toBe(0);
+});

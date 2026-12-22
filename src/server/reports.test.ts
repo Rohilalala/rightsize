@@ -300,3 +300,14 @@ test.each([
     code: undefined,
   });
 });
+
+test.each([
+  "requestsPerMonth",
+  "inputTokens",
+] as const)("a report stored with %s of 0, from before the minimum, still opens", async (field) => {
+  const old = { lines: [{ ...workload.lines[0], [field]: 0 }] };
+  const row = { ...stored, workload: old, result: runEngine(old, engineData) };
+  await expect(getReport(newReportId(), storeOf(row))).resolves.toMatchObject({
+    workload: old,
+  });
+});
