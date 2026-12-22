@@ -236,12 +236,16 @@ export function FollowUp(props: {
       part?.unclear &&
       ask.kind === "part" &&
       spot(typed, models).unclear.includes(ask.key);
+    const elsewhere = typed.includes("?") || typed.split(/\s+/).length > 8;
+    const refusal = vague
+      ? [part.unclear, part.note]
+      : [w.off, words.retry, elsewhere && w.onlyHere];
     tell(
       ...asked(),
       { who: "you", text: typed },
       {
         who: "us",
-        text: `${vague ? [part.unclear, part.note].filter(Boolean).join(" ") : w.off} ${words.retry}`,
+        text: [...refusal, vague && words.retry].filter(Boolean).join(" "),
       },
     );
     setLogged(true);

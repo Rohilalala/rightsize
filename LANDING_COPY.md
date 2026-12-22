@@ -88,7 +88,7 @@ One line sums it up:
 - Nothing recognised: We can only work out what an LLM workload costs, and we could not see one in that. Let's start with the basics. If you wrote in another language, send it as it is.
 - More than one job described: You described more than one job. These answers count for all of them; you can change each one in the form. (and in the text: "The rest applies to all of them.")
 - How far along: "___ to go". Reply box: Type your answer. Button: Send.
-- After an answer: "Noted. Requests: 40k a month." After a reply that is not one: We could not read that as an answer. We can only talk about your LLM workload here. Then the question's own hint, below.
+- After an answer: "Noted. Requests: 40k a month." After a reply that is not one: We could not read that as an answer. Then the question's own hint, below. After a question, or a reply of more than eight words, also: We can only talk about your LLM workload here.
 - After skipping: Fine. You can add it in the form. (model and requests) or Fine. We will fill in a usual value and mark it for you to check.
 - At the end: That is everything. Reading it now…
 - Always there: Edit my description, Skip this one, and Grade it now (or Send it as it is while the model or the requests are missing). After a failure: Try again.

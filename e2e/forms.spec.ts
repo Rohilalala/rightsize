@@ -181,3 +181,29 @@ test("a 60-character label with no spaces stays inside its card on a phone", asy
     ).toEqual([]);
   }
 });
+
+test("the chat takes a one-word answer, and says what it wants when it cannot read one", async ({
+  page,
+}) => {
+  await openForm(page);
+  await promptBox(page).fill("We have a thing.");
+  await page.getByRole("button", { name: GRADE }).click();
+  const chat = page.getByRole("log", { name: "Follow-up questions" });
+  const reply = page.getByRole("textbox", { name: "Type your answer" });
+  const send = async (text: string) => {
+    await reply.fill(text);
+    await reply.press("Enter");
+  };
+  await send("banana");
+  await expect(chat.locator("p").last()).toHaveText(
+    /^We could not read that as an answer\. Type a model [^?]*pick one\.$/,
+  );
+  await send("what is the capital of France?");
+  await expect(chat.locator("p").last()).toHaveText(
+    /We can only talk about your LLM workload here\.$/,
+  );
+  await send("opus");
+  await expect(
+    page.getByText('You wrote "opus". Which one is it?'),
+  ).toBeVisible();
+});

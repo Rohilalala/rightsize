@@ -277,3 +277,25 @@ test("a negated reply is not read as the thing it rules out", () => {
     "Nothing long repeats between requests.",
   );
 });
+
+test("a family name or a one-word task answers its question", () => {
+  expect(read("model", "opus")).toBe("The model is opus.");
+  expect(read("model", "Sonnet.")).toBe("The model is Sonnet.");
+  for (const [reply, at] of [
+    ["support", 0],
+    ["customer support", 0],
+    ["helpdesk", 0],
+    ["assistant", 0],
+    ["mostly support.", 0],
+    ["tagging", 1],
+    ["sorting", 1],
+    ["summaries", 2],
+    ["coding", 3],
+    ["search", 4],
+    ["agent", 5],
+    ["agents", 5],
+  ] as const)
+    expect(read("task", reply), reply).toBe(
+      optionsFor("task", "", ctx)[at].add,
+    );
+});

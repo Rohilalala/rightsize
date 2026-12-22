@@ -113,6 +113,16 @@ const TASK_ORDER: TaskType[] = [
   "rag",
   "agentic",
 ];
+// Answers that say the task only as a reply to "What does it mostly do?":
+// too common to spot in a description. In TASK_ORDER's order.
+const TASK_REPLIES = [
+  /^(?:(?:customer )?(?:support|service)|help ?desk|assistant|chat ?bot|bot|conversations?)$/,
+  /^(?:tagging|sorting|labell?ing|classification|extraction|moderation|triage)$/,
+  /^(?:summar(?:y|ies)|summari[sz](?:ing|ation))$/,
+  /^(?:code|coding)$/,
+  /^(?:(?:document |doc )?search|retrieval)$/,
+  /^(?:agents?|automation|workflows?|tool use)$/,
+];
 const NUMBER =
   /^(?:about|around|roughly|approx\.?|approximately|maybe|say|~|it'?s|its)?\s*(\d[\d,.]*\d|\d)\s*(k|m|thousand|million)?\s*(?:requests?|calls?|messages?|chats?|tokens?)?(?:\s*(?:a|per)\s+(?:month|request))?[.!]?$/i;
 const number = (reply: string) => {
@@ -151,9 +161,16 @@ export function readReply(
     case "model": {
       const name = s.found.model?.replace(/ \+\d+$/, "");
       if (name) return say(w.modelIs, name);
-      // "Opus", "GPT 6.2": kept as said, and asked about next.
-      const part = s.names.find((n) => !n.gone && n.options.length > 0);
-      return part ? say(w.modelIs, part.said) : null;
+      // "Opus", "GPT 6.2": kept as said, and asked about next. A family word
+      // alone is a model name only after "model is" (names.ts).
+      const words = reply.split(/\s+/);
+      const part = [
+        ...s.names,
+        ...(words.length > 3 ? [] : words).flatMap(
+          (word) => spot(`model is ${word}`, models).names,
+        ),
+      ].find((n) => !n.gone && n.options.length > 0);
+      return part ? say(w.modelIs, part.said.replace(/[.!,]+$/, "")) : null;
     }
     case "provider": {
       const by = s.found.provider?.replace(/ \+\d+$/, "");
@@ -182,7 +199,12 @@ export function readReply(
       return size === -1 ? null : options[size].add;
     }
     case "task": {
-      return s.found.task ? options[TASK_ORDER.indexOf(s.task)].add : null;
+      if (s.found.task) return options[TASK_ORDER.indexOf(s.task)].add;
+      const word = reply
+        .replace(/^(?:(?:mostly|mainly|just|for|an?|it'?s) )+|[.!]+$/gi, "")
+        .toLowerCase();
+      const at = TASK_REPLIES.findIndex((r) => r.test(word));
+      return at === -1 ? null : options[at].add;
     }
     case "quality": {
       if (s.unclear.includes("quality")) return null;

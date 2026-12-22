@@ -242,7 +242,9 @@ export const PROMPT_WORDS = {
     "You described more than one job. These answers count for all of them; you can change each one in the form.",
   forAll: "The rest applies to all of them.",
   noted: "Noted.",
-  off: "We could not read that as an answer. We can only talk about your LLM workload here.",
+  off: "We could not read that as an answer.",
+  // Added when the reply looks like talk about something else.
+  onlyHere: "We can only talk about your LLM workload here.",
   laterForm: "Fine. You can add it in the form.",
   laterUsual:
     "Fine. We will fill in a usual value and mark it for you to check.",
