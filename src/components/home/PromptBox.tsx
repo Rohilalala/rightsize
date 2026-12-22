@@ -122,8 +122,13 @@ export function PromptBox(props: {
     } finally {
       request.current = null;
     }
-    if (controller.signal.aborted) return undefined; // unmounted
     setPending(false);
+    // Left the page while it read: Next keeps the page and only runs the
+    // cleanup, so put the box back to its editable text for the return.
+    if (controller.signal.aborted) {
+      setChatting(false);
+      return undefined;
+    }
     if (!result.ok) return INTAKE_MESSAGES[result.reason];
     setChatting(false);
     fill.current?.(result.lines);

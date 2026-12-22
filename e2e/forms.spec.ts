@@ -1,4 +1,21 @@
-import { expect, fillLine, line, openForm, test } from "./fixtures";
+import type { Page } from "@playwright/test";
+import {
+  expect,
+  fillLine,
+  line,
+  openForm,
+  REPORT_URL,
+  test,
+} from "./fixtures";
+
+const GRADE = "Grade my LLM bill";
+// Says everything, so no question follows.
+const FULL =
+  "Support bot on GPT-6.3 Astra, 40,000 requests a month, 1,500 tokens in and 400 tokens out, the same system prompt every time, good enough quality, replies in real time.";
+const promptBox = (page: Page) =>
+  page.getByRole("textbox", {
+    name: "Describe your workload in your own words",
+  });
 
 test("a typed number is read as written, and what cannot be read is refused under the field", async ({
   page,
@@ -51,3 +68,31 @@ test("the mouse wheel leaves a focused number field alone", async ({
   );
   await expect(requests).toHaveValue(before);
 });
+
+// The helper never answers, so the visitor leaves while it is reading.
+for (const [name, description] of [
+  ["the prompt box", FULL],
+  ["the follow-up chat", "A support bot."],
+] as const)
+  test(`leaving while ${name} is reading and coming back leaves the text editable`, async ({
+    page,
+    marker,
+  }) => {
+    await page.route("**/api/intake", () => {});
+    await openForm(page);
+    await promptBox(page).fill(description);
+    await page.getByRole("button", { name: GRADE }).click();
+    if (description !== FULL)
+      await page.getByRole("button", { name: "Send it as it is" }).click();
+    await expect(page.getByText(/Reading/).first()).toBeVisible();
+
+    await fillLine(page, 1, `Away ${marker}`);
+    await page.getByRole("button", { name: "Calculate" }).click();
+    await expect(page).toHaveURL(REPORT_URL, { timeout: 15_000 });
+    await page.goBack();
+
+    await expect(promptBox(page)).toBeEditable();
+    await expect(promptBox(page)).toHaveValue(description);
+    await expect(page.getByRole("button", { name: GRADE })).toBeEnabled();
+    await expect(page.getByRole("button", { name: "Reading…" })).toHaveCount(0);
+  });
