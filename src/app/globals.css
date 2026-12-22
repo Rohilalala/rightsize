@@ -1045,46 +1045,6 @@ input[type="checkbox"]:disabled {
     }
   }
 }
-/* A line's number, very large and in outline, behind its card's text. */
-.ghost {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  overflow: clip;
-  border-radius: inherit;
-  pointer-events: none;
-}
-.ghost::before {
-  content: attr(data-n) / "";
-  position: absolute;
-  top: 50%;
-  right: 9%;
-  margin-top: -0.5em;
-  font-size: clamp(18rem, 34vw, 30rem);
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: -0.06em;
-  color: transparent;
-  -webkit-text-stroke: 1.5px var(--color-hairline);
-}
-@media (width < 640px) {
-  .ghost {
-    display: none;
-  }
-}
-/* Never behind an open table. */
-:has(> details[open]) > .ghost {
-  display: none;
-}
-@media (prefers-reduced-motion: no-preference) {
-  @supports (animation-timeline: view()) {
-    .ghost::before {
-      --depth: 260px;
-      animation: depth linear both;
-      animation-timeline: view();
-    }
-  }
-}
 .over {
   position: relative;
   z-index: 1;

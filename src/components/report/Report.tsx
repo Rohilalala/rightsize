@@ -73,7 +73,6 @@ export function Report(props: {
             index={i}
             names={props.modelNames}
             idPrefix={idPrefix}
-            open={result.lines.length === 1}
           />
         ))}
       </section>

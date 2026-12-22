@@ -19,7 +19,6 @@ export function LineBreakdown(props: {
   index: number;
   names: Record<string, string>;
   idPrefix: string;
-  open: boolean; // the comparison starts open (a report with one line)
 }) {
   const { line, input } = props;
   const name = (id: string) => modelName(props.names, id);
@@ -33,104 +32,111 @@ export function LineBreakdown(props: {
       data-rise=""
       className="arrive isolate rounded-surface bg-surface p-6 shadow-surface [--from:160px] max-[480px]:p-4"
     >
-      <span aria-hidden="true" className="ghost" data-n={props.index + 1} />
-      <h3 id={id} className="text-2xl font-semibold tracking-name">
-        {title}
-      </h3>
-      {input && (
-        <>
-          <p className="mt-1 text-sm text-muted">
-            {TASK_LABELS[input.task]} · {QUALITY_TEXT[input.quality][0]}
-          </p>
-          <p className="mt-0.5 text-[15px] tabular-nums text-muted">
-            {[
-              `${plural(input.requestsPerMonth, "request")} a month`,
-              `${plural(input.inputTokens, "token")} in`,
-              `${input.outputTokens.toLocaleString("en-US")} out`,
-            ].map((part, i) => (
-              <Fragment key={part}>
-                {i > 0 && " · "}
-                <span className="whitespace-nowrap">{part}</span>
-              </Fragment>
-            ))}
-          </p>
-        </>
-      )}
-
-      <dl className="-mx-[18px] mt-5 grid gap-4 rounded-well px-[18px] py-4 max-[480px]:-mx-2.5 max-[480px]:px-2.5 sm:grid-cols-[1fr_1fr_auto] sm:gap-6">
+      <div className="grid gap-x-16 gap-y-8 lg:grid-cols-2">
         <div>
-          <dt className={label}>Today</dt>
-          <dd className="mt-1">
-            <span className="font-name tracking-name">
-              {name(line.currentModelId)}
-            </span>
-            <span className="block text-sm text-muted">
-              <Money value={line.currentCost} />
-              /month
-            </span>
-          </dd>
-        </div>
-        <div>
-          <dt className={label}>Recommended</dt>
-          <dd className="mt-1">
-            <span className="font-name tracking-name">
-              {line.recommendedModelId === line.currentModelId
-                ? `Keep ${name(line.currentModelId)}`
-                : name(line.recommendedModelId)}
-            </span>
-            <span className="block text-sm text-muted">
-              <Money value={line.optimisedCost} />
-              /month after every change
-            </span>
-          </dd>
-        </div>
-        <div className="sm:text-right">
-          <dt className={label}>Monthly saving</dt>
-          <dd
-            className={`mt-1 text-2xl ${isZeroUsd(saving) ? "" : "text-accent"}`}
-          >
-            <Money value={saving} />
-          </dd>
-        </div>
-      </dl>
+          <h3 id={id} className="text-2xl font-semibold tracking-name">
+            {title}
+          </h3>
+          {input && (
+            <>
+              <p className="mt-1 text-sm text-muted">
+                {TASK_LABELS[input.task]} · {QUALITY_TEXT[input.quality][0]}
+              </p>
+              <p className="mt-0.5 text-[15px] tabular-nums text-muted">
+                {[
+                  `${plural(input.requestsPerMonth, "request")} a month`,
+                  `${plural(input.inputTokens, "token")} in`,
+                  `${input.outputTokens.toLocaleString("en-US")} out`,
+                ].map((part, i) => (
+                  <Fragment key={part}>
+                    {i > 0 && " · "}
+                    <span className="whitespace-nowrap">{part}</span>
+                  </Fragment>
+                ))}
+              </p>
+            </>
+          )}
 
-      {line.routedModelId !== null && (
-        <p className="mt-4 font-medium">
-          Route the easy{" "}
-          <span className="font-mono tabular-nums">
-            {formatPct(line.routedShare)}
-          </span>{" "}
-          of requests to {name(line.routedModelId)}.
-        </p>
-      )}
-      <p className="mt-4 max-w-[75ch]">{line.reason}</p>
-
-      {notes.length > 0 && (
-        <div className="mt-5">
-          <h4 className={label}>Cautions</h4>
-          <ul className="mt-2 flex flex-col gap-2">
-            {notes.map((note) => (
-              <li
-                key={note}
-                className="rounded-row bg-warning-tint px-3 py-2 text-sm"
+          <dl className="-mx-[18px] mt-5 grid gap-4 rounded-well px-[18px] py-4 max-[480px]:-mx-2.5 max-[480px]:px-2.5 sm:grid-cols-[1fr_1fr_auto] sm:gap-6">
+            <div>
+              <dt className={label}>Today</dt>
+              <dd className="mt-1">
+                <span className="font-name tracking-name">
+                  {name(line.currentModelId)}
+                </span>
+                <span className="block text-sm text-muted">
+                  <Money value={line.currentCost} />
+                  /month
+                </span>
+              </dd>
+            </div>
+            <div>
+              <dt className={label}>Recommended</dt>
+              <dd className="mt-1">
+                <span className="font-name tracking-name">
+                  {line.recommendedModelId === line.currentModelId
+                    ? `Keep ${name(line.currentModelId)}`
+                    : name(line.recommendedModelId)}
+                </span>
+                <span className="block text-sm text-muted">
+                  <Money value={line.optimisedCost} />
+                  /month after every change
+                </span>
+              </dd>
+            </div>
+            <div className="sm:text-right">
+              <dt className={label}>Monthly saving</dt>
+              <dd
+                className={`mt-1 text-2xl ${isZeroUsd(saving) ? "" : "text-accent"}`}
               >
-                {note}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+                <Money value={saving} />
+              </dd>
+            </div>
+          </dl>
 
-      <details open={props.open} className="mt-6 border-t border-hairline">
+          {line.routedModelId !== null && (
+            <p className="mt-4 font-medium">
+              Route the easy{" "}
+              <span className="font-mono tabular-nums">
+                {formatPct(line.routedShare)}
+              </span>{" "}
+              of requests to {name(line.routedModelId)}.
+            </p>
+          )}
+          <p className="mt-4 max-w-[75ch]">{line.reason}</p>
+
+          {notes.length > 0 && (
+            <div className="mt-5">
+              <h4 className={label}>Cautions</h4>
+              <ul className="mt-2 flex flex-col gap-2">
+                {notes.map((note) => (
+                  <li
+                    key={note}
+                    className="rounded-row bg-warning-tint px-3 py-2 text-sm"
+                  >
+                    {note}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+        <OptionsTable
+          options={line.options}
+          recommendedId={line.recommendedModelId}
+          names={props.names}
+          idPrefix={id}
+        />
+      </div>
+
+      <details className="mt-6 border-t border-hairline">
         <summary className={foldSummary}>
-          Savings by lever and other models
+          Savings by lever
           <span className="sr-only"> for {title}</span>
         </summary>
-        <div className="grid gap-8 pt-2 pb-6 sm:grid-cols-[minmax(0,2fr)_minmax(0,5fr)] sm:gap-8 xl:gap-16">
-          <table className="w-full self-start text-sm">
-            <caption className={`mb-2 text-left ${label}`}>
-              Saving by lever
-            </caption>
+        <div className="pt-2 pb-6">
+          <table className="w-full max-w-xl text-sm">
+            <caption className="sr-only">Saving by lever</caption>
             <thead className="sr-only">
               <tr>
                 <th scope="col">Lever</th>
@@ -157,12 +163,6 @@ export function LineBreakdown(props: {
               ))}
             </tbody>
           </table>
-          <OptionsTable
-            options={line.options}
-            recommendedId={line.recommendedModelId}
-            names={props.names}
-            idPrefix={id}
-          />
         </div>
       </details>
 

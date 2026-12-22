@@ -15,9 +15,9 @@ export function OptionsTable(props: {
 }) {
   if (props.options.length === 0) return null;
   return (
-    <table className="w-full text-sm">
+    <table className="w-full self-start text-sm">
       <caption className="mb-2 text-left text-[15px] font-medium text-muted">
-        Cheapest models that qualify
+        Top model options, cheapest first
       </caption>
       <thead>
         <tr className="whitespace-nowrap border-b border-hairline text-[15px] text-muted">

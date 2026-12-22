@@ -1540,7 +1540,7 @@ describe("an older model's own newer version (real data)", () => {
     expect(r.optimisedCost).toBeCloseTo(624, 6);
     expect(r.options[0]?.modelId).toBe("claude-opus-5-6");
     expect(r.reason).toBe(
-      "Switch from Claude Opus 4.8 to Claude Opus 5.6, its newer version at a lower price. We rate Claude Opus 5.6 adequate for code generation, below the top tier this line asks for, but have not rated Claude Opus 4.8 at all; with the model switch, this line costs 20% less.",
+      "Switch from Claude Opus 4.8 to Claude Opus 5.6, its newer version at a lower price: we rate it adequate for code generation, below the top tier this line asks for, but have not rated Claude Opus 4.8 at all; with the model switch, this line costs 20% less.",
     );
   });
 
