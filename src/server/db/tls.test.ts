@@ -15,6 +15,7 @@ afterEach(() => {
 
 const PEM = "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----";
 const OPT_IN = { DATABASE_TLS_ALLOW_UNVERIFIED: "true" };
+const VERIFIED = { rejectUnauthorized: true };
 const INVALID = new Error("DATABASE_URL is not a valid URL");
 const MARK = "marker-7f3a";
 
@@ -88,7 +89,7 @@ test.each(LOCAL)("%s is local: the URL decides", (u) => {
 });
 
 test.each(REMOTE_FORMS)("%s is remote: verified by default", (u) => {
-  expect(sslFor(u, {})).toBe("verify-full");
+  expect(sslFor(u, {})).toEqual(VERIFIED);
 });
 
 test.each(REJECTED)("%j is rejected without echoing it", (u) => {
@@ -126,19 +127,33 @@ test("the opt-in never weakens a URL that postgres.js would verify", () => {
     `${REMOTE}?sslrootcert=system`,
   ];
   for (const u of [...strict, ...REMOTE_FORMS]) {
-    if (driver(u).verifies) expect(sslFor(u, OPT_IN)).toBe("verify-full");
+    if (driver(u).verifies) expect(sslFor(u, OPT_IN)).toEqual(VERIFIED);
   }
 });
 
 test("with a CA, the certificate is verified against it, even with the opt-in", () => {
-  expect(sslFor(REMOTE, { DATABASE_CA_CERT: PEM })).toEqual({ ca: PEM });
+  expect(sslFor(REMOTE, { DATABASE_CA_CERT: PEM })).toEqual({
+    ca: PEM,
+    ...VERIFIED,
+  });
   expect(sslFor(REMOTE, { DATABASE_CA_CERT: PEM, ...OPT_IN })).toEqual({
     ca: PEM,
+    ...VERIFIED,
+  });
+});
+
+// Node's default is off under this variable; only an explicit option stays on.
+test("verification does not rest on NODE_TLS_REJECT_UNAUTHORIZED", () => {
+  const env = { NODE_TLS_REJECT_UNAUTHORIZED: "0" };
+  expect(sslFor(REMOTE, env)).toEqual(VERIFIED);
+  expect(sslFor(REMOTE, { ...env, DATABASE_CA_CERT: PEM })).toEqual({
+    ca: PEM,
+    ...VERIFIED,
   });
 });
 
 test("an empty CA counts as none", () => {
-  expect(sslFor(REMOTE, { DATABASE_CA_CERT: "" })).toBe("verify-full");
+  expect(sslFor(REMOTE, { DATABASE_CA_CERT: "" })).toEqual(VERIFIED);
 });
 
 test('the opt-in, exactly "true", allows unverified TLS', () => {
@@ -154,7 +169,7 @@ test.each([
   "",
 ])("the opt-in set to %j keeps verification on", (value) => {
   const env = { DATABASE_TLS_ALLOW_UNVERIFIED: value };
-  expect(sslFor(REMOTE, env)).toBe("verify-full");
+  expect(sslFor(REMOTE, env)).toEqual(VERIFIED);
 });
 
 test.each([
@@ -165,7 +180,7 @@ test.each([
   "sslrootcert=system",
   "sslrootcert=/etc/ssl/provider-ca.pem",
 ])("a URL asking for verification (%s) overrides the opt-in", (query) => {
-  expect(sslFor(`${REMOTE}?${query}`, OPT_IN)).toBe("verify-full");
+  expect(sslFor(`${REMOTE}?${query}`, OPT_IN)).toEqual(VERIFIED);
 });
 
 test.each([
@@ -173,7 +188,7 @@ test.each([
   "PGSSL",
 ])("%s asking for verification overrides the opt-in", (name) => {
   for (const mode of ["verify-full", "verify-ca"])
-    expect(sslFor(REMOTE, { ...OPT_IN, [name]: mode })).toBe("verify-full");
+    expect(sslFor(REMOTE, { ...OPT_IN, [name]: mode })).toEqual(VERIFIED);
   expect(sslFor(REMOTE, { ...OPT_IN, [name]: "require" })).toBe("require");
 });
 
@@ -185,7 +200,7 @@ test.each([
   "ssl=verify-full&ssl=require",
   "ssl=require&ssl=true",
 ])("a repeated parameter (%s) that asks for verification once wins", (q) => {
-  expect(sslFor(`${REMOTE}?${q}`, OPT_IN)).toBe("verify-full");
+  expect(sslFor(`${REMOTE}?${q}`, OPT_IN)).toEqual(VERIFIED);
 });
 
 test("drizzle-kit gets a local URL whole and a remote one split with TLS", () => {
@@ -198,7 +213,7 @@ test("drizzle-kit gets a local URL whole and a remote one split with TLS", () =>
     user: "app/user",
     password: undefined,
     database: "my db",
-    ssl: "verify-full",
+    ssl: VERIFIED,
   });
 });
 

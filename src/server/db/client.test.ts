@@ -78,11 +78,15 @@ test("unverified TLS warns once across several calls", async () => {
 });
 
 test.each([
-  ["remote", { DATABASE_URL: url("db.example.com") }, "verify-full"],
+  [
+    "remote",
+    { DATABASE_URL: url("db.example.com") },
+    { rejectUnauthorized: true },
+  ],
   [
     "remote with a CA",
     { DATABASE_URL: url("db.example.com"), DATABASE_CA_CERT: "PEM" },
-    { ca: "PEM" },
+    { ca: "PEM", rejectUnauthorized: true },
   ],
   [
     "remote, opt-in but PGSSLMODE=verify-full",
@@ -91,7 +95,7 @@ test.each([
       DATABASE_TLS_ALLOW_UNVERIFIED: "true",
       PGSSLMODE: "verify-full",
     },
-    "verify-full",
+    { rejectUnauthorized: true },
   ],
   ["local", { DATABASE_URL: url("localhost") }, undefined],
 ])("%s: no warning, and the client gets the decided TLS", async (_, env, ssl) => {

@@ -31,15 +31,15 @@ const asksToVerify = (mode: string | null | undefined) =>
 // The postgres.js `ssl` option for a database URL. An explicit option replaces
 // the URL's `sslmode`, `ssl` and PGSSLMODE (src/index.js, parseOptions), so
 // the decision is made here; `undefined` leaves a local URL to decide itself.
-// README "SSL": "`require` … encrypt[s] without checking the certificate, and
-// `verify-full` … checks it against the system's certificate authorities".
-// Both `"verify-full"` and `{ ca }` reach tls.connect with `servername` set to
-// the host and no `rejectUnauthorized` or `checkServerIdentity` override
-// (src/socket.js), so Node verifies the chain and the host name.
+// An object reaches tls.connect as it is, with `servername` set to the host and
+// no `checkServerIdentity` override (src/socket.js `upgrade`), so Node checks
+// the chain and the host name. `rejectUnauthorized: true` is spelled out
+// because NODE_TLS_REJECT_UNAUTHORIZED=0 changes the default, which
+// `"verify-full"` and a bare `{ ca }` rely on.
 export function sslFor(
   url: string,
   env: Record<string, string | undefined>, // process.env
-): undefined | "verify-full" | "require" | { ca: string } {
+): undefined | "require" | { ca?: string; rejectUnauthorized: true } {
   if (UNSAFE.test(url) || !/^postgres(?:ql)?:\/\//i.test(url))
     throw new Error(INVALID);
   let query: URLSearchParams;
@@ -51,7 +51,8 @@ export function sslFor(
   }
   // postgres.js connects to a `host` query parameter instead of the URL's host.
   if (LOCAL_URL.test(url) && !query.has("host")) return undefined;
-  if (env.DATABASE_CA_CERT) return { ca: env.DATABASE_CA_CERT };
+  if (env.DATABASE_CA_CERT)
+    return { ca: env.DATABASE_CA_CERT, rejectUnauthorized: true };
   // Any occurrence of a repeated parameter counts (postgres.js keeps the
   // last, src/index.js:513), and PGSSL is postgres.js's alias (:562).
   const configVerifies =
@@ -62,7 +63,7 @@ export function sslFor(
     query.has("sslrootcert");
   if (env.DATABASE_TLS_ALLOW_UNVERIFIED === "true" && !configVerifies)
     return "require";
-  return "verify-full";
+  return { rejectUnauthorized: true };
 }
 
 // drizzle-kit takes `ssl` only with separate fields, not with `url`
