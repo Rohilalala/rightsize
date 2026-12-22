@@ -1,5 +1,7 @@
 /**
- * Per-IP rate limits (Upstash Redis, sliding window).
+ * Per-IP rate limits (Upstash Redis, fixed window). The library remembers a
+ * refusal in the process until the window ends; a sliding window frees quota
+ * earlier, so a used-up day kept the AI helper off for most of the next one.
  *
  * - intake (AI endpoint, every call costs money): 5 per minute AND 20 per day.
  *   Fails CLOSED: if Upstash is unconfigured, misconfigured, errors, or takes
@@ -168,9 +170,10 @@ function buildRealLimiters(): Record<LimitKind, Limiter[]> | null {
         ({ requests, window, prefix, timeout }) =>
           new Ratelimit({
             redis,
-            // Sliding window: weights the previous window's count, so a burst
-            // at a window boundary cannot get twice the limit through.
-            limiter: Ratelimit.slidingWindow(requests, window),
+            // Fixed, so the library's remembered refusal ends when the
+            // allowance returns. A burst across a boundary can get twice the
+            // limit through.
+            limiter: Ratelimit.fixedWindow(requests, window),
             prefix,
             timeout,
           }),

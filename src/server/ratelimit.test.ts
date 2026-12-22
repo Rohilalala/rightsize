@@ -318,13 +318,56 @@ describe("checkLimit with the real limiters", () => {
     await vi.advanceTimersByTimeAsync(1500);
     await expect(result).resolves.toBe(false);
     const [command] = JSON.parse(sent[0] ?? "[]") as unknown[][];
-    // evalsha, script, key count, current window key, previous window key,
-    // limit, now, window in ms, cost
+    // evalsha, script, key count, window key, limit, window in ms, cost
     expect(String(command?.[3])).toMatch(
       /^rightsize:ratelimit:intake_all:86400s:intake_all:all:\d+$/,
     );
-    expect(command?.[5]).toBe(116);
-    expect(command?.[7]).toBe(86_400_000);
+    expect(command?.[4]).toBe(116);
+    expect(command?.[5]).toBe(86_400_000);
+  });
+
+  // The library remembers a refusal in the process until the window ends, so
+  // the next window must really have its allowance back.
+  it("a process that refused in one window allows again in the next", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-22T12:00:00Z"));
+    vi.stubEnv("UPSTASH_REDIS_REST_URL", "https://eu1-fake.upstash.io");
+    vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", "tok_secret_123");
+    // Counts as the library's two window scripts do, told apart by their
+    // number of keys (fixed: one; sliding: current and previous).
+    const counts = new Map<string, number>();
+    const count = (key: string) => counts.get(key) ?? 0;
+    const add = (key: string) => {
+      counts.set(key, count(key) + 1);
+      return count(key);
+    };
+    const run = (c: (string | number)[]) => {
+      if (Number(c[2]) === 1) return [add(String(c[3])), Number(c[4])];
+      const [current, previous] = [String(c[3]), String(c[4])];
+      const [limit, now, window] = [c[5], c[6], c[7]].map(Number);
+      const carried = Math.floor(
+        count(previous) * (1 - (now % window) / window),
+      );
+      if (carried + count(current) >= limit) return [-1, limit];
+      return [limit - carried - add(current), limit];
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: unknown, init?: RequestInit) => {
+        const commands = JSON.parse(String(init?.body));
+        return Response.json(
+          commands.map((c: (string | number)[]) => ({ result: run(c) })),
+        );
+      }),
+    );
+    const checkLimit = await freshCheckLimit();
+    for (let i = 0; i < 5; i++)
+      await expect(checkLimit("email_ip", IP)).resolves.toBe(true);
+    await expect(checkLimit("email_ip", IP)).resolves.toBe(false);
+    // The whole allowance is back, not one request.
+    vi.setSystemTime(new Date("2026-12-23T00:00:01Z"));
+    for (let i = 0; i < 5; i++)
+      await expect(checkLimit("email_ip", IP)).resolves.toBe(true);
   });
 
   it.each([
