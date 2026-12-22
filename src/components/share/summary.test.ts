@@ -420,3 +420,33 @@ it("a kept model that is ending: the card does not say 'Already efficient', and 
     "Already efficient",
   );
 });
+
+it("says little, not nothing, when something is left on an ending model", () => {
+  const result = runEngine(
+    {
+      lines: [
+        {
+          id: "a",
+          label: "",
+          modelId: "gpt-4o-mini",
+          requestsPerMonth: 1_000,
+          inputTokens: 1_000,
+          outputTokens: 200,
+          task: "chat",
+          quality: "frontier",
+          cachedPrefixShare: 0,
+          batchableShare: 0.1,
+          usesCaching: false,
+          usesBatch: false,
+        },
+      ],
+    },
+    engineData,
+  );
+  expect(result.grade.letter).toBe("A");
+  expect(result.totals.monthlySavings).toBeGreaterThan(0.01);
+  expect(shareSummary(result).headline).toBe("Little to save today");
+  expect(shareText(result)).toBe(
+    "My LLM bill got an A: little to save today. Graded with Rightsize.",
+  );
+});

@@ -34,12 +34,16 @@ const COMING_TITLES: Record<Exclude<Standing, "savings">, string> = {
 export function EfficientBlock(props: {
   standing: Exclude<Standing, "savings">;
   coming?: string | null; // view.ts changeComing
+  left?: boolean; // view.ts savingsLeft
   idPrefix: string;
 }) {
   const { coming } = props;
   let { title, body } = EFFICIENT[props.standing];
   if (coming) {
-    title = COMING_TITLES[props.standing];
+    title =
+      props.standing === "efficient" && props.left
+        ? "Little to save, and a change is coming"
+        : COMING_TITLES[props.standing];
     // "Nothing needs changing" would be untrue; the other bodies stay true.
     body =
       props.standing === "efficient"

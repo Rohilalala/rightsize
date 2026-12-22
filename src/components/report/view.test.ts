@@ -823,7 +823,7 @@ test("a kept model that is ending is named in place of 'nothing to change'", () 
   expect(changeComing(one)).toBe(said);
   // The block below says it, so the verdict does not repeat the sentence.
   expect(verdict(one, mixedWorkload)).toBe(
-    "Nothing to save, but a change is coming.",
+    "Little to save, and a change is coming.",
   );
   expect(
     verdict(keeping(graded("A", 95, true, 60), "gpt-4o-mini"), mixedWorkload),
@@ -1067,4 +1067,29 @@ test("the report tells the block about a change, and labels what an option costs
   );
   expect(html).toContain("Nothing to save, but a change is coming</h2>");
   expect(html).toContain("Monthly cost, with all changes");
+});
+
+// Under $50 a month can still be up to $500 a year: not "nothing".
+test("a change coming says nothing to save only when nothing is left", () => {
+  const ending = (saved: number) =>
+    keeping(graded("A", 99, true, saved), "gpt-4o-mini");
+  expect(verdict(ending(12), mixedWorkload)).toBe(
+    "Little to save, and a change is coming.",
+  );
+  expect(verdict(ending(0.000_000_1), mixedWorkload)).toBe(
+    "Nothing to save, but a change is coming.",
+  );
+  const block = (left: boolean) =>
+    renderToStaticMarkup(
+      createElement(EfficientBlock, {
+        standing: "efficient",
+        coming: "x",
+        left,
+        idPrefix: "p",
+      }),
+    );
+  expect(block(true)).toContain("Little to save, and a change is coming</h2>");
+  expect(block(false)).toContain(
+    "Nothing to save, but a change is coming</h2>",
+  );
 });

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { formatUsd } from "@/components/report/format";
-import { keepsEnding } from "@/components/report/view";
+import { keepsEnding, savingsLeft } from "@/components/report/view";
 import { EFFICIENT_BELOW, type EngineResult, type Letter } from "@/engine";
 
 // The words a shared report shows: on its preview card, in its link preview
@@ -36,7 +36,9 @@ export function shareSummary(result: EngineResult): ShareSummary {
           standing: "efficient",
           // Nothing to save is not "efficient" when a kept model is ending.
           headline: keepsEnding(result)
-            ? "Nothing to save today"
+            ? savingsLeft(result)
+              ? "Little to save today"
+              : "Nothing to save today"
             : "Already efficient",
           sub: `${year} a year left to save · ${today}`,
         };

@@ -130,6 +130,10 @@ export const keepsEnding = (result: EngineResult): boolean =>
 // more than "cheapest that works" (or its input cannot be found). The other
 // exception is a line whose older, unrated model moves to its own newer
 // version (`newerVersion`).
+// Whether the report leaves money on the table, as the page writes money.
+export const savingsLeft = ({ totals }: EngineResult): boolean =>
+  !isZeroUsd(totals.monthlySavings);
+
 // A change that is coming is named once: by the block under the summary where
 // there is one, else at the end of the verdict.
 export function verdict(result: EngineResult, workload: Workload): string {
@@ -148,6 +152,8 @@ export function verdict(result: EngineResult, workload: Workload): string {
   const also = coming ? " A change is coming." : "";
   switch (standing(result)) {
     case "efficient":
+      if (coming && savingsLeft(result))
+        return "Little to save, and a change is coming.";
       return coming
         ? "Nothing to save, but a change is coming."
         : "Already efficient: there is nothing meaningful left to fix yourself.";

@@ -5,7 +5,13 @@ import { EfficientBlock, MeterlineBlock } from "./HonestBlocks";
 import { LineBreakdown } from "./LineBreakdown";
 import { HowPriced } from "./MathDetails";
 import { Summary } from "./Summary";
-import { changeComing, inputFor, leadFormFor, meterlineCase } from "./view";
+import {
+  changeComing,
+  inputFor,
+  leadFormFor,
+  meterlineCase,
+  savingsLeft,
+} from "./view";
 import { Waterfall } from "./Waterfall";
 
 const REPO = "https://github.com/Rohilalala/rightsize/blob/main";
@@ -39,6 +45,7 @@ export function Report(props: {
         <EfficientBlock
           standing={lead.standing}
           coming={changeComing(result)}
+          left={savingsLeft(result)}
           idPrefix={idPrefix}
         />
       )}
