@@ -2,6 +2,8 @@ import { type DraftWorkload, draftWorkloadSchema } from "@/schema/workload";
 import { emptyDraft, emptyLine } from "./draft";
 
 export const STORAGE_KEY = "workload:v1";
+// The lines the AI helper last added, in the same shape as the draft.
+export const HELPED_KEY = "workload:helped:v1";
 
 export function parseSaved(raw: string | null): DraftWorkload {
   try {

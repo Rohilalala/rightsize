@@ -138,6 +138,52 @@ test("sending the same description twice does not add the lines again", async ({
   await expect(page.getByRole("region", { name: /^Line \d$/ })).toHaveCount(2);
 });
 
+test("a description replaces a half-filled line, says so, and can be calculated", async ({
+  page,
+  marker,
+}) => {
+  await page.route("**/api/intake", (route) =>
+    route.fulfill({ json: { ok: true, lines: [helped(`Bot ${marker}`)] } }),
+  );
+  await openForm(page);
+  const input = line(page, 1).getByLabel("Average input tokens per request");
+  await input.fill("200000");
+  await input.blur();
+  await promptBox(page).fill(FULL);
+  await page.getByRole("button", { name: GRADE }).click();
+  await expect(
+    page.getByText("Found 1 line. Replaced 1 unfinished line.", {
+      exact: true,
+    }),
+  ).toBeFocused();
+  await expect(page.getByRole("region", { name: /^Line \d$/ })).toHaveCount(1);
+  await expect(line(page, 1).getByLabel("Label (optional)")).toHaveValue(
+    `Bot ${marker}`,
+  );
+  await page.getByRole("button", { name: "Calculate" }).click();
+  await expect(page).toHaveURL(REPORT_URL, { timeout: 15_000 });
+});
+
+test("sending the same description after a reload does not add the line again", async ({
+  page,
+}) => {
+  await page.route("**/api/intake", (route) =>
+    route.fulfill({ json: { ok: true, lines: [helped("Bot")] } }),
+  );
+  for (const _ of [1, 2]) {
+    // The second visit is a reload.
+    await openForm(page);
+    await promptBox(page).fill(FULL);
+    await page.getByRole("button", { name: GRADE }).click();
+    await expect(
+      page.getByText("Found 1 line.", { exact: true }),
+    ).toBeFocused();
+    await expect(page.getByRole("region", { name: /^Line \d$/ })).toHaveCount(
+      1,
+    );
+  }
+});
+
 for (const reducedMotion of ["no-preference", "reduce"] as const)
   test(`"How each step is priced" lands on the formulas at the first click (motion: ${reducedMotion})`, async ({
     page,

@@ -9,7 +9,13 @@ import { clearUnknownModels, emptyLine, type ModelChoice } from "./draft";
 import { useFill } from "./fill";
 import { filledMessage, mergeLines } from "./merge";
 import { reportOutcome } from "./outcome";
-import { forSave, parseSaved, STORAGE_KEY, serialize } from "./saved";
+import {
+  forSave,
+  HELPED_KEY,
+  parseSaved,
+  STORAGE_KEY,
+  serialize,
+} from "./saved";
 import { WorkloadForm } from "./WorkloadForm";
 
 // Rendered on the server and on the first client render, so hydration matches.
@@ -28,8 +34,8 @@ export function Calculator({ models }: { models: ModelChoice[] }) {
   );
   // Said once above the rows, after the helper filled them.
   const [filled, setFilled] = useState("");
-  // The lines the helper added, in memory only: a new answer replaces those
-  // the visitor has not changed.
+  // The lines the helper added, kept over a reload: a new answer replaces
+  // those the visitor has not changed.
   const helped = useRef<DraftLine[]>([]);
   // What storage holds now; null until it has been read.
   const saved = useRef<DraftWorkload | null>(null);
@@ -39,13 +45,17 @@ export function Calculator({ models }: { models: ModelChoice[] }) {
     // must not replace the draft being edited; this effect never writes.
     if (saved.current) return;
     let raw: string | null = null;
+    let rawHelped: string | null = null;
     try {
       raw = localStorage.getItem(STORAGE_KEY);
+      rawHelped = localStorage.getItem(HELPED_KEY);
     } catch {
       // Storage blocked by the browser: start empty.
     }
     const loaded = clearUnknownModels(parseSaved(raw), models);
     saved.current = loaded;
+    // Cleared the same way, so an unchanged line still matches.
+    helped.current = clearUnknownModels(parseSaved(rawHelped), models).lines;
     setDraft(loaded);
   }, [models]);
 
@@ -72,6 +82,11 @@ export function Calculator({ models }: { models: ModelChoice[] }) {
       if (draft === null) return;
       const merged = mergeLines(draft, lines, models, helped.current);
       helped.current = merged.added;
+      try {
+        localStorage.setItem(HELPED_KEY, serialize({ lines: merged.added }));
+      } catch {
+        // Storage full or blocked: remembered until the page is left.
+      }
       flushSync(() => {
         setFilledIds(new Set(merged.added.map((l) => l.id)));
         change(merged.draft);
