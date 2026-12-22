@@ -37,7 +37,9 @@ export interface ModelPrice {
     ttlAssumed?: boolean; // true: no fixed lifetime is published
     // Whether cache prices also apply to batched requests, as the provider
     // documents it. Set whenever the model has both caching and batch.
-    withBatch?: "combines" | "unstated" | "separate";
+    // "cache_full_price": they do, at the same cached price as outside batch,
+    // so the cached part is not discounted again.
+    withBatch?: "combines" | "cache_full_price" | "unstated" | "separate";
     withBatchSourceUrl?: string;
   };
   // Cheaper hours: `hours` of every `ofHours` cost `priceX` of the prices

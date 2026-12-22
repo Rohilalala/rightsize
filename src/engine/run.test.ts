@@ -1761,3 +1761,32 @@ test("real data: today's DeepSeek bill averages the off-peak hours", () => {
     12,
   );
 });
+
+test("real data: cache hits inside a Gemini 3 Flash Preview batch are not halved", () => {
+  // All batched, 10,000 in (9,000 cached), 50 out: 1,000 × $0.25 + 9,000 ×
+  // $0.05 (the same price as outside a batch) + 50 × $1.50 = $775 per 1M
+  // requests.
+  const r = runLine(
+    {
+      ...base,
+      modelId: "gemini-3-flash-preview",
+      quality: "cheapest",
+      requestsPerMonth: 1_000_000,
+      inputTokens: 10_000,
+      outputTokens: 50,
+      cachedPrefixShare: 0.9,
+      batchableShare: 1,
+      usesBatch: true,
+    },
+    engineData,
+  );
+  expect(r.currentCost).toBeCloseTo(775, 6);
+  const full = engineData.snapshot.models.filter(
+    (m) => m.caching.withBatch === "cache_full_price",
+  );
+  expect(full.map((m) => m.id).sort()).toEqual([
+    "gemini-2.5-flash-lite",
+    "gemini-3-flash-preview",
+    "gemini-3.1-pro-preview",
+  ]);
+});

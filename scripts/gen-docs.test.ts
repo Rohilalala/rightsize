@@ -105,7 +105,7 @@ test("each model's block shows its cache minimum, long-prompt band and context w
       c.withBatch === undefined
         ? []
         : [
-            `- Caching on batched requests: ${{ combines: "the two discounts combine", unstated: "not stated", separate: "the two discounts do not combine" }[c.withBatch]} — ${c.withBatchSourceUrl} — ${date}`,
+            `- Caching on batched requests: ${{ combines: "the two discounts combine", unstated: "not stated", separate: "the two discounts do not combine", cache_full_price: "cached input costs the same in a batch as outside it, so only the rest is discounted" }[c.withBatch]} — ${c.withBatchSourceUrl} — ${date}`,
           ],
     );
   }

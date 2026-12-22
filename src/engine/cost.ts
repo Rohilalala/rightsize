@@ -146,6 +146,7 @@ export function costOf(
     const list = (inputTokens * inputPerM + outputTokens * outputPerM) / 1e6;
     const { kind } = m.caching;
     let perRequest = list;
+    let readCost = 0; // the cache-hit part of perRequest
     if (caches(m, line, opts.explicitCaching, stance)) {
       const prefix = prefixTokens(line);
       const h = hitRate(m, line, share, opts, stance);
@@ -157,16 +158,19 @@ export function costOf(
         1e6;
       // Automatic caching happens anyway; explicit is skipped if it costs more.
       perRequest = kind === "automatic" ? cached : Math.min(cached, list);
+      if (perRequest === cached) readCost = (prefix * h * readPerM) / 1e6;
     }
-    // Batched requests pay list, or today, where the provider allows it, the
-    // cached price if lower.
+    // Batched requests pay list less the batch discount, or today, where the
+    // provider allows it, the cached price less it if lower. Where the cached
+    // price is the same in batch, the discount is not taken off the hits.
+    const off = m.batchDiscount ?? 0;
+    const kept = m.caching.withBatch === "cache_full_price" ? readCost : 0;
     const batchedPer = cachesBatched(m, stance)
-      ? Math.min(perRequest, list)
-      : list;
+      ? Math.min(perRequest * (1 - off) + kept * off, list * (1 - off))
+      : list * (1 - off);
     total +=
       offPeakFactor(m, stance) *
-      (requests * b * batchedPer * (1 - (m.batchDiscount ?? 0)) +
-        requests * (1 - b) * perRequest);
+      (requests * b * batchedPer + requests * (1 - b) * perRequest);
   }
   return total;
 }

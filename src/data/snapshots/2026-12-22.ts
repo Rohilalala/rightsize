@@ -315,9 +315,11 @@ function gemini(
   name: string,
   [inputPerM, outputPerM, readPerM]: number[],
   more: Partial<ModelPrice> = {},
+  // The pricing page lists the same cached price in batch as outside it.
+  withBatch: "combines" | "cache_full_price" = "combines",
 ): ModelPrice {
   const { note, ...rest } = more;
-  return like("gemini-3-flash-preview", readPerM, {
+  const m = like("gemini-3-flash-preview", readPerM, {
     id,
     name,
     inputPerM,
@@ -327,6 +329,7 @@ function gemini(
     ...rest,
     note: [GEMINI_CACHE, note].filter(Boolean).join(" "),
   });
+  return { ...m, caching: { ...m.caching, withBatch } };
 }
 const doubles = (name: string) =>
   `Google doubles the price of ${name} on 2027-01-01, to $1.50 input, $7.50 output and $0.15 cached input per 1M tokens.`;
@@ -359,17 +362,23 @@ const google: ModelPrice[] = [
   gemini("gemini-3.6-flash", "Gemini 3.6 Flash", FLASH, {
     priceChange: doubles("Gemini 3.6 Flash"),
   }),
-  gemini("gemini-3.1-pro-preview", "Gemini 3.1 Pro Preview", [2, 12, 0.2], {
-    role: "other",
-    longPrompt: {
-      above: 200_000,
-      inputX: 2,
-      outputX: 1.5,
-      sourceUrl: `${GOOGLE}/pricing#gemini-3.1-pro-preview`,
-      checkedOn: ON,
+  gemini(
+    "gemini-3.1-pro-preview",
+    "Gemini 3.1 Pro Preview",
+    [2, 12, 0.2],
+    {
+      role: "other",
+      longPrompt: {
+        above: 200_000,
+        inputX: 2,
+        outputX: 1.5,
+        sourceUrl: `${GOOGLE}/pricing#gemini-3.1-pro-preview`,
+        checkedOn: ON,
+      },
+      note: "Requests over 200,000 prompt tokens are billed at a higher band ($4 input, $18 output, $0.40 cached input per 1M). Cached input in a batch costs the same as outside one.",
     },
-    note: "Requests over 200,000 prompt tokens are billed at a higher band ($4 input, $18 output, $0.40 cached input per 1M). Cached input in a batch costs the same as outside one; today's bill counts the lower, halved price.",
-  }),
+    "cache_full_price",
+  ),
   gemini("gemini-3.1-flash-lite", "Gemini 3.1 Flash-Lite", [0.25, 1.5, 0.025], {
     retiresOn: "2027-05-07",
   }),
