@@ -1754,11 +1754,11 @@ describe("a batch in use can give way to caching (real data)", () => {
   };
   const plain =
     "This plan stops the batch you run today: with caching on, sending these requests in real time costs less than batching them without it.";
-  const inside = (provider: string) =>
-    `${plain} ${provider} says cache prices also apply inside a batch, though hits there are not guaranteed, so try caching inside your batch first: it may cost less still.`;
-  const note = inside("Anthropic");
+  // Where the recommended model gets cache prices in a batch too.
+  const keep = (provider: string) =>
+    `Turn caching on and keep your batch. ${provider} says cache prices also apply inside a batch but does not guarantee the hits, so this figure is what these requests cost with caching in real time, without the batch discount: you should pay that or less.`;
 
-  it("stops the batch, says so, and saves as much as without one", () => {
+  it("prices caching in real time and says to keep the batch", () => {
     const r = runEngine({ lines: [line] }, engineData);
     const [on] = r.lines;
     const off = runLine({ ...line, usesBatch: false }, engineData);
@@ -1766,14 +1766,15 @@ describe("a batch in use can give way to caching (real data)", () => {
     expect(on.optimisedCost).toBeCloseTo(off.optimisedCost, 6);
     expect(on.optimisedCost).toBeCloseTo(670, 0);
     expect(r.grade.letter).not.toBe("A");
-    expect(on.notes).toContain(note);
-    expect(on.reason).toContain("caching in place of batch");
-    expect(off.notes.join(" ")).not.toContain("stops the batch");
-    expect(on.math.at(-1)?.inputs.batch).toBe("off");
+    expect(on.notes).toContain(keep("Anthropic"));
+    expect(on.notes).not.toContain(plain);
+    expect(on.reason).toContain("with caching,");
+    expect(on.reason).not.toContain("in place of batch");
+    expect(off.notes.join(" ")).not.toContain("keep your batch");
   });
 
-  it("names the provider of the model the plan runs, not today's", () => {
-    // Gemini 3 Flash Preview batched today, moved to GPT-6 Luna in real time.
+  it("names the provider of the recommended model, not today's", () => {
+    // Gemini 3 Flash Preview batched today, moved to GPT-6 Luna.
     const r = runLine(
       {
         ...line,
@@ -1785,23 +1786,95 @@ describe("a batch in use can give way to caching (real data)", () => {
       engineData,
     );
     expect(r.recommendedModelId).toBe("gpt-6-luna");
-    expect(r.notes).toContain(inside("OpenAI"));
+    expect(r.notes).toContain(keep("OpenAI"));
   });
 
-  it("says only that the batch stops where no combined price is documented", () => {
-    // Big, 90% of 1,000 tokens repeated: cached in real time (100 × $10 + 900
-    // × $1 + 200 × $30) / 1M = $0.0079, batched at list $0.008.
+  it("never names the provider of a routed share", () => {
     const r = runLine(
       {
         ...base,
+        modelId: "gpt-4.1",
+        task: "rag",
+        quality: "good_enough",
+        requestsPerMonth: 80_000,
+        inputTokens: 5_000,
+        outputTokens: 200,
         cachedPrefixShare: 0.9,
+        batchableShare: 0.2,
+        usesBatch: true,
+      },
+      engineData,
+    );
+    expect(r.notes.join(" ")).not.toContain("Google");
+  });
+
+  // Big: batched, $0.008 a request. Cached in real time with a share p of
+  // 1,000 tokens repeated, every request a hit: $0.016 − p × $0.009.
+  const big = (p: number) =>
+    runLine(
+      {
+        ...base,
+        cachedPrefixShare: p,
         batchableShare: 1,
         usesBatch: true,
         requestsPerMonth: 10_000_000,
       },
       fixtureData,
     );
+
+  it("says only that the batch stops where no combined price is documented", () => {
+    // p = 0.95: $0.00745, 6.9% under the batch.
+    const r = big(0.95);
     expect(r.notes).toContain(plain);
+    expect(r.reason).toContain("caching in place of batch");
+  });
+
+  it("leaves a batch alone for a gain under 5% of the cost", () => {
+    // p = 0.9: $0.0079, only 1.25% under.
+    const r = big(0.9);
+    expect(r.notes).not.toContain(plain);
+    expect(r.optimisedCost).toBe(r.currentCost);
+  });
+
+  it("says a model with no batch API would run in real time", () => {
+    const r = runLine(
+      {
+        ...base,
+        modelId: "magistral-small-2509",
+        task: "agentic",
+        quality: "good_enough",
+        requestsPerMonth: 495_030,
+        inputTokens: 351,
+        outputTokens: 339,
+        cachedPrefixShare: 0.6,
+        batchableShare: 0.2,
+        usesCaching: true,
+        usesBatch: true,
+      },
+      engineData,
+    );
+    expect(r.recommendedModelId).toBe("deepseek-flash");
+    expect(r.notes).toContain(
+      "DeepSeek-V4.1-Flash has no batch API, so these requests would run in real time.",
+    );
+  });
+
+  it("ignores a switch today's model does not offer", () => {
+    const stored = runLine(
+      {
+        ...base,
+        modelId: "moonshotai/Kimi-K3.1-Pro",
+        quality: "cheapest",
+        cachedPrefixShare: 0.5,
+        batchableShare: 1,
+        usesBatch: true,
+        usesCaching: true,
+      },
+      engineData,
+    );
+    expect(stored.notes.join(" ")).not.toContain("batch");
+    expect(stored.math[0].inputs.batch).toBe("off");
+    expect(stored.math[0].inputs.explicitCaching).toBe("off");
   });
 
   it("keeps the batch where it is the cheaper of the two", () => {

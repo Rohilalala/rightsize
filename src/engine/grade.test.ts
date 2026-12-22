@@ -345,9 +345,11 @@ test(
                   );
               // Today's bill takes the readings that make it lowest, so pricing
               // today's setup as an alternative never costs less.
+              // A switch today's model does not offer is not on.
               const today = {
-                batch: line.usesBatch,
-                explicitCaching: line.usesCaching,
+                batch: line.usesBatch && m.batchDiscount !== null,
+                explicitCaching:
+                  line.usesCaching && m.caching.kind === "explicit",
               };
               const asAlternative = costOf(
                 line,

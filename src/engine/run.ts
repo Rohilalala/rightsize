@@ -9,6 +9,7 @@ import {
   TODAY,
 } from "@/engine/cost";
 import {
+  batchCacheProvider,
   cautions,
   mathStep,
   notesFor,
@@ -93,6 +94,20 @@ type Run = Omit<
   raw: Record<Lever, number>;
   plan: Config;
 };
+
+// Running a batch in use in real time, to cache it, is worth raising only for
+// this much of the line's cost at that step.
+const REAL_TIME_MIN_GAIN = 0.05;
+
+// The line with only the switches today's model offers: a stored "uses batch"
+// on a model with no batch API is not a batch in use.
+function offered(line: WorkloadLine, m: ModelPrice): WorkloadLine {
+  return {
+    ...line,
+    usesBatch: line.usesBatch && m.batchDiscount !== null,
+    usesCaching: line.usesCaching && m.caching.kind === "explicit",
+  };
+}
 
 // Lever order. Caching comes before batch because, in a change, batched
 // requests get no cache prices, so batch must beat the cost that already
@@ -246,7 +261,7 @@ function priced(line: WorkloadLine, c: Config, data: EngineData) {
 // routing are always made; caching and batch are kept only if they lower the
 // cost. runLine decides whether to route by running both ways.
 // A step may offer more than one way to make it: the first is the step itself,
-// and another replaces it only if it ends cheaper still.
+// and another replaces it only if it ends REAL_TIME_MIN_GAIN cheaper still.
 // ponytail: caching, then batch, is each kept greedily at the flags left by
 // the steps before it, not chosen by searching every combination of the two.
 function runFor(
@@ -329,7 +344,11 @@ function runFor(
       if (!changes(line, config, n, data)) continue;
       const trial = priceOf(line, n, currentCost, data);
       const beat = Math.min(cost, best?.trial ?? cost);
-      if (i === 0 || beat - trial > tolerance(beat)) best = { n, trial };
+      // The other way replaces the step itself only for a gain worth raising.
+      const worth =
+        beat - trial > tolerance(beat) &&
+        beat - trial >= REAL_TIME_MIN_GAIN * cost;
+      if (i === 0 || worth) best = { n, trial };
     }
     if (best === undefined) {
       const costs = { costBefore: cost, applied: "no", cost };
@@ -429,7 +448,8 @@ function unassessed(
   };
 }
 
-export function runLine(line: WorkloadLine, data: EngineData): LineResult {
+export function runLine(input: WorkloadLine, data: EngineData): LineResult {
+  const line = offered(input, modelOf(input.modelId, data));
   const over = overLimit(modelOf(line.modelId, data), line);
   if (over !== null) return unassessed(line, over, data);
   const pool = candidates(line, data);
@@ -529,6 +549,10 @@ export function runLine(line: WorkloadLine, data: EngineData): LineResult {
     }));
   const result = { ...chosen, savings };
   const stopsBatch = dropsBatch(line, plan, data);
+  const recommended = modelOf(chosen.recommendedModelId, data);
+  // The provider to tell them to keep the batch with: the recommended model's
+  // alone, where its page says cache prices apply inside a batch too.
+  const keepWith = stopsBatch ? batchCacheProvider(recommended) : undefined;
   // A switch keeping would have matched: only off an ending model (byCost).
   const keepTies =
     switched &&
@@ -546,7 +570,7 @@ export function runLine(line: WorkloadLine, data: EngineData): LineResult {
       applied,
       pool,
       ruledOut,
-      stopsBatch,
+      stopsBatch && keepWith === undefined,
       keepTies,
       data,
     ),
@@ -557,7 +581,7 @@ export function runLine(line: WorkloadLine, data: EngineData): LineResult {
       options.length > 0,
       ruledOut,
       readingOf(line, chosen.recommendedModelId, plan.opts, data, true),
-      stopsBatch ? plan.alloc.map((a) => modelOf(a.modelId, data)) : undefined,
+      stopsBatch ? { keepWith } : undefined,
       named && {
         modelId: named.recommendedModelId,
         cost: named.optimisedCost,

@@ -69,22 +69,22 @@ export const BATCH_CACHE_PROVIDERS: Partial<Record<Provider, string>> = {
   anthropic: "Anthropic",
   google: "Google",
 };
-// The note for a plan that drops the batch `models` (the plan's) run today. If
-// one of them gets cache prices inside a batch too, dropping it unsaid could
-// cost money: the estimate does not count that for a change.
-function stopNote(models: ModelPrice[]): string {
-  const note =
-    "This plan stops the batch you run today: with caching on, sending these requests in real time costs less than batching them without it.";
-  const both = models.find(
-    (m) =>
-      m.batchDiscount !== null &&
-      (m.caching.withBatch === "combines" ||
-        m.caching.withBatch === "cache_full_price"),
-  );
-  const who = both && BATCH_CACHE_PROVIDERS[both.provider];
-  return who
-    ? `${note} ${who} says cache prices also apply inside a batch, though hits there are not guaranteed, so try caching inside your batch first: it may cost less still.`
-    : note;
+// The provider whose page says `m` gets cache prices inside a batch too, or
+// nothing where it has no batch or no such page.
+export function batchCacheProvider(m: ModelPrice): string | undefined {
+  const { withBatch } = m.caching;
+  const both = withBatch === "combines" || withBatch === "cache_full_price";
+  return m.batchDiscount !== null && both
+    ? BATCH_CACHE_PROVIDERS[m.provider]
+    : undefined;
+}
+// The note for a plan priced in real time on a line that batches today. Where
+// the batch can keep its cache prices, stopping it would be the wrong advice:
+// the real-time figure stands as a ceiling.
+function batchNote(keepWith: string | undefined): string {
+  return keepWith === undefined
+    ? "This plan stops the batch you run today: with caching on, sending these requests in real time costs less than batching them without it."
+    : `Turn caching on and keep your batch. ${keepWith} says cache prices also apply inside a batch but does not guarantee the hits, so this figure is what these requests cost with caching in real time, without the batch discount: you should pay that or less.`;
 }
 // What a requirement accepts, in words: "top tier", "strong or better".
 function accepts(quality: QualityReq) {
@@ -104,7 +104,7 @@ const FORMULA: Record<MathStep["step"], string> = {
   baseline: `Today: the current model with the batch and caching used today.${TODAY}${PRICING}`,
   downgrade: `Every request moves to the recommended model, batch and caching unchanged; always applied. Keeping the current model changes nothing, so it costs today's bill.${CAUTIOUS}${PRICING}`,
   routing: `The routed share of requests moves to the routed model: the model rated ${TIER_WORDS.C} or better for the task that costs least on its own after every lever. Routing is kept only if the line ends cheaper with it, after caching and batch, than without it.${CAUTIOUS}${PRICING}`,
-  caching: `Explicit caching turned on; kept only if it lowers the cost. On a line that runs batch today, caching with batch off is tried too, and the cheaper of the two kept. Weighed before batch because, in a change, batched requests get no cache prices.${CAUTIOUS}${PRICING}`,
+  caching: `Explicit caching turned on; kept only if it lowers the cost. On a line that runs batch today, caching in real time, without the batch discount, is priced too, and taken where it is at least 5% of the line's cost cheaper. Weighed before batch because, in a change, batched requests get no cache prices.${CAUTIOUS}${PRICING}`,
   batch: `The batchable share goes through the batch API; kept only if it lowers the cost that already includes caching.${CAUTIOUS}${PRICING}`,
   meterline:
     "Meterline saving = optimised cost × committed-capacity discount; cost = optimised cost − Meterline saving.",
@@ -287,8 +287,8 @@ export function notesFor(
   hasOptions: boolean,
   ruledOut: boolean,
   recReading: Reading,
-  // The plan's models, when it drops the batch run today.
-  stoppedOn: ModelPrice[] | undefined,
+  // Set when the plan prices today's batch in real time.
+  realTime: { keepWith: string | undefined } | undefined,
   // Today's newer version, rated below the requirement, not chosen although its
   // best plan costs less than the chosen one.
   newer: { modelId: string; cost: number } | undefined,
@@ -333,7 +333,11 @@ export function notesFor(
       `${modelOf(newer.modelId, data).name}, the newer version of ${cur.name}, would cost ${formatUsd(newer.cost)} a month, but we rate it ${TIER_WORDS[rating]} for ${TASK_WORDS[line.task]}, below ${bar} this line asks for.`,
     );
   }
-  if (stoppedOn) notes.push(stopNote(stoppedOn));
+  if (realTime) notes.push(batchNote(realTime.keepWith));
+  if (line.usesBatch && line.batchableShare > 0 && rec.batchDiscount === null)
+    notes.push(
+      `${rec.name} has no batch API, so these requests would run in real time.`,
+    );
   // Today's bill takes list where caching costs more (the lowest reading), so
   // the line only warns.
   const today = { batch: line.usesBatch, explicitCaching: line.usesCaching };
