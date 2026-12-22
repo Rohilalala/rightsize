@@ -112,6 +112,9 @@ test("a report with every fold open has no horizontal scroll", async ({
   page,
   marker,
 }) => {
+  // Folds grow over 360 ms; on a busy machine the one below moved from under
+  // the click. Only the widths matter here.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await createReport(page, [`Open ${marker}`]);
   for (const summary of await page.locator("main:visible summary").all())
     await summary.click();
