@@ -263,6 +263,12 @@ export function LeadForm(props: {
               {sending ? "Sending…" : copy.submit}
             </button>
           </div>
+          <noscript>
+            <p className="text-[15px] font-medium">
+              Saving by email needs JavaScript. This page's address is your
+              report, so you can keep that instead.
+            </p>
+          </noscript>
           {formError && (
             <p
               ref={alert}

@@ -40,6 +40,16 @@ test("the form submits as POST", () => {
   expect(html).toMatch(/<form [^>]*method="post"/);
 });
 
+// Without JavaScript the posted form comes back with nothing saved.
+test("the form says that saving needs JavaScript", () => {
+  const noscript = html.match(
+    /<form .*<noscript>(.*?)<\/noscript>.*<\/form>/,
+  )?.[1];
+  expect(noscript).toContain(
+    "Saving by email needs JavaScript. This page&#x27;s address is your report, so you can keep that instead.",
+  );
+});
+
 // (The report page's import rules are tested in app/r/[id]/client-imports.test.ts.)
 
 // The price-alert variant asks for a stored request; nothing sends a
