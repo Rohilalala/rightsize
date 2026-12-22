@@ -216,7 +216,10 @@ export function FollowUp(props: {
       skipped,
       ...asked(),
       { who: "you", text: shown },
-      { who: "us", text: `${w.noted} ${noted}.` },
+      {
+        who: "us",
+        text: `${w.noted} ${noted.charAt(0).toUpperCase()}${noted.slice(1)}.`,
+      },
     );
   }
   function name(a: Ask & { kind: "name" }, full: string, shown: string) {

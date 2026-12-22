@@ -403,3 +403,33 @@ test("a shared link to the home page has a large preview image", async ({
   expect(file.status()).toBe(200);
   expect(file.headers()["content-type"]).toBe("image/png");
 });
+
+test("the live demo stays stopped for a keyboard user when the mouse passes over", async ({
+  page,
+}) => {
+  await openForm(page);
+  const demo = page.getByRole("region", {
+    name: "Sample workloads, priced by the same engine as your report.",
+  });
+  const playing = () =>
+    demo.evaluate((e) => (e as HTMLElement).style.getPropertyValue("--play"));
+  await demo.getByRole("button", { name: "Pause the samples" }).focus();
+  await expect.poll(playing).toBe("paused");
+  await demo.hover();
+  await page.mouse.move(0, 0);
+  expect(await playing()).toBe("paused");
+});
+
+test("the chat notes an answer starting with a capital", async ({ page }) => {
+  await openForm(page);
+  await promptBox(page).fill(
+    "A support bot on GPT-5.5 and Claude Opus 5, 5,000 requests a month.",
+  );
+  await page.getByRole("button", { name: GRADE }).click();
+  const reply = page.getByRole("textbox", { name: "Type your answer" });
+  await reply.fill("evenly");
+  await reply.press("Enter");
+  await expect(
+    page.getByRole("log", { name: "Follow-up questions" }),
+  ).toContainText("Noted. Evenly.");
+});
