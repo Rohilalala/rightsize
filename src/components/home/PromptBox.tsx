@@ -37,6 +37,9 @@ import {
 } from "./spot";
 
 const DESCRIBE_KEY = "describe:v1";
+// The chat adds our own sentences to the text: above this they could push it
+// past the limit after every question, so it is sent as it is instead.
+const CHAT_UP_TO = MAX_DESCRIPTION - 400;
 
 // The first thing on the home page: write what you run in plain English. If
 // something is missing when the button is pressed, a short chat asks for it
@@ -149,7 +152,11 @@ export function PromptBox(props: {
       return fail(INTAKE_MESSAGES.too_long);
     setFailure(undefined);
     setAsking(null);
-    if (toAsk(description, props.models).length > 0) return setChatting(true);
+    if (
+      description.length <= CHAT_UP_TO &&
+      toAsk(description, props.models).length > 0
+    )
+      return setChatting(true);
     const failed = await send(description);
     if (failed) fail(failed);
   }
