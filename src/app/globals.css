@@ -25,7 +25,6 @@
   --color-on-action: var(--color-background);
   /* A saving, and only that: the meter's teal. */
   --color-accent: #3ec8ab;
-  --color-accent-tint: color-mix(in srgb, var(--color-accent) 14%, transparent);
   --color-danger: #ff9093; /* the ribbon's red */
   --color-warning-tint: color-mix(in srgb, #ffb254 12%, transparent);
   --color-warning-ink: #ffb254;
@@ -544,9 +543,6 @@ select {
 .seg-fill {
   width: 0;
 }
-.seg[data-done] .seg-fill {
-  width: 100%;
-}
 @keyframes seg-fill {
   to {
     width: 100%;
@@ -661,11 +657,6 @@ select {
     animation: headline-in 900ms var(--ease-roll) both;
   }
 
-  .caret {
-    animation: caret 1.1s steps(1) infinite;
-    animation-play-state: var(--play, running);
-  }
-
   .roll-label > span,
   .roll-label::after {
     transition: transform 420ms var(--ease-roll);
@@ -757,17 +748,6 @@ select {
   }
   to {
     clip-path: inset(-0.1em -0.1em -0.2em -0.1em);
-  }
-}
-
-.caret {
-  width: 2px;
-  height: 1.1em;
-  background: var(--color-ink);
-}
-@keyframes caret {
-  50% {
-    background: transparent;
   }
 }
 

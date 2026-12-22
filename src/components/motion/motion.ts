@@ -93,12 +93,6 @@ export const litCount = (score: number): number =>
 export const fillStep = (from: number, to: number): number =>
   from === to ? 14 : Math.min(14, 520 / Math.abs(to - from));
 
-// A tick's delay within a sweep from `from` lit ticks: its distance from
-// the sweep's start, so filling up runs clockwise from the old count and
-// filling out runs anticlockwise from it.
-export const tickDelay = (i: number, from: number, step: number): number =>
-  Math.abs(i - from) * step;
-
 // The band colour a letter's ring takes.
 export const bandOf = (letter: string): "teal" | "amber" | "danger" =>
   letter === "A" || letter === "B"

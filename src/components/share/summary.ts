@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { formatUsd } from "@/components/report/format";
 import { EFFICIENT_BELOW, type EngineResult, type Letter } from "@/engine";
 
 // The words a shared report shows: on its preview card, in its link preview
@@ -13,32 +14,11 @@ export interface ShareSummary {
   standing: "savings" | "nearly" | "efficient" | "small";
 }
 
-const usd = (digits: number) =>
-  new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  });
-const cents = usd(2);
-const dollars = usd(0);
-
-// Under $100 to the cent, from $100 to the dollar. A real amount under half a
-// cent is "<$0.01", so it never reads as nothing; below a millionth of a
-// dollar is floating-point dust and reads "$0".
-// ponytail: same rules as the report view's formatUsd; share one once both land.
-export function money(n: number): string {
-  const abs = Math.abs(n);
-  if (abs < 1e-6) return "$0";
-  if (abs < 0.005) return "<$0.01";
-  return (abs < 99.995 ? cents : dollars).format(n);
-}
-
 export function shareSummary(result: EngineResult): ShareSummary {
   const { letter, score } = result.grade;
   const { current, optimised, monthlySavings, annualSavings } = result.totals;
-  const year = money(annualSavings);
-  const today = `${money(current)}/month today`;
+  const year = formatUsd(annualSavings);
+  const today = `${formatUsd(current)}/month today`;
   const worthActing = monthlySavings >= EFFICIENT_BELOW;
   if (letter === "A")
     return worthActing
@@ -62,7 +42,7 @@ export function shareSummary(result: EngineResult): ShareSummary {
         score,
         standing: "savings",
         headline: `${year} a year could be saved`,
-        sub: `Now ${money(current)}/month · could be ${money(optimised)}/month`,
+        sub: `Now ${formatUsd(current)}/month · could be ${formatUsd(optimised)}/month`,
       }
     : {
         letter,
@@ -101,7 +81,7 @@ const article = (l: Letter) => (l === "A" || l === "F" ? "an" : "a");
 
 export function shareText(result: EngineResult): string {
   const s = shareSummary(result);
-  const year = money(result.totals.annualSavings);
+  const year = formatUsd(result.totals.annualSavings);
   const got = `My LLM bill got ${article(s.letter)} ${s.letter}`;
   const said = {
     savings: `${got}: ${year} a year could be saved.`,

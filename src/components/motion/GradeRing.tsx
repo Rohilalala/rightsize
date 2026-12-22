@@ -13,19 +13,17 @@ import {
 // The grade ring: 48 ticks lit to the score. A rising score fills up tick by
 // tick clockwise from the old count, a falling one fills out anticlockwise,
 // and a new band colour travels round as a wave (app/globals.css, "Motion").
-// `off` darkens every tick (the hero while the visitor types). `intro` fills
-// it up from zero on first paint. The lit state is set at once; the CSS
+// `intro` fills it up from zero on first paint. The lit state is set at once; the CSS
 // delays make the sweep.
 export function GradeRing(props: {
   score: number;
   letter: string;
-  off?: boolean;
   intro?: boolean;
   delay?: number; // ms before the sweep starts
   className?: string;
   children?: ReactNode;
 }) {
-  const lit = props.off ? 0 : litCount(props.score);
+  const lit = litCount(props.score);
   const [st, setSt] = useState({ lit, from: 0, seq: 0 });
   if (st.lit !== lit) setSt({ lit, from: st.lit, seq: st.seq + 1 });
   const moved = st.seq > 0;

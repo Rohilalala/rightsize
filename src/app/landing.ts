@@ -100,7 +100,7 @@ export const FAQ: { q: string; a: string[] }[] = [
   },
 ];
 
-// The workload step around the form: step 1 of 2 (the report is step 2).
+// The workload step around the form.
 export const STEP = {
   label: "Step 2 of 3",
   title: "Check the details",

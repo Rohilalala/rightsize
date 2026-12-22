@@ -9,7 +9,6 @@ import {
   rollDirection,
   rollSpan,
   splitGlyphs,
-  tickDelay,
 } from "./motion";
 
 const shape = (v: string) =>
@@ -101,14 +100,10 @@ test("the ring lights round(score / 100 × 48) ticks", () => {
   expect(litCount(140)).toBe(48);
 });
 
-test("a sweep steps 14 ms a tick, faster when long, and starts at the old count", () => {
+test("a sweep steps 14 ms a tick, faster when long", () => {
   expect(fillStep(5, 10)).toBe(14);
   expect(fillStep(0, 48)).toBeCloseTo(520 / 48);
   expect(fillStep(48, 0)).toBeCloseTo(520 / 48);
-  // Filling up from 5: tick 5 first, then 6, 7 …
-  expect([5, 6, 7].map((i) => tickDelay(i, 5, 14))).toEqual([0, 14, 28]);
-  // Filling out from 31: tick 30 goes before tick 20.
-  expect(tickDelay(30, 31, 10)).toBeLessThan(tickDelay(20, 31, 10));
 });
 
 test("letters run worst to best, so a better grade rolls up through the ones between", () => {

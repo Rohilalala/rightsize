@@ -69,3 +69,14 @@ test("plural: 0, 1, and many", () => {
   expect(plural(1, "line")).toBe("1 line");
   expect(plural(10, "line")).toBe("10 lines");
 });
+
+// The share card and its words use formatUsd too: its boundaries.
+test.each([
+  [-0, "$0"],
+  [1e-9, "$0"], // floating-point dust, not an amount
+  [0.0049, "<$0.01"],
+  [0.005, "$0.01"],
+  [99.99, "$99.99"],
+  [99.995, "$100"],
+  [1_234_567_890, "$1,234,567,890"],
+])("formatUsd(%s) is %s", (n, s) => expect(formatUsd(n)).toBe(s));

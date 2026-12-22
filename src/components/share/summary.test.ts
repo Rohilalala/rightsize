@@ -12,7 +12,6 @@ import { resultSchema } from "@/server/result-schema";
 import { headlineLines, subLines } from "./OgCard";
 import {
   imageAlt,
-  money,
   reportMetadata,
   shareLinks,
   shareSummary,
@@ -56,24 +55,6 @@ const nearly = result("A", 10_000, 9_400, 94); // $600/month
 const efficient = result("A", 1_000, 980, 98); // $20/month
 const small = result("D", 80, 40, 50); // $40/month
 const URL_ = "https://rightsize.example/r/AbCdEfGhIjKl";
-
-describe("money", () => {
-  it.each([
-    [0, "$0"],
-    [-0, "$0"],
-    [1e-9, "$0"], // floating-point dust, not an amount
-    [0.001, "<$0.01"],
-    [0.0049, "<$0.01"],
-    [0.005, "$0.01"],
-    [0.5, "$0.50"],
-    [99.99, "$99.99"],
-    [99.995, "$100"],
-    [100, "$100"],
-    [2962.5, "$2,963"],
-    [19_074.4, "$19,074"],
-    [1_234_567_890, "$1,234,567,890"],
-  ])("%s → %s", (n, s) => expect(money(n)).toBe(s));
-});
 
 describe("shareSummary", () => {
   it("savings: a grade below A with savings worth acting on", () => {
