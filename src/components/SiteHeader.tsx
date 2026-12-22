@@ -59,7 +59,7 @@ export function SiteHeader(props: { name: string; links?: SectionLink[] }) {
                 <li key={l.href} className="shrink-0">
                   <a
                     href={l.href}
-                    className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full px-3 text-center text-[15px] max-[480px]:text-[13px] font-name tracking-name text-muted transition-[color] duration-150 motion-reduce:transition-none max-[400px]:px-2.5"
+                    className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full px-3 text-center text-[15px] max-[480px]:text-xs font-name tracking-name text-muted transition-[color] duration-150 motion-reduce:transition-none max-[400px]:px-2.5"
                   >
                     {l.label}
                   </a>

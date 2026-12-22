@@ -433,3 +433,24 @@ test("the chat notes an answer starting with a capital", async ({ page }) => {
     page.getByRole("log", { name: "Follow-up questions" }),
   ).toContainText("Noted. Evenly.");
 });
+
+test("the phone menu is 14 px and fits at 320 px", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await openForm(page);
+  const link = page
+    .getByRole("navigation", { name: "Sections" })
+    .getByRole("link")
+    .first();
+  await expect(link).toHaveCSS("font-size", "14px");
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(320);
+  // And from 375 px the whole menu is on one row, none of it scrolled off.
+  await page.setViewportSize({ width: 375, height: 640 });
+  expect(
+    await page
+      .getByRole("navigation", { name: "Sections" })
+      .getByRole("list")
+      .evaluate((e) => e.scrollWidth - e.clientWidth),
+  ).toBeLessThanOrEqual(0);
+});
