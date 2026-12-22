@@ -208,3 +208,20 @@ describe("the report's lead links and the form agree", () => {
     expect(page.includes('type="checkbox"')).toBe(lead.offerCall);
   });
 });
+
+// A line's label is the visitor's own words, on a public page.
+it("a label that looks like HTML is shown as text", () => {
+  const label = "<img src=x onerror=alert(1)>";
+  const html = renderToStaticMarkup(
+    createElement(Report, {
+      result,
+      workload: {
+        lines: workload.lines.map((l, i) => (i === 0 ? { ...l, label } : l)),
+      },
+      modelNames: modelNamesFrom(engineData.snapshot),
+      idPrefix: "report-AAAAAAAAAAAA",
+    }),
+  );
+  expect(html).toContain("&lt;img src=x onerror=alert(1)&gt;");
+  expect(html).not.toContain("<img src=x");
+});
