@@ -126,7 +126,7 @@ export function DescribeBox(props: {
   return (
     <div
       aria-busy={pending || undefined}
-      className={`rounded-row px-[13px] max-[480px]:px-3 ${open ? "bg-surface pb-5 shadow-surface" : "hover:bg-ink/4"}`}
+      className={`rounded-row px-[13px] max-[480px]:px-3 ${open ? "pb-5" : "hover:bg-ink/6"}`}
     >
       <div className="flex min-h-14 items-center justify-between gap-3 py-1.5">
         <label
@@ -210,7 +210,7 @@ export function DescribeBox(props: {
           <p
             ref={filledRef}
             tabIndex={-1}
-            className="mt-3 rounded-row bg-accent-tint px-3 py-2 text-sm text-ink"
+            className="mt-3 rounded-row ring-1 ring-inset ring-control px-3 py-2 text-sm text-ink"
           >
             {filled}
           </p>

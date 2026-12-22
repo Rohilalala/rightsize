@@ -24,7 +24,7 @@ export function ShareBar(props: {
       >
         <h2
           id={`${props.idPrefix}-share`}
-          className="text-xs font-medium uppercase tracking-wider text-muted"
+          className="text-[13px] font-medium text-muted"
         >
           Share this report
         </h2>
@@ -59,7 +59,7 @@ export function ShareBar(props: {
       </p>
       <Link
         href="/"
-        className="inline-flex min-h-11 items-center justify-center rounded-full px-6 text-center text-lg font-name tracking-name transition-[color,background-color] duration-150 motion-reduce:transition-none sm:self-start bg-accent text-on-accent hover:bg-accent-hover"
+        className="inline-flex min-h-11 items-center justify-center rounded-full px-6 text-center text-lg font-name tracking-name transition-[color,background-color] duration-150 motion-reduce:transition-none sm:self-start bg-action text-on-action hover:bg-action-hover"
       >
         Grade your own LLM bill
       </Link>

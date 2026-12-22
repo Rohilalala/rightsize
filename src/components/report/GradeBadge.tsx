@@ -21,11 +21,11 @@ export function GradeBadge(props: {
 }) {
   const { letter, score } = props.grade;
   return (
-    <div className="flex h-full flex-col gap-4">
+    <div className="grid h-full grid-cols-1 grid-rows-[auto_1fr_auto] gap-4 xl:grid-cols-[1fr_auto] xl:grid-rows-[auto_1fr] xl:gap-x-8">
       <div>
         <h2
           id={`${props.idPrefix}-grade`}
-          className="text-xs font-medium uppercase tracking-wider text-muted"
+          className="text-[13px] font-medium text-muted"
         >
           LLM spend grade
         </h2>
@@ -40,7 +40,7 @@ export function GradeBadge(props: {
       </div>
       <div
         aria-hidden="true"
-        className="relative mx-auto my-auto grid size-36 shrink-0 place-items-center sm:size-44"
+        className="relative m-auto grid size-36 shrink-0 place-items-center sm:size-44 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:mr-4 xl:size-72"
       >
         <svg
           viewBox="0 0 80 80"
@@ -67,11 +67,11 @@ export function GradeBadge(props: {
             />
           ))}
         </svg>
-        <span className="text-[56px]/none font-semibold tracking-figure sm:text-[72px]/none">
+        <span className="text-[56px]/none font-semibold tracking-figure sm:text-[72px]/none xl:text-[128px]/none">
           {letter}
         </span>
       </div>
-      <p>{props.verdict}</p>
+      <p className="xl:self-end xl:text-lg">{props.verdict}</p>
     </div>
   );
 }

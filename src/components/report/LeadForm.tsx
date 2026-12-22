@@ -124,7 +124,7 @@ export function LeadForm(props: {
       data-rise=""
       className="relative rounded-surface bg-surface p-6 shadow-surface max-[480px]:p-4"
     >
-      <h2 id={ids.heading} className="text-lg font-semibold tracking-name">
+      <h2 id={ids.heading} className="text-2xl font-semibold tracking-name">
         {copy.heading}
       </h2>
       <p className="mt-1 text-sm text-muted">{copy.intro}</p>
@@ -143,7 +143,7 @@ export function LeadForm(props: {
         className={`block rounded-row ${done ? "mt-4" : ""}`}
       >
         {done && (
-          <span className="flex flex-col gap-1 rounded-row bg-accent-tint p-4">
+          <span className="flex flex-col gap-1 rounded-row p-4 ring-1 ring-inset ring-control">
             <span className="font-name tracking-name">{done.message}</span>
             {done.call &&
               (meetingUrl ? (
@@ -151,7 +151,7 @@ export function LeadForm(props: {
                   href={meetingUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex min-h-11 items-center self-start font-name tracking-name text-accent underline underline-offset-4 hover:text-accent-hover"
+                  className="inline-flex min-h-11 items-center self-start font-name tracking-name underline underline-offset-4"
                 >
                   Pick a time for the call
                   <span className="sr-only"> (opens in a new tab)</span>
@@ -258,7 +258,7 @@ export function LeadForm(props: {
             <button
               type="submit"
               disabled={sending}
-              className={`${button} shrink-0 bg-accent text-on-accent hover:bg-accent-hover`}
+              className={`${button} shrink-0 bg-action text-on-action hover:bg-action-hover`}
             >
               {sending ? "Sending…" : copy.submit}
             </button>

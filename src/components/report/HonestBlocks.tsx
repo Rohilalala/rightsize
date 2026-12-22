@@ -32,11 +32,11 @@ export function EfficientBlock(props: {
     <section
       aria-labelledby={`${props.idPrefix}-efficient`}
       data-rise=""
-      className="rounded-surface bg-accent-tint p-6 max-[480px]:p-4"
+      className="rounded-surface p-6 ring-1 ring-inset ring-teal max-[480px]:p-4"
     >
       <h2
         id={`${props.idPrefix}-efficient`}
-        className="text-lg font-semibold tracking-name"
+        className="text-2xl font-semibold tracking-name"
       >
         {title}
       </h2>
@@ -82,37 +82,41 @@ export function MeterlineBlock(props: {
     <section
       aria-labelledby={`${props.idPrefix}-meterline`}
       data-rise=""
-      className="rounded-surface bg-surface p-6 shadow-surface ring-1 ring-accent max-[480px]:p-4"
+      className="rounded-surface flex flex-wrap items-center justify-between gap-x-12 gap-y-4 p-6 ring-1 ring-inset ring-ink max-[480px]:p-4"
     >
-      <h2
-        id={`${props.idPrefix}-meterline`}
-        className="text-lg font-semibold tracking-name"
-      >
-        {savingsLed
-          ? "Capture this with Meterline"
-          : "The lever left is committed capacity"}
-      </h2>
-      <p className="mt-2">
-        {savingsLed ? (
-          <>
-            Meterline's routing gateway sends each request to the cheapest model
-            that can handle it, which is how changes like these are made without
-            rebuilding your stack. Committed capacity would take about {saving}
-            /month more off on top.
-          </>
-        ) : (
-          <>
-            There is little left to fix yourself. At this volume, committed
-            capacity would take about {saving}/month off this bill.
-          </>
-        )}
-      </p>
-      <p className="mt-1 text-[13px] text-muted">
-        Assumes Meterline's discount is a flat {pct} off list price.
-      </p>
+      <div>
+        {" "}
+        <h2
+          id={`${props.idPrefix}-meterline`}
+          className="text-2xl font-semibold tracking-name"
+        >
+          {savingsLed
+            ? "Capture this with Meterline"
+            : "The lever left is committed capacity"}
+        </h2>
+        <p className="mt-2 max-w-[75ch]">
+          {savingsLed ? (
+            <>
+              Meterline's routing gateway sends each request to the cheapest
+              model that can handle it, which is how changes like these are made
+              without rebuilding your stack. Committed capacity would take about{" "}
+              {saving}
+              /month more off on top.
+            </>
+          ) : (
+            <>
+              There is little left to fix yourself. At this volume, committed
+              capacity would take about {saving}/month off this bill.
+            </>
+          )}
+        </p>
+        <p className="mt-1 text-[13px] text-muted">
+          Assumes Meterline's discount is a flat {pct} off list price.
+        </p>
+      </div>{" "}
       <a
         href={`#${props.idPrefix}-save`}
-        className="mt-4 inline-flex min-h-11 items-center justify-center rounded-full bg-accent px-5 text-center text-sm font-name tracking-name text-on-accent transition-[color,background-color] duration-150 hover:bg-accent-hover motion-reduce:transition-none"
+        className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-full bg-action px-6 text-center font-name tracking-name text-on-action transition-[color,background-color] duration-150 hover:bg-action-hover motion-reduce:transition-none"
       >
         Book a call with Meterline
       </a>

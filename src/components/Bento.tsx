@@ -4,8 +4,8 @@ import MagicBento, {
 } from "@/components/reactbits/MagicBento";
 
 // MagicBento's theme variables, set to the meter's colours (app/globals.css)
-// instead of its purple-tinted dark theme: a flat surface, ink and muted ink,
-// wells in the page colour, hairlines at 14% ink. Its two shadows and its
+// instead of its purple-tinted dark theme: a black surface, ink and muted ink,
+// wells in the page colour, hairlines. Its two shadows and its
 // glow strengths are kept.
 const THEME = {
   "--mb-surface": "var(--color-surface)",
@@ -24,14 +24,14 @@ const THEME = {
   "--mb-secondary-ink": "var(--color-background)",
   "--mb-cursor-stroke": "var(--color-background)",
   "--mb-ring": "var(--color-surface)",
-  "--mb-focus": "var(--color-accent)",
+  "--mb-focus": "var(--color-action)",
 } as CSSProperties;
 
-// The owner's configuration. The glow colour is the accent as a literal:
+// The owner's configuration. The glow colour is the ink as a literal:
 // MagicBento parses it as hex to build its rgb() glow, so a CSS variable
 // cannot be passed (the one raw hex outside globals.css, OgCard and
 // reactbits/).
-const GLOW = "#3ec8ab";
+const GLOW = "#ffffff";
 
 // MagicBento with the app's look. Fixed-size tiles: it clips content to its
 // row height, so only content of a known size goes in (the report's summary,

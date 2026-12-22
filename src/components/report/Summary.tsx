@@ -54,7 +54,7 @@ function LeverTile(props: {
       <p className="@container flex flex-wrap items-baseline font-medium tracking-figure tabular-nums">
         <span
           className="whitespace-nowrap leading-[1.2]"
-          style={{ fontSize: figureSize(figure, 24) }}
+          style={{ fontSize: figureSize(figure, 34) }}
         >
           <Money value={saving} saving />
         </span>
@@ -108,7 +108,7 @@ export function Summary(props: {
     (a, b) => (b.value.length > a.length ? b.value : a),
     "",
   );
-  const small = figureSize(longer, 34);
+  const small = figureSize(longer, 48);
   return (
     <Bento
       columns={4}
@@ -131,7 +131,7 @@ export function Summary(props: {
           id: "hero",
           colSpan: 2,
           content: tile(
-            <Figure figure={hero} size={figureSize(hero.value, 56)} />,
+            <Figure figure={hero} size={figureSize(hero.value, 104)} />,
             true,
           ),
         },

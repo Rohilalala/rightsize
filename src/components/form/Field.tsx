@@ -78,15 +78,17 @@ export function ShareSlider(props: {
   help?: string;
   value: number; // 0 … 1
   inferred: boolean;
+  tone: string; // its lever's colour, as an accent-* class
   onChange: (share: number) => void;
 }) {
-  const { id, value, onChange, ...rest } = props;
+  const { id, value, tone, onChange, ...rest } = props;
   const pct = Math.round(value * 100);
   return (
     <Field
       id={id}
       {...rest}
       wide
+      span="xl:col-span-3"
       flush
       aside={
         <output htmlFor={id} className="font-mono text-sm tabular-nums">
@@ -103,7 +105,7 @@ export function ShareSlider(props: {
         value={pct}
         aria-valuetext={`${pct} percent`}
         onChange={(e) => onChange(Number(e.target.value) / 100)}
-        className="h-11 w-full"
+        className={`h-11 w-full ${tone}`}
       />
     </Field>
   );
@@ -116,7 +118,7 @@ export function QualityField(props: {
   onChange: (q: QualityReq) => void;
 }) {
   return (
-    <fieldset className="sm:col-span-2">
+    <fieldset className="sm:col-span-2 xl:col-span-4 xl:row-span-3">
       <legend className="mb-1.5 flex items-center gap-2 text-sm font-name tracking-name">
         Quality requirement {props.inferred && <Unconfirmed />}
       </legend>

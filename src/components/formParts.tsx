@@ -53,6 +53,7 @@ export function Field(props: {
   readout?: string; // a number restated for reading, in the mono face
   error?: string;
   wide?: boolean;
+  span?: string; // its columns in a six-column grid (the workload line)
   // The control carries its own whitespace (a 44 px range), so drop the
   // spacing around it instead of pulling it into its neighbours.
   flush?: boolean;
@@ -61,11 +62,12 @@ export function Field(props: {
 }) {
   const { id, label, inferred, help, readout, error, wide, flush, aside } =
     props;
+  const span = props.span ?? "xl:col-span-2";
   // Label, control, and messages sit on the parent grid's rows (subgrid), so
   // two fields side by side keep their controls level when one label wraps.
   return (
     <div
-      className={`row-span-3 grid grid-rows-subgrid gap-y-0 ${wide ? "sm:col-span-2" : ""}`}
+      className={`row-span-3 grid grid-rows-subgrid gap-y-0 ${wide ? "sm:col-span-2" : ""} ${span}`}
     >
       <div
         className={`flex items-start justify-between gap-2 ${flush ? "" : "mb-1.5"}`}

@@ -84,8 +84,8 @@ export default async function ReportPage({ params }: PageProps<"/r/[id]">) {
   return (
     <>
       <SiteHeader name="Rightsize" links={sections} />
-      <main className="mx-auto w-full max-w-[760px] px-6 pt-8 pb-12 max-[480px]:px-4 sm:pt-12 sm:pb-16">
-        <h1 className="mb-8 text-[28px]/[34px] font-semibold tracking-tight sm:text-[36px]/[40px]">
+      <main className="mx-auto w-full max-w-[1760px] px-12 max-lg:px-6 pt-8 pb-12 max-[480px]:px-4 sm:pt-12 sm:pb-16">
+        <h1 className="mb-8 text-[clamp(2.25rem,5vw,4.5rem)]/[1.02] font-semibold tracking-[-0.045em]">
           Your LLM spend report
         </h1>
         <Report
@@ -97,7 +97,7 @@ export default async function ReportPage({ params }: PageProps<"/r/[id]">) {
         {/* After the results, so they always show first and the form never
           gates them; its id `${idPrefix}-save` is the target of the report's
           two lead links. Server-rendered into the page's HTML like the rest. */}
-        <div className="mt-12">
+        <div className="mt-6 grid items-start gap-6 xl:grid-cols-2">
           <LeadForm
             reportId={id}
             variant={lead.variant}
@@ -105,8 +105,6 @@ export default async function ReportPage({ params }: PageProps<"/r/[id]">) {
             meetingUrl={meetingUrl()}
             idPrefix={idPrefix}
           />
-        </div>
-        <div className="mt-12">
           <ShareBar
             url={reportUrl(id)}
             text={shareText(report.result)}

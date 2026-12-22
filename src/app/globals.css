@@ -5,26 +5,28 @@
   --font-mono: var(--font-geist-mono);
 }
 
-/* Dark surfaces taken from the two React Bits components in
-   components/reactbits: the page is the meter's inner well, a raised surface
-   is its panel, and a well inside a surface goes back to the page colour.
-   Contrast ratios are in components/CLAUDE.md. */
+/* Pure black and pure white, plus the React Bits components' own colours
+   (components/reactbits), which only ever carry data. Surfaces are black like
+   the page; a white hairline, not a grey fill, sets them apart. Controls and
+   actions are white. Contrast ratios are in components/CLAUDE.md. */
 @theme {
-  --color-background: #101012;
-  --color-surface: #19191b;
-  --color-well: #101012;
-  --color-ink: #fafafa;
-  --color-muted: color-mix(in srgb, var(--color-ink) 68%, transparent);
-  --color-hairline: color-mix(in srgb, var(--color-ink) 14%, transparent);
-  --color-ring: color-mix(in srgb, var(--color-ink) 8%, transparent);
-  /* control borders: 3.71:1 on surface and on background */
-  --color-control: color-mix(in srgb, var(--color-ink) 40%, transparent);
-  --color-raised: #2c2c30; /* a highlight raised off a well (segmented) */
+  --color-background: #000000;
+  --color-surface: #000000;
+  --color-well: #000000;
+  --color-ink: #ffffff;
+  --color-muted: color-mix(in srgb, var(--color-ink) 70%, transparent);
+  --color-hairline: color-mix(in srgb, var(--color-ink) 18%, transparent);
+  --color-ring: var(--color-hairline);
+  /* control borders: 3.66:1 on black */
+  --color-control: color-mix(in srgb, var(--color-ink) 42%, transparent);
+  /* Actions (buttons, focus, the chosen option): white, with black text. */
+  --color-action: var(--color-ink);
+  --color-action-hover: color-mix(in srgb, var(--color-ink) 84%, transparent);
+  --color-on-action: var(--color-background);
+  /* A saving, and only that: the meter's teal. */
   --color-accent: #3ec8ab;
-  --color-accent-hover: #62d6bd;
-  --color-on-accent: #101012; /* text on the accent: 9.10:1 */
   --color-accent-tint: color-mix(in srgb, var(--color-accent) 14%, transparent);
-  --color-danger: #ff8888;
+  --color-danger: #ff9093; /* the ribbon's red */
   --color-warning-tint: color-mix(in srgb, #ffb254 12%, transparent);
   --color-warning-ink: #ffb254;
   /* The meter's four data colours. The levers map to them, everywhere they
@@ -40,9 +42,7 @@
   --radius-surface: 22px;
   --radius-well: 16px;
   --radius-row: 11px;
-  --shadow-surface:
-    0 0 0 1px var(--color-ring), 0 2px 3px #0000000a,
-    0 10px 24px -10px #00000030;
+  --shadow-surface: inset 0 0 0 1px var(--color-ring);
 
   /* Names (a field, a lever, a model): the meter's 570 weight and tracking. */
   --font-weight-name: 570;
@@ -53,7 +53,7 @@
 :root {
   /* Form controls, scrollbars and the vendor CSS's light-dark() resolve dark. */
   color-scheme: dark;
-  /* The sticky header (components/SiteHeader.tsx) is 68 px tall: in-page
+  /* The sticky header (components/SiteHeader.tsx) is 69 px tall: in-page
      links and focus never land under it. */
   scroll-padding-top: 5rem;
 }
@@ -62,11 +62,22 @@ body {
   background: var(--color-background);
   color: var(--color-ink);
   font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
-  accent-color: var(--color-accent);
+  accent-color: var(--color-action);
+}
+
+/* One chevron for every select, clear of the edge (the native arrow sits
+   against it). */
+select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='white' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2.5 4.5 3.5 3.5 3.5-3.5'/%3E%3C/svg%3E");
+  background-position: right 12px center;
+  background-repeat: no-repeat;
+  background-size: 12px;
+  text-overflow: ellipsis;
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid var(--color-action);
   outline-offset: 2px;
 }
 
@@ -119,6 +130,18 @@ body {
 
 /* biome-ignore-end lint/complexity/noImportantStyles: MagicBento sets these as inline styles */
 
+/* React Bits' cost ribbon on the app's black and white: its base colour and
+   text are variables or plain rules in its own file, which stays unedited. */
+.activity-ribbon.activity-ribbon {
+  --ac-base: var(--color-background);
+  --ac-muted: var(--color-muted);
+  color: var(--color-ink);
+  border-radius: 0;
+}
+.activity-ribbon.activity-ribbon .activity-ribbon__stamp {
+  background: var(--color-action);
+}
+
 /* A segmented control (AgentGate's scope switch, React Bits): native radios,
    visually hidden, in labels laid side by side on a well, and one raised
    highlight that slides to the checked one. CSS alone places it, from which
@@ -132,6 +155,7 @@ body {
   padding: 4px;
   border-radius: var(--radius-well);
   background: var(--color-well);
+  box-shadow: inset 0 0 0 1px var(--color-control);
 }
 .segmented-highlight {
   position: absolute;
@@ -140,13 +164,7 @@ body {
   left: 4px;
   width: calc((100% - 8px) / var(--n));
   border-radius: calc(var(--radius-well) - 4px);
-  background: var(--color-raised);
-  /* The ring is the control-border colour: 3.71:1 against the track, so the
-     chosen option's marker is visible at the 3:1 a state indicator needs. */
-  box-shadow:
-    0 0 0 1px var(--color-control),
-    0 1px 2px #0000000f,
-    0 2px 5px -2px #00000014;
+  background: var(--color-action);
   /* Invisible here; in forced colours it is drawn, so the choice still shows. */
   outline: 2px solid transparent;
   outline-offset: -2px;
@@ -180,13 +198,15 @@ body {
   line-height: 16px;
   color: var(--color-muted);
 }
-.segmented-option:hover,
-.segmented-option:has(input:checked) {
+.segmented-option:hover {
   color: var(--color-ink);
 }
+.segmented-option:has(input:checked) {
+  color: var(--color-on-action);
+}
 .segmented-option:has(input:focus-visible) {
-  outline: 2px solid var(--color-accent);
-  outline-offset: -2px;
+  outline: 2px solid var(--color-action);
+  outline-offset: 5px;
 }
 @media (prefers-reduced-motion: no-preference) {
   .segmented-highlight {

@@ -52,7 +52,7 @@ export function Report(props: {
       >
         <h2
           id={`${idPrefix}-lines`}
-          className="mt-4 text-lg font-semibold tracking-name"
+          className="mt-12 mb-2 text-[clamp(1.75rem,3.2vw,3rem)]/[1.05] font-semibold tracking-[-0.04em]"
         >
           Line by line
         </h2>

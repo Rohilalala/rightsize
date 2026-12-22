@@ -16,7 +16,7 @@ export function Mark({ className }: { className?: string }) {
           strokeWidth="2.6"
           strokeLinecap="round"
           transform={`rotate(${i * 30} 16 16)`}
-          className={i < 9 ? "stroke-accent" : "stroke-hairline"}
+          className={i < 9 ? "stroke-ink" : "stroke-hairline"}
         />
       ))}
     </svg>
@@ -36,8 +36,8 @@ export interface SectionLink {
 // LLM bill" scrolls into view (e2e/lead-form.spec.ts).
 export function SiteHeader(props: { name: string; links?: SectionLink[] }) {
   return (
-    <header className="sticky top-0 z-20 bg-background/85 backdrop-blur-md">
-      <div className="mx-auto flex w-full max-w-[760px] items-center justify-between gap-3 px-6 py-3 max-[480px]:px-4">
+    <header className="sticky top-0 z-20 border-b border-hairline bg-background">
+      <div className="mx-auto flex w-full max-w-[1760px] items-center justify-between gap-3 px-12 py-3 max-lg:px-6 max-[480px]:px-4">
         <Link
           href="/"
           prefetch={false}
@@ -54,7 +54,7 @@ export function SiteHeader(props: { name: string; links?: SectionLink[] }) {
           <nav aria-label="Sections" className="min-w-0">
             {/* Fits one row from 375 px. Narrower, it scrolls sideways
                 inside itself, its right edge faded to show there is more. */}
-            <ul className="flex overflow-x-auto rounded-full bg-surface p-1 shadow-surface [scrollbar-width:none] max-[374px]:pr-6 max-[374px]:[mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)]">
+            <ul className="flex overflow-x-auto rounded-full [scrollbar-width:none] max-[374px]:pr-6 max-[374px]:[mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)]">
               {props.links.map((l) => (
                 <li key={l.href} className="shrink-0">
                   <a

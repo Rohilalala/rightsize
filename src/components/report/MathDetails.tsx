@@ -51,7 +51,7 @@ function Inputs(props: {
   );
 }
 
-const subhead = "text-xs font-medium uppercase tracking-wider text-muted";
+const subhead = "text-[13px] font-medium text-muted";
 
 // A lever step's colour swatch; today's cost and Meterline have none.
 function StepSwatch({ step }: { step: MathStep["step"] }) {
@@ -152,7 +152,7 @@ export function HowPriced(props: { result: EngineResult; idPrefix: string }) {
     >
       <h2
         id={formulasId(props.idPrefix)}
-        className="text-lg font-semibold tracking-name"
+        className="text-2xl font-semibold tracking-name"
       >
         How each step is priced
       </h2>
@@ -167,7 +167,7 @@ export function HowPriced(props: { result: EngineResult; idPrefix: string }) {
         </>
       )}
       <h3 className={`mt-6 ${subhead}`}>What each step does</h3>
-      <dl className="mt-3 flex flex-col gap-3 text-sm">
+      <dl className="mt-3 grid gap-x-10 gap-y-5 text-sm md:grid-cols-2 xl:grid-cols-3">
         {steps.map((s) => (
           <div key={s.step}>
             <dt className="flex items-center gap-2 font-name tracking-name">

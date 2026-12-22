@@ -19,7 +19,7 @@ export function Waterfall(props: { totals: Totals; idPrefix: string }) {
     >
       <h2
         id={`${props.idPrefix}-waterfall`}
-        className="text-lg font-semibold tracking-name"
+        className="text-2xl font-semibold tracking-name"
       >
         Where the savings come from
       </h2>
@@ -29,9 +29,9 @@ export function Waterfall(props: { totals: Totals; idPrefix: string }) {
             Monthly spend, then each change in turn. Every step starts where the
             last one ended, so no saving is counted twice.
           </p>
-          {/* Edge to edge: the ribbon is its own surface, the card's colour,
-              with its own padding. */}
-          <div className="-mx-6 mt-4 max-[480px]:-mx-4">
+          {/* The ribbon has its own padding; it stops just inside the card's
+              hairline. */}
+          <div className="-mx-[22px] mt-4 max-[480px]:-mx-[15px]">
             <CostRibbon points={points} />
           </div>
         </>

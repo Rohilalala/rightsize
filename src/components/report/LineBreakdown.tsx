@@ -9,7 +9,7 @@ import { OptionsTable } from "./OptionsTable";
 import { Swatch } from "./Swatch";
 import { LEVER_NAMES, LEVERS, lineTitle, modelName } from "./view";
 
-const label = "text-xs font-medium uppercase tracking-wider text-muted";
+const label = "text-[13px] font-medium text-muted";
 
 // One workload line: what changes, why, the options, and the math. `input`
 // is the workload line it came from, if found.
@@ -32,7 +32,7 @@ export function LineBreakdown(props: {
       data-rise=""
       className="rounded-surface bg-surface p-6 shadow-surface max-[480px]:p-4"
     >
-      <h3 id={id} className="text-lg font-semibold tracking-name">
+      <h3 id={id} className="text-2xl font-semibold tracking-name">
         {title}
       </h3>
       {input && (
@@ -101,7 +101,7 @@ export function LineBreakdown(props: {
           of requests to {name(line.routedModelId)}.
         </p>
       )}
-      <p className="mt-4">{line.reason}</p>
+      <p className="mt-4 max-w-[75ch]">{line.reason}</p>
 
       {notes.length > 0 && (
         <div className="mt-5">
@@ -119,7 +119,7 @@ export function LineBreakdown(props: {
         </div>
       )}
 
-      <div className="mt-6 grid gap-6 sm:grid-cols-[minmax(0,2fr)_minmax(0,5fr)] sm:gap-8">
+      <div className="mt-6 grid gap-6 sm:grid-cols-[minmax(0,2fr)_minmax(0,5fr)] sm:gap-8 xl:gap-16">
         <table className="w-full self-start text-sm">
           <caption className={`mb-2 text-left ${label}`}>
             Saving by lever

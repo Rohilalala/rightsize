@@ -105,11 +105,10 @@ export function WorkloadForm(props: {
     addButton.current?.focus();
   }
 
-  const row = "rounded-row";
+  const row = "p-[5px]";
   return (
     <form noValidate onSubmit={submit} className="flex flex-col gap-5">
-      {/* A well 6 px inside the step card's edge, holding the rows. */}
-      <ul className="-mx-[18px] grid gap-1 rounded-well bg-well p-[5px] max-[480px]:-mx-2.5">
+      <ul className="divide-y divide-hairline overflow-hidden rounded-surface shadow-surface">
         {props.helper && <li className={row}>{props.helper}</li>}
         {draft.lines.map((line, i) => (
           <li key={line.id} className={row}>
@@ -135,7 +134,7 @@ export function WorkloadForm(props: {
             />
           </li>
         ))}
-        <li className="flex flex-col gap-2 px-[13px] py-2 sm:flex-row sm:items-center sm:gap-3 max-[480px]:px-3">
+        <li className="flex flex-col gap-2 px-[18px] py-3 sm:flex-row sm:items-center sm:gap-3 max-[480px]:px-3">
           <button
             ref={addButton}
             type="button"
@@ -165,7 +164,7 @@ export function WorkloadForm(props: {
         <button
           type="submit"
           disabled={pending}
-          className={`${button} bg-accent text-on-accent hover:bg-accent-hover max-sm:w-full`}
+          className={`${button} bg-action text-on-action hover:bg-action-hover max-sm:w-full`}
         >
           {pending ? "Calculating…" : "Calculate"}
         </button>

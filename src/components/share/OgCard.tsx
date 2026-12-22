@@ -6,14 +6,14 @@ import type { ShareSummary } from "./summary";
 // theme colours from app/globals.css are repeated here as hex. Muted and
 // hairline are the theme's ink at 68% and 14%, flattened onto the background.
 const C = {
-  background: "#101012",
-  ink: "#fafafa",
-  muted: "#afafb0",
-  hairline: "#313133",
+  background: "#000000",
+  ink: "#ffffff",
+  muted: "#b3b3b3",
+  hairline: "#2e2e2e",
   accent: "#3ec8ab",
-  onAccent: "#101012",
+  onAccent: "#000000",
   amber: "#ffb254",
-  alert: "#ff8888",
+  alert: "#ff9093",
 };
 
 // The dial's lit segments, by letter, as on the report.
@@ -105,7 +105,7 @@ function Mark({ size }: { size: number }) {
             width,
             height: size * (5.5 / 32),
             borderRadius: width,
-            background: i < 9 ? C.accent : C.hairline,
+            background: i < 9 ? C.ink : C.hairline,
             transform: `rotate(${i * 30}deg)`,
             transformOrigin: `${width / 2}px ${size / 2 - size * (3 / 32)}px`,
           }}
@@ -253,7 +253,7 @@ export function OgCard(props: { summary: ShareSummary; host: string }) {
             maxWidth: "100%",
             padding: "14px 40px",
             borderRadius: 999,
-            background: C.accent,
+            background: C.ink,
             fontSize: 36,
             lineHeight: 1.2,
             ...heavy(C.onAccent, 1),

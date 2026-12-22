@@ -16,7 +16,7 @@ export function OptionsTable(props: {
   if (props.options.length === 0) return null;
   return (
     <table className="w-full text-sm">
-      <caption className="mb-2 text-left text-xs font-medium uppercase tracking-wider text-muted">
+      <caption className="mb-2 text-left text-[13px] font-medium text-muted">
         Cheapest models that qualify
       </caption>
       <thead>
@@ -59,7 +59,7 @@ export function OptionsTable(props: {
                   className="pt-1 pb-3 text-[13px] text-muted"
                 >
                   {o.modelId === props.recommendedId && (
-                    <span className="mr-2 inline-flex h-5 items-center justify-center rounded-full bg-accent-tint px-2 text-center align-[1px] text-xs font-medium text-accent">
+                    <span className="mr-2 inline-flex h-5 items-center justify-center rounded-full px-2 ring-1 ring-inset ring-teal text-center align-[1px] text-xs font-medium text-accent">
                       Recommended
                     </span>
                   )}

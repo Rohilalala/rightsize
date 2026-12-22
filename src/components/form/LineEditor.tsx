@@ -60,9 +60,9 @@ function contextItems(line: DraftLine, inputOnly: boolean) {
 
 // The status pill's colour; the words carry the status.
 const STATUS = {
-  ready: "bg-accent-tint text-accent",
+  ready: "bg-ink text-background",
   check: "bg-warning-tint text-warning-ink",
-  missing: "bg-ink/8 text-muted",
+  missing: "text-muted ring-1 ring-inset ring-control",
 };
 
 export function LineEditor(props: {
@@ -122,14 +122,11 @@ export function LineEditor(props: {
   return (
     <section
       aria-labelledby={id("heading")}
-      className={`rounded-row px-[13px] max-[480px]:px-3 ${open ? "bg-surface pb-4 shadow-surface" : "hover:bg-ink/4"}`}
+      className={`rounded-row px-[13px] max-[480px]:px-3 ${open ? "pb-5" : "hover:bg-ink/6"}`}
     >
       <div className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 py-1.5">
         <div className="min-w-0 flex-1">
-          <h3
-            id={id("heading")}
-            className="text-xs font-medium uppercase tracking-wider text-muted"
-          >
+          <h3 id={id("heading")} className="text-[13px] font-medium text-muted">
             Line {index + 1}
           </h3>
           {summary.length > 0 && (
@@ -174,7 +171,7 @@ export function LineEditor(props: {
           </p>
         )}
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2 xl:grid-cols-6">
           <Field
             id={id("label")}
             label="Label (optional)"
@@ -275,8 +272,8 @@ export function LineEditor(props: {
             // owner's configuration, except that over the limit it opens, so
             // the breakdown sits beside the error (the key remounts it when
             // the line crosses the limit). The two colours are the theme's
-            // surface (#19191b) and ink (#fafafa). Left-aligned in the card.
-            <div className="sm:col-span-2">
+            // surface (black) and ink (white). Left-aligned in the card.
+            <div className="sm:col-span-2 xl:col-span-6">
               <p className="mb-1.5 text-[13px] text-muted">
                 How much of {model.name}'s {meter.of} one request uses.
               </p>
@@ -305,6 +302,7 @@ export function LineEditor(props: {
             label="Task type"
             inferred={inferred("task")}
             wide
+            span="xl:col-span-2"
           >
             <select
               {...aria(id("task"))}
@@ -331,6 +329,7 @@ export function LineEditor(props: {
             help="A system prompt or shared context sent with every request"
             value={line.cachedPrefixShare}
             inferred={inferred("cachedPrefixShare")}
+            tone="accent-teal"
             onChange={(v) => set("cachedPrefixShare", v)}
           />
           <ShareSlider
@@ -338,13 +337,14 @@ export function LineEditor(props: {
             label="Share of requests that can wait up to 24 hours"
             value={line.batchableShare}
             inferred={inferred("batchableShare")}
+            tone="accent-amber"
             onChange={(v) => set("batchableShare", v)}
           />
 
           {/* Disabled states show the provider's fact; the stored value is
               untouched. Pulled up to the sliders: a checkbox's 44 px row
               already leaves air above its text. */}
-          <div className="-mt-3 grid gap-x-4 sm:col-span-2 sm:grid-cols-2">
+          <div className="-mt-3 grid gap-x-4 sm:col-span-2 sm:grid-cols-2 xl:col-span-6">
             <Check
               id={id("usesCaching")}
               label="Already using prompt caching"
