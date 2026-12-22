@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { engineData } from "@/data";
+import type { EngineData } from "@/data/types";
+import { fixtureData } from "@/engine/fixture";
 import { runLine } from "@/engine/run";
 import type { WorkloadLine } from "@/schema/workload";
 
@@ -117,4 +119,79 @@ it("real data: a dearer list price is never read today's way", () => {
   });
   expect(r.recommendedModelId).not.toBe("gemini-4-neon");
   expect(r.optimisedCost).toBeLessThanOrEqual(r.currentCost);
+});
+
+// Sonnet 4.6 words its minimum two ways, so the point is open for today's
+// model. Sonnet 5.6's 512 tokens are then read on the whole request (513), not
+// on the 410-token prefix: (102.6 × $2 + 410.4 × $0.10 + 100 × $10) / 1M ÷ 2,
+// every request batched, × 1,000,000 = $623.12.
+it("real data: a two-way minimum is open for today's model", () => {
+  const r = run({
+    modelId: "claude-sonnet-4-6",
+    requestsPerMonth: 1_000_000,
+    inputTokens: 513,
+    outputTokens: 100,
+    cachedPrefixShare: 0.8,
+    batchableShare: 1,
+    usesCaching: true,
+    usesBatch: true,
+  });
+  expect(r.recommendedModelId).toBe("claude-sonnet-5-6");
+  expect(r.optimisedCost).toBeCloseTo(623.12, 2);
+});
+
+// No provider rates two models that differ this way, so a fixture: Big states
+// its 300 s lifetime, Twin lists a little cheaper and states none.
+it("an unpublished lifetime is not read as every hit when today's is published", () => {
+  const [big] = fixtureData.snapshot.models;
+  const data: EngineData = {
+    ...fixtureData,
+    snapshot: {
+      id: "lifetimes",
+      models: [
+        big,
+        {
+          ...big,
+          id: "twin",
+          name: "Twin",
+          inputPerM: 9,
+          outputPerM: 29,
+          caching: {
+            ...big.caching,
+            readPerM: 0.9,
+            writePerM: 11,
+            ttlAssumed: true,
+          },
+        },
+      ],
+    },
+    tiers: [
+      ...fixtureData.tiers,
+      ...fixtureData.tiers
+        .filter((t) => t.modelId === "big")
+        .map((t) => ({ ...t, modelId: "twin" })),
+    ],
+  };
+  const r = runLine(
+    {
+      id: "l",
+      label: "",
+      modelId: "big",
+      requestsPerMonth: 10_000,
+      inputTokens: 1_000,
+      outputTokens: 200,
+      task: "rag",
+      quality: "frontier",
+      cachedPrefixShare: 0.9,
+      batchableShare: 0,
+      usesCaching: true,
+      usesBatch: false,
+    },
+    data,
+  );
+  const h = 1 - Math.exp(-(10_000 / 2_592_000) * 300);
+  const twin = 100 * 9 + 900 * (h * 0.9 + (1 - h) * 11) + 200 * 29;
+  expect(r.recommendedModelId).toBe("twin");
+  expect(r.optimisedCost).toBeCloseTo((10_000 * twin) / 1e6, 6);
+  expect(r.math.at(-1)?.inputs["twin.cacheTtlSeconds"]).toBe(300);
 });
