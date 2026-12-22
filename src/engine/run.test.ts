@@ -1547,16 +1547,41 @@ describe("an older model's own newer version (real data)", () => {
       engineData,
     );
 
-  it("is suggested when nothing that meets the requirement costs less", () => {
+  // Opus 5.5 and 5.6 list $4 and $20; 5.5 is rated strong for code, 5.6
+  // adequate.
+  it("is suggested when nothing that meets the requirement costs less, the higher-rated of two at one cost", () => {
     const r = on("claude-opus-4-8", "frontier");
-    expect(r.recommendedModelId).toBe("claude-opus-5-6");
+    expect(r.recommendedModelId).toBe("claude-opus-5-5");
     expect(r.newerVersion).toBe(true);
     // 12,000 × (8,000 × $5 + 1,000 × $25) and the same at $4 and $20.
     expect(r.currentCost).toBeCloseTo(780, 6);
     expect(r.optimisedCost).toBeCloseTo(624, 6);
-    expect(r.options[0]?.modelId).toBe("claude-opus-5-6");
+    expect(r.options[0]?.modelId).toBe("claude-opus-5-5");
     expect(r.reason).toBe(
-      "Switch from Claude Opus 4.8 to Claude Opus 5.6, its newer version at a lower price: we rate it adequate for code generation, below the top tier this line asks for, but have not rated Claude Opus 4.8 at all; with the model switch, this line costs 20% less.",
+      "Switch from Claude Opus 4.8 to Claude Opus 5.5, its newer version, which costs less here: we rate it strong for code generation, below the top tier this line asks for, but have not rated Claude Opus 4.8 at all; with the model switch, this line costs 20% less.",
+    );
+    // No top-tier model costs less than today's $780, so there is none to name.
+    expect(r.notes.join(" ")).not.toContain("If this line must stay");
+  });
+
+  it("names the cheapest model that does meet the requirement, when it costs less than today", () => {
+    // All batched: today $780 in real time; GPT-6.3 Astra, top tier for code,
+    // is 12,000 × (8,000 × $8 + 1,000 × $40) / 1M ÷ 2 = $624.
+    const r = runLine(
+      {
+        ...base,
+        modelId: "claude-opus-4-8",
+        task: "code",
+        requestsPerMonth: 12_000,
+        inputTokens: 8_000,
+        outputTokens: 1_000,
+        batchableShare: 1,
+      },
+      engineData,
+    );
+    expect(r.newerVersion).toBe(true);
+    expect(r.notes).toContain(
+      "If this line must stay top tier, the cheapest model that is costs $624 a month: GPT-6.3 Astra.",
     );
   });
 
@@ -1564,6 +1589,7 @@ describe("an older model's own newer version (real data)", () => {
     const r = on("claude-opus-4-8", "good_enough");
     expect(r.newerVersion).toBeUndefined();
     expect(r.optimisedCost).toBeLessThan(624);
+    expect(r.notes.join(" ")).not.toContain("If this line must stay");
   });
 
   it("never applies to a rated model, a dearer version, or another family", () => {

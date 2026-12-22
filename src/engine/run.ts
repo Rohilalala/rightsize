@@ -16,6 +16,7 @@ import {
 } from "@/engine/explain";
 import {
   byCost,
+  byCostThenTier,
   candidates,
   meetsTier,
   modelOf,
@@ -470,12 +471,13 @@ export function runLine(line: WorkloadLine, data: EngineData): LineResult {
   // No model that meets the requirement costs less than an older model we
   // have not rated: its own newer version, if that is rated adequate or better
   // and costs less, still beats changing nothing.
+  // Of two newer versions at one cost, the higher-rated one.
   const upgrade =
     runs[0].recommendedModelId === line.modelId
       ? alone
           .filter((r) => newerVersion(r.recommendedModelId, line, data))
           .map(best)
-          .sort(byCost(line, data))
+          .sort(byCostThenTier(line, data))
           .find(
             (r) =>
               runs[0].optimisedCost - r.optimisedCost >
@@ -483,6 +485,15 @@ export function runLine(line: WorkloadLine, data: EngineData): LineResult {
           )
       : undefined;
   if (upgrade) runs.unshift(upgrade);
+  // Taking the newer version gives up the rating asked for: say what keeping it
+  // would cost, where that is still less than today.
+  const meeting = upgrade
+    ? runs.find(
+        (r) =>
+          pool.includes(r.recommendedModelId) &&
+          r.currentCost - r.optimisedCost > tolerance(r.currentCost),
+      )
+    : undefined;
   const { raw, plan, ...chosen } = runs[0];
   const { savings, carry, paidOffBy } = settle(raw);
   // The chosen run costs no more than the current model's own run, and routing
@@ -526,6 +537,10 @@ export function runLine(line: WorkloadLine, data: EngineData): LineResult {
       ruledOut,
       stanceOf(line, chosen.recommendedModelId, plan.opts, data, true),
       stopsBatch,
+      meeting && {
+        modelId: meeting.recommendedModelId,
+        cost: meeting.optimisedCost,
+      },
       data,
     ),
     // Each model's own note: current, recommended, then routed, once per text.

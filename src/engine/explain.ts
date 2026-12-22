@@ -16,6 +16,7 @@ import {
   type overLimit,
   tierOf,
 } from "@/engine/select";
+import { formatUsd } from "@/schema/figures";
 import { TASK_WORDS, TIER_WORDS } from "@/schema/labels";
 import type { QualityReq, WorkloadLine } from "@/schema/workload";
 
@@ -195,7 +196,7 @@ export function reasonFor(
     const rec = modelOf(r.recommendedModelId, data).name;
     const tier = tierOf(r.recommendedModelId, line.task, data);
     if (!pool.includes(r.recommendedModelId))
-      return `Switch from ${cur} to ${rec}, its newer version at a lower price: we rate it ${TIER_WORDS[tier ?? "none"]} for ${TASK_WORDS[line.task]}, below the ${accepts(line.quality)} this line asks for, but have not rated ${cur} at all; ${saved}.`;
+      return `Switch from ${cur} to ${rec}, its newer version, which costs less here: we rate it ${TIER_WORDS[tier ?? "none"]} for ${TASK_WORDS[line.task]}, below the ${accepts(line.quality)} this line asks for, but have not rated ${cur} at all; ${saved}.`;
     return `Switch from ${cur} to ${rec}, rated ${TIER_WORDS[tier ?? "none"]} for ${TASK_WORDS[line.task]}, which meets the requirement; ${saved}.`;
   }
   const need = `${accepts(line.quality)} for ${TASK_WORDS[line.task]}`;
@@ -237,6 +238,9 @@ export function notesFor(
   ruledOut: boolean,
   recStance: Stance,
   stopsBatch: boolean,
+  // Set with a newer version below the line's rating: the cheapest model that
+  // does meet it, where that costs less than today.
+  meeting: { modelId: string; cost: number } | undefined,
   data: EngineData,
 ) {
   const recId = r.recommendedModelId;
@@ -271,6 +275,10 @@ export function notesFor(
   if (paid.costlier.includes("routing") && r.routedModelId !== null)
     notes.push(
       `Routing the easy share to ${modelOf(r.routedModelId, data).name} costs more before the other levers, and pays off through ${by}.`,
+    );
+  if (meeting)
+    notes.push(
+      `If this line must stay ${accepts(line.quality)}, the cheapest model that is costs ${formatUsd(meeting.cost)} a month: ${modelOf(meeting.modelId, data).name}.`,
     );
   if (stopsBatch)
     notes.push(

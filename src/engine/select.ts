@@ -94,3 +94,20 @@ export function byCost(line: WorkloadLine, data: EngineData) {
     return rank(x) - rank(y) || place(x) - place(y);
   };
 }
+
+// byCost, with a higher-rated model ahead of a lower-rated one at one cost.
+export function byCostThenTier(line: WorkloadLine, data: EngineData) {
+  const cost = byCost(line, data);
+  const tier = (id: string) => tierOf(id, line.task, data) ?? "none";
+  return (
+    a: Parameters<typeof cost>[0],
+    b: Parameters<typeof cost>[1],
+  ): number => {
+    const tied =
+      Math.abs(a.optimisedCost - b.optimisedCost) <=
+      tolerance(Math.max(a.optimisedCost, b.optimisedCost));
+    const [x, y] = [tier(a.recommendedModelId), tier(b.recommendedModelId)];
+    // "A" < "B" < "C" < "none" as strings, best first.
+    return tied && x !== y ? x.localeCompare(y) : cost(a, b);
+  };
+}

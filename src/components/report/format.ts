@@ -1,24 +1,13 @@
-const usd = (digits: number) =>
-  new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  });
-const cents = usd(2);
-const dollars = usd(0);
+import { DUST, formatUsd } from "@/schema/figures";
 
-// Below a millionth of a dollar is floating-point dust, not an amount.
-const DUST = 1e-6;
+export { formatUsd };
 
-// Under $100 to the cent, from $100 to the dollar. A real amount under a cent
-// is "<$0.01", so it never reads as nothing; dust is "$0", never "-$0".
-export function formatUsd(n: number): string {
-  const abs = Math.abs(n);
-  if (abs < DUST) return "$0";
-  if (abs < 0.005) return "<$0.01";
-  return (abs < 99.995 ? cents : dollars).format(n);
-}
+const cents = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
 
 export const formatPct = (share: number): string =>
   `${Math.round(share * 100)}%`;
