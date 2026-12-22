@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { secondary } from "@/components/control";
+import { DESCRIBE_EVENT } from "@/components/home/HeroDemo";
 // Client-safe contract only: no prompt, model schema, or server code.
 import {
   INTAKE_MESSAGES,
@@ -104,6 +105,28 @@ export function DescribeBox(props: {
     flushSync(() => setFilled(filledMessage(result.lines.length, leftOut)));
     filledRef.current?.focus();
   }
+
+  // The hero's sample sentence was pressed: open here, starting from that
+  // sentence when nothing has been typed, selected so typing replaces it.
+  const onDescribe = useRef<(sample: string) => void>(undefined);
+  useEffect(() => {
+    onDescribe.current = (sample) => {
+      flushSync(() => {
+        setOpen(true);
+        if (text === "") change(sample);
+      });
+      const box = document.getElementById(`${id}-text`);
+      if (!(box instanceof HTMLTextAreaElement)) return;
+      box.focus({ preventScroll: true });
+      if (box.value === sample) box.select();
+      box.scrollIntoView({ block: "center" });
+    };
+  });
+  useEffect(() => {
+    const on = (e: Event) => onDescribe.current?.((e as CustomEvent).detail);
+    window.addEventListener(DESCRIBE_EVENT, on);
+    return () => window.removeEventListener(DESCRIBE_EVENT, on);
+  }, []);
 
   // Locked only while reading: closing then would hide the live region
   // before the answer is announced. After an answer, Close dismisses it.

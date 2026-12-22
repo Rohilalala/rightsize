@@ -8,6 +8,11 @@ import Home, { metadata } from "./page";
 // The form is a client component with its own words and tests; only the
 // landing copy around it is checked here.
 vi.mock("@/components/form/Calculator", () => ({ Calculator: () => null }));
+// So is the live demo; its words are checked in demo.test.ts.
+vi.mock("@/components/home/HeroDemo", () => ({ HeroDemo: () => null }));
+vi.mock("@/components/motion/RollingNumber", () => ({
+  RollingNumber: (p: { value: string }) => p.value,
+}));
 
 const {
   FAQ,

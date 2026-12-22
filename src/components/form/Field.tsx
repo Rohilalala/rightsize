@@ -72,13 +72,15 @@ export function NumberField(props: {
   );
 }
 
+const TICKS = 61;
+
 export function ShareSlider(props: {
   id: string;
   label: string;
   help?: string;
   value: number; // 0 … 1
   inferred: boolean;
-  tone: string; // its lever's colour, as an accent-* class
+  tone: string; // its lever's colour, as a bg-* class
   onChange: (share: number) => void;
 }) {
   const { id, value, tone, onChange, ...rest } = props;
@@ -96,17 +98,33 @@ export function ShareSlider(props: {
         </output>
       }
     >
-      <input
-        {...aria(id, undefined, [rest.help && helpId(id)])}
-        type="range"
-        min={0}
-        max={100}
-        step={5}
-        value={pct}
-        aria-valuetext={`${pct} percent`}
-        onChange={(e) => onChange(Number(e.target.value) / 100)}
-        className={`h-11 w-full ${tone}`}
-      />
+      <div className="tick-slider">
+        <span aria-hidden="true">
+          {Array.from({ length: TICKS }, (_, i) => {
+            const at = i / (TICKS - 1);
+            const near = Math.max(0, 1 - Math.abs(at - value) * 9);
+            return (
+              <span
+                // biome-ignore lint/suspicious/noArrayIndexKey: fixed ticks
+                key={i}
+                className={at <= value ? tone : "bg-control"}
+                style={{ "--s": 0.35 + near * 0.65 } as CSSProperties}
+              />
+            );
+          })}
+        </span>
+        <input
+          {...aria(id, undefined, [rest.help && helpId(id)])}
+          type="range"
+          min={0}
+          max={100}
+          step={5}
+          value={pct}
+          aria-valuetext={`${pct} percent`}
+          onChange={(e) => onChange(Number(e.target.value) / 100)}
+          className="absolute inset-0 m-0 size-full cursor-pointer opacity-0"
+        />
+      </div>
     </Field>
   );
 }

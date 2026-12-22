@@ -1,0 +1,67 @@
+import { readFileSync } from "node:fs";
+import { expect, test } from "vitest";
+import { engineData } from "@/data";
+import { DEMO_LINES, DEMO_WORDS, demoSteps } from "./demo";
+
+const TASKS: Record<string, string> = {
+  "support bot": "chat",
+  "sales chatbot": "chat",
+  "coding assistant": "code",
+  "docs Q&A bot": "rag",
+  "meeting summariser": "summarisation",
+};
+// What each sentence ending states: "most of it" is 80%, "a long shared
+// system prompt" is long prompts of which 80% repeats.
+const DETAILS: Record<string, [string, number, number]> = {
+  "with medium-length prompts": ["medium", 0, 0],
+  "with a long shared system prompt": ["long", 0.8, 0],
+  "and most of it can wait overnight": ["medium", 0, 0.8],
+};
+
+test("every sample sentence states the workload that is priced", () => {
+  for (const { words, ...line } of DEMO_LINES) {
+    const model = engineData.snapshot.models.find((m) => m.id === line.modelId);
+    expect(words.model).toBe(model?.name);
+    expect(words.volume).toBe(line.requestsPerMonth.toLocaleString("en-US"));
+    expect(TASKS[words.task]).toBe(line.task);
+    expect(DETAILS[words.detail]).toEqual([
+      line.length,
+      line.cachedPrefixShare,
+      line.batchableShare,
+    ]);
+  }
+});
+
+test("the samples show an A, a D or F, at least three letters, and every lever's colour", () => {
+  const steps = demoSteps();
+  const letters = new Set(steps.map((s) => s.letter));
+  expect(letters.size).toBeGreaterThanOrEqual(3);
+  expect(letters).toContain("A");
+  expect(letters.has("D") || letters.has("F")).toBe(true);
+  for (const { lever } of steps[0].savings)
+    expect(
+      steps.some((s) =>
+        s.savings.some((x) => x.lever === lever && x.value > 0.005),
+      ),
+      lever,
+    ).toBe(true);
+  // The strip draws today's bill as what is still paid plus what each cuts.
+  for (const s of steps)
+    expect(
+      s.optimised + s.savings.reduce((t, x) => t + x.value, 0),
+    ).toBeCloseTo(s.current, 6);
+});
+
+test("LANDING_COPY.md holds the demo's words", () => {
+  const md = readFileSync(
+    new URL("../../LANDING_COPY.md", import.meta.url),
+    "utf8",
+  );
+  const { sentence, levers, ...rest } = DEMO_WORDS;
+  for (const s of [...Object.values(rest), ...Object.values(levers)])
+    expect(md).toContain(s);
+  for (const { words: w } of DEMO_LINES)
+    expect(md).toContain(
+      `${sentence[0]} ${w.task} ${sentence[1]} ${w.model}${sentence[2]} ${w.volume} ${sentence[3]} ${w.detail}${sentence[4]}`,
+    );
+});

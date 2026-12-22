@@ -53,6 +53,7 @@
 :root {
   /* Form controls, scrollbars and the vendor CSS's light-dark() resolve dark. */
   color-scheme: dark;
+  interpolate-size: allow-keywords;
   /* The sticky header (components/SiteHeader.tsx) is 69 px tall: in-page
      links and focus never land under it. */
   scroll-padding-top: 5rem;
@@ -311,4 +312,666 @@ select {
   .magic-bento__cell:not([data-state="in"]),
 :root:not([data-js]) [data-rise]:not([data-rise="in"]) {
   animation: reveal-unscripted 300ms ease-out 2500ms both;
+}
+
+/* ── Motion (components/motion/) ───────────────────────────────────────
+   The site's motion language: one easing for travel (--ease-roll), the
+   spring for settle (--spring). State lives in attributes and custom
+   properties and the base styles are the final state, so with scripts
+   blocked every element shows its final value. Everything is instant under
+   reduced motion. */
+:root {
+  --ease-roll: cubic-bezier(0.16, 1, 0.3, 1);
+  --roll-mask: linear-gradient(transparent, #000 18%, #000 82%, transparent);
+}
+
+/* Rolling number: each digit is a masked one-line column holding the strip
+   0…9 0…9; --d is the digit, --p0/--p1 where a roll starts and ends, --k the
+   column from the left. */
+.rn {
+  display: inline-flex;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.rn-col,
+.rn-fix,
+.rn-group {
+  display: inline-block;
+  height: 1lh;
+}
+.rn-col,
+.rn-group {
+  mask-image: var(--roll-mask);
+}
+.rn-strip {
+  display: flex;
+  flex-direction: column;
+  transform: translateY(calc(var(--d) * -1lh));
+  user-select: none;
+}
+@keyframes rn-roll {
+  from {
+    transform: translateY(calc(var(--p0) * -1lh));
+  }
+  to {
+    transform: translateY(calc(var(--p1) * -1lh));
+  }
+}
+@keyframes rn-grow {
+  from {
+    width: 0;
+  }
+}
+@keyframes rn-grow-fade {
+  from {
+    width: 0;
+    opacity: 0;
+  }
+}
+@keyframes rn-shrink {
+  to {
+    width: 0;
+    opacity: 0;
+  }
+}
+@keyframes rn-rise {
+  from {
+    transform: translateY(1lh);
+  }
+}
+
+/* The strips' text comes from data-strip (motion.ts), with real line breaks. */
+.rn-strip::before {
+  content: attr(data-strip);
+  white-space: pre;
+  text-align: var(--strip-align, center);
+}
+.rn [data-leave] {
+  min-width: 0;
+  overflow: clip;
+}
+.rn-fix::before {
+  content: attr(data-ch);
+}
+.ring-letter-strip::before {
+  content: attr(data-strip);
+  white-space: pre;
+  text-align: center;
+}
+
+/* Grade ring: 48 ticks; lit ones are full length in the band colour, the
+   rest 70% long in the hairline colour. --from is the lit count the sweep
+   starts at, --step the pause between ticks, --ring-delay its start. */
+.grade-ring {
+  --band: var(--color-teal);
+  position: relative;
+}
+.grade-ring[data-band="amber"] {
+  --band: var(--color-amber);
+}
+.grade-ring[data-band="danger"] {
+  --band: var(--color-danger);
+}
+.grade-ring line {
+  stroke: var(--color-hairline);
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scaleY(0.7);
+}
+.grade-ring line[data-lit] {
+  stroke: var(--band);
+  transform: none;
+}
+@keyframes ring-tick {
+  from {
+    stroke: var(--color-hairline);
+    transform: scaleY(0.7);
+  }
+}
+
+/* Grade letter: the strip F D C B A, clipped to one letter; --l is the
+   letter's place, so a better grade rolls up through the ones between. */
+.ring-letter {
+  display: inline-block;
+  height: 1lh;
+  line-height: 1.3;
+  mask-image: var(--roll-mask);
+}
+.ring-letter-strip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform: translateY(calc(var(--l) * -1lh));
+  user-select: none;
+}
+@keyframes letter-in {
+  from {
+    transform: translateY(calc((var(--l) - 1) * -1lh));
+  }
+}
+
+/* Rolling word: the old word rolls up and out, the new one in from below;
+   the slot's width (or a block's height) follows in RollingWord.tsx. */
+.rw {
+  display: inline-block;
+}
+.rw-clip {
+  position: relative;
+  display: block;
+  mask-image: var(--roll-mask);
+}
+.rw:not([data-block]) .rw-clip {
+  height: 1lh;
+  white-space: nowrap;
+}
+.rw[data-block] .rw-clip {
+  mask-image: linear-gradient(
+    transparent,
+    #000 6px,
+    #000 calc(100% - 6px),
+    transparent
+  );
+}
+/* A block of its own: an inline box ignores the roll's transform. */
+.rw-clip > [data-new] {
+  display: inline-block;
+}
+.rw[data-block] .rw-clip > [data-new] {
+  display: block;
+}
+.rw-clip > [data-old] {
+  position: absolute;
+  inset: 0 auto auto 0;
+}
+.rw[data-block] .rw-clip > [data-old] {
+  right: 0;
+}
+@keyframes rw-in {
+  from {
+    transform: translateY(1lh);
+  }
+}
+@keyframes rw-out {
+  to {
+    transform: translateY(-1lh);
+  }
+}
+@keyframes rw-in-block {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes rw-out-block {
+  to {
+    transform: translateY(-100%);
+  }
+}
+
+/* Morphing bar: each segment's width is --w; a zero segment collapses. */
+.bar {
+  display: flex;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--color-hairline);
+}
+.bar > * {
+  width: var(--w);
+}
+@keyframes bar-in {
+  from {
+    width: 0;
+  }
+}
+
+/* The hero's step segments fill over the dwell time once scripts run. */
+.seg-fill {
+  width: 0;
+}
+.seg[data-done] .seg-fill {
+  width: 100%;
+}
+@keyframes seg-fill {
+  to {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rn-strip[data-roll] {
+    animation: rn-roll 640ms var(--ease-roll) both;
+    animation-delay: calc(var(--k) * 45ms + var(--delay, 0ms));
+  }
+  .rn[data-intro="play"] .rn-strip {
+    animation: rn-roll 620ms var(--ease-roll) both;
+    animation-delay: calc(var(--k) * 45ms + var(--delay, 0ms));
+  }
+  .rn[data-intro="wait"] .rn-strip {
+    transform: translateY(calc(var(--p0) * -1lh));
+  }
+  .rn-col[data-enter] {
+    animation: rn-grow 300ms var(--ease-roll) both;
+    animation-delay: var(--delay, 0ms);
+  }
+  .rn-fix[data-enter] {
+    animation: rn-grow-fade 300ms var(--ease-roll) both;
+    animation-delay: var(--delay, 0ms);
+  }
+  .rn [data-leave] {
+    animation: rn-shrink 300ms var(--ease-roll) both;
+    animation-delay: var(--delay, 0ms);
+  }
+  .rn-group[data-enter] > span {
+    display: block;
+    animation: rn-rise 420ms var(--ease-roll) both;
+    animation-delay: var(--delay, 0ms);
+  }
+
+  .grade-ring line {
+    transition:
+      stroke 180ms ease,
+      transform 180ms var(--ease-roll);
+    transition-delay: calc(
+      var(--ring-delay, 0ms) +
+      max(var(--i) - var(--from), var(--from) - var(--i)) *
+      var(--step)
+    );
+  }
+  .grade-ring line[data-lit] {
+    transition:
+      stroke 300ms ease,
+      transform 260ms var(--spring);
+    transition-delay: calc(
+      var(--ring-delay, 0ms) +
+      max(var(--i) - var(--from), var(--from) - var(--i)) *
+      var(--step)
+    );
+  }
+  /* Ticks lit before and after: the new band colour arrives as a wave. */
+  .grade-ring line[data-keep] {
+    transition-delay: calc(var(--ring-delay, 0ms) + var(--i) * 8ms);
+  }
+  .grade-ring[data-intro] line[data-lit] {
+    animation: ring-tick 260ms var(--spring) both;
+    animation-delay: calc(var(--ring-delay, 0ms) + var(--i) * var(--step));
+  }
+
+  .ring-letter-strip {
+    transition: transform 560ms var(--ease-roll) var(--delay, 0ms);
+  }
+  .ring-letter[data-intro] .ring-letter-strip {
+    animation: letter-in 560ms var(--ease-roll) both;
+    animation-delay: var(--delay, 0ms);
+  }
+
+  .rw[data-moved] .rw-clip > [data-new] {
+    animation: rw-in 420ms var(--ease-roll) both;
+    animation-delay: var(--delay, 0ms);
+  }
+  .rw[data-moved] .rw-clip > [data-old] {
+    animation: rw-out 420ms var(--ease-roll) both;
+    animation-delay: var(--delay, 0ms);
+  }
+  .rw[data-block][data-moved] .rw-clip > [data-new] {
+    animation-name: rw-in-block;
+  }
+  .rw[data-block][data-moved] .rw-clip > [data-old] {
+    animation-name: rw-out-block;
+  }
+
+  .bar > * {
+    transition: width 560ms var(--ease-roll) var(--delay, 0ms);
+  }
+  .bar[data-intro="play"] > * {
+    animation: bar-in 560ms var(--ease-roll) both;
+    animation-delay: var(--delay, 0ms);
+  }
+  .bar[data-intro="wait"] > * {
+    width: 0;
+  }
+
+  /* Bill strip: each changed tick kicks in turn, from the left. */
+  .strip > * {
+    transition: transform 260ms var(--spring);
+  }
+  .strip [data-kick] {
+    animation: strip-kick 520ms var(--ease-roll) both;
+    animation-delay: calc(var(--delay, 0ms) + var(--i) * 5ms);
+  }
+
+  /* The headline rises out from under its own lower edge. Moved, never
+     faded: it is on the first screen and shows without any script. */
+  .headline {
+    animation: headline-in 900ms var(--ease-roll) both;
+  }
+
+  .caret {
+    animation: caret 1.1s steps(1) infinite;
+    animation-play-state: var(--play, running);
+  }
+
+  .roll-label > span,
+  .roll-label::after {
+    transition: transform 420ms var(--ease-roll);
+  }
+  :is(a, button):is(:hover, :focus-visible) > .roll-label > span,
+  :is(a, button):is(:hover, :focus-visible) > .roll-label::after {
+    transform: translateY(-100%);
+  }
+
+  .tick-slider > span > * {
+    transition:
+      transform 220ms var(--spring),
+      background-color 120ms;
+  }
+
+  details::details-content {
+    height: 0;
+    overflow: clip;
+    transition:
+      height 360ms var(--ease-roll),
+      content-visibility 360ms allow-discrete;
+  }
+  details[open]::details-content {
+    height: auto;
+  }
+
+  :root[data-js] .seg[data-current] .seg-fill {
+    animation: seg-fill var(--dwell) linear forwards;
+    animation-play-state: var(--play, running);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rw-clip > [data-old] {
+    display: none;
+  }
+  .seg[data-current] .seg-fill {
+    width: 100%;
+  }
+}
+
+/* Bill strip (motion/SpendStrip.tsx). --at is the tick under the mouse. */
+.strip {
+  display: flex;
+  height: 5.5rem;
+  align-items: center;
+  justify-content: space-between;
+}
+.strip > * {
+  width: 0.3%;
+  min-width: 2px;
+  height: 60%;
+  --far: max(var(--i) - var(--at, -99), var(--at, -99) - var(--i));
+  transform: scaleY(calc(1 + max(0, 1 - var(--far) / 9) * 0.65));
+}
+.strip > * > * {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+}
+@media (width < 640px) {
+  .strip > :nth-child(even) {
+    display: none;
+  }
+}
+/* Each tick keeps its old colour until its turn, then closes and reopens in
+   the new one. */
+@keyframes strip-kick {
+  from {
+    background: var(--old);
+  }
+  35% {
+    background: var(--old);
+    transform: scaleY(0.05);
+  }
+  36% {
+    transform: scaleY(0.05);
+  }
+}
+
+@keyframes headline-in {
+  from {
+    transform: translateY(0.5em);
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(-0.1em -0.1em -0.2em -0.1em);
+  }
+}
+
+.caret {
+  width: 2px;
+  height: 1.1em;
+  background: var(--color-ink);
+}
+@keyframes caret {
+  50% {
+    background: transparent;
+  }
+}
+
+/* A button label that rolls to its copy (motion/RollLabel.tsx). */
+.roll-label {
+  position: relative;
+  display: inline-block;
+  overflow: clip;
+}
+.roll-label > span {
+  display: block;
+}
+.roll-label::after {
+  content: attr(data-label) / "";
+  position: absolute;
+  inset: 100% 0 auto;
+}
+
+/* A slider drawn as ticks (form/Field.tsx): the native range lies on top,
+   transparent, and keeps every key and drag. */
+.tick-slider {
+  position: relative;
+  height: 2.75rem;
+  border-radius: var(--radius-row);
+}
+.tick-slider > span {
+  display: flex;
+  height: 100%;
+  padding-inline: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+.tick-slider > span > * {
+  width: 2px;
+  height: 80%;
+  border-radius: 99px;
+  transform: scaleY(var(--s));
+}
+.tick-slider:has(input:focus-visible) {
+  outline: 2px solid var(--color-action);
+  outline-offset: 2px;
+}
+
+/* Checkboxes in black and white: the tick draws itself in. */
+input[type="checkbox"] {
+  appearance: none;
+  border: 1px solid var(--color-control);
+  border-radius: 4px;
+  background:
+    var(--color-background)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2.5 6.5 2.5 2.5 4.5-5.5'/%3E%3C/svg%3E")
+    center / 0 no-repeat;
+}
+input[type="checkbox"]:checked {
+  border-color: var(--color-action);
+  background-color: var(--color-action);
+  background-size: 100%;
+}
+input[type="checkbox"]:disabled {
+  opacity: 0.5;
+}
+@media (prefers-reduced-motion: no-preference) {
+  input[type="checkbox"] {
+    transition: background-size 260ms var(--spring);
+  }
+}
+@media (forced-colors: active) {
+  input[type="checkbox"] {
+    appearance: auto;
+  }
+}
+
+/* The header menu's highlight slides to the link under the pointer or
+   focus. Without anchor positioning each link just turns white. */
+.menu a:is(:hover, :focus-visible) {
+  background: var(--color-action);
+  color: var(--color-on-action);
+}
+@supports (left: anchor(left)) {
+  .menu {
+    position: relative;
+  }
+  .menu:has(a:is(:hover, :focus-visible))::before {
+    opacity: 1;
+  }
+  .menu::before {
+    content: "";
+    position: absolute;
+    position-anchor: --menu-item;
+    inset: anchor(top) anchor(right) anchor(bottom) anchor(left);
+    border-radius: 99px;
+    background: var(--color-action);
+    opacity: 0;
+  }
+  .menu a {
+    position: relative;
+  }
+  .menu li:first-child a,
+  .menu a:is(:hover, :focus-visible) {
+    anchor-name: --menu-item;
+  }
+  .menu:has(li:not(:first-child) a:is(:hover, :focus-visible))
+    li:first-child
+    a:not(:hover) {
+    anchor-name: none;
+  }
+  .menu a:is(:hover, :focus-visible) {
+    background: none;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .menu::before {
+      transition: inset 360ms var(--spring);
+    }
+  }
+}
+
+/* Cursor glow: a card's hairline lights up nearest the mouse
+   (motion/CursorGlow.tsx sets --gx and --gy). */
+.shadow-surface {
+  position: relative;
+}
+.shadow-surface::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  background: radial-gradient(
+    340px circle at var(--gx, -999px) var(--gy, -999px),
+    var(--color-ink),
+    transparent
+  );
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  pointer-events: none;
+}
+
+/* Hovering a lever on the report picks it out everywhere: the other levers
+   step back. */
+.report:has([data-lever="downgrade"]:hover)
+[data-lever]:not([data-lever="downgrade"]),
+.report:has([data-lever="routing"]:hover)
+  [data-lever]:not([data-lever="routing"]),
+.report:has([data-lever="caching"]:hover)
+  [data-lever]:not([data-lever="caching"]),
+.report:has([data-lever="batch"]:hover) [data-lever]:not([data-lever="batch"]) {
+  opacity: 0.35;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .report [data-lever] {
+    transition: opacity 200ms;
+  }
+}
+
+/* Parallax: layers move at their own speed as the page scrolls. Driven by the
+   scroll position itself (scroll-driven animations, no script); where they
+   are not supported, or with reduced motion, everything simply stays put.
+   Only `translate` and `rotate` move, so the load-in's `transform` is
+   untouched. --depth is how far a layer travels each way; it is level with
+   its neighbours when it crosses the middle of the screen. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    :root {
+      --depth-scale: 1;
+    }
+    @media (width < 1024px) {
+      :root {
+        --depth-scale: 0.4;
+      }
+    }
+    @keyframes depth {
+      from {
+        translate: 0 calc(var(--depth) * var(--depth-scale));
+      }
+      to {
+        translate: 0 calc(var(--depth) * var(--depth-scale) * -1);
+      }
+    }
+    .depth,
+    .depth-tiles .magic-bento__cell {
+      animation: depth linear both;
+      animation-timeline: view();
+    }
+    .depth-tiles .magic-bento__cell:nth-child(1) {
+      --depth: 20px;
+    }
+    .depth-tiles .magic-bento__cell:nth-child(2) {
+      --depth: 60px;
+    }
+    .depth-tiles .magic-bento__cell:nth-child(3) {
+      --depth: 100px;
+    }
+
+    /* The first screen: the headline sinks slowly and what follows slides
+       up over it (.over). */
+    @keyframes sink {
+      to {
+        translate: 0 calc(var(--depth) * var(--depth-scale));
+      }
+    }
+    .sink {
+      animation: sink linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 100vh;
+    }
+
+    @keyframes depth-dial {
+      from {
+        translate: 0 140px;
+        rotate: -50deg;
+      }
+      to {
+        translate: 0 -140px;
+        rotate: 50deg;
+      }
+    }
+    .depth-dial {
+      animation: depth-dial linear both;
+      animation-timeline: view();
+    }
+  }
+}
+.over {
+  position: relative;
+  z-index: 1;
+  background: var(--color-background);
 }

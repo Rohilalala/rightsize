@@ -92,8 +92,11 @@ const AGENTS = [
 ] as const;
 
 // The value shown under a headline term in raw HTML.
+// The value is the first text in its <dd>, inside the rolling number.
 const figure = (html: string, term: string) =>
-  html.match(new RegExp(`<dt[^>]*>${term}</dt><dd[^>]*>([^<]*)</dd>`))?.[1];
+  html.match(
+    new RegExp(`<dt[^>]*>${term}</dt><dd[^>]*>(?:<[^>]*>)*([^<]*)<`),
+  )?.[1];
 
 for (const [who, userAgent] of AGENTS) {
   const headers = { "user-agent": userAgent };

@@ -329,7 +329,7 @@ export function LineEditor(props: {
             help="A system prompt or shared context sent with every request"
             value={line.cachedPrefixShare}
             inferred={inferred("cachedPrefixShare")}
-            tone="accent-teal"
+            tone="bg-teal"
             onChange={(v) => set("cachedPrefixShare", v)}
           />
           <ShareSlider
@@ -337,7 +337,7 @@ export function LineEditor(props: {
             label="Share of requests that can wait up to 24 hours"
             value={line.batchableShare}
             inferred={inferred("batchableShare")}
-            tone="accent-amber"
+            tone="bg-amber"
             onChange={(v) => set("batchableShare", v)}
           />
 

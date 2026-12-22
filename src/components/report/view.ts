@@ -10,6 +10,9 @@ import {
 import type { Workload, WorkloadLine } from "@/schema/workload";
 import { formatPct, formatUsd, isZeroUsd } from "./format";
 
+// When the summary's own motion starts: after its tiles have risen in.
+export const INTRO_MS = 450;
+
 // Engine lever order, and the names the report uses for them.
 export const LEVERS: Lever[] = ["downgrade", "routing", "caching", "batch"];
 export const LEVER_NAMES: Record<Lever, string> = {

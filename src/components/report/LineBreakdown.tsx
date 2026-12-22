@@ -134,6 +134,7 @@ export function LineBreakdown(props: {
             {LEVERS.map((lever) => (
               <tr
                 key={lever}
+                data-lever={lever}
                 className="border-b border-hairline last:border-0"
               >
                 <th scope="row" className="py-2 pr-3 text-left font-normal">

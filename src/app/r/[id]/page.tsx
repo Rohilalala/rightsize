@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { CursorGlow } from "@/components/motion/CursorGlow";
+import { DepthDial } from "@/components/motion/DepthDial";
 import { RiseIn } from "@/components/RiseIn";
 import { LeadForm } from "@/components/report/LeadForm";
 import { Report } from "@/components/report/Report";
@@ -84,16 +86,21 @@ export default async function ReportPage({ params }: PageProps<"/r/[id]">) {
   return (
     <>
       <SiteHeader name="Rightsize" links={sections} />
-      <main className="mx-auto w-full max-w-[1760px] px-12 max-lg:px-6 pt-8 pb-12 max-[480px]:px-4 sm:pt-12 sm:pb-16">
-        <h1 className="mb-8 text-[clamp(2.25rem,5vw,4.5rem)]/[1.02] font-semibold tracking-[-0.045em]">
-          Your LLM spend report
-        </h1>
-        <Report
-          result={report.result}
-          workload={report.workload}
-          modelNames={modelNames}
-          idPrefix={idPrefix}
-        />
+      <main className="relative isolate mx-auto w-full max-w-[1760px] px-12 max-lg:px-6 pt-8 pb-12 max-[480px]:px-4 sm:pt-12 sm:pb-16">
+        <DepthDial className="-top-56 -right-12 size-[620px] max-lg:size-[360px]" />
+        <div className="sink mb-8 [--depth:120px]">
+          <h1 className="headline text-[clamp(2.25rem,5vw,4.5rem)]/[1.02] font-semibold tracking-[-0.045em]">
+            Your LLM spend report
+          </h1>
+        </div>
+        <div className="over">
+          <Report
+            result={report.result}
+            workload={report.workload}
+            modelNames={modelNames}
+            idPrefix={idPrefix}
+          />
+        </div>
         {/* After the results, so they always show first and the form never
           gates them; its id `${idPrefix}-save` is the target of the report's
           two lead links. Server-rendered into the page's HTML like the rest. */}
@@ -113,6 +120,7 @@ export default async function ReportPage({ params }: PageProps<"/r/[id]">) {
         </div>
       </main>
       <RiseIn />
+      <CursorGlow />
     </>
   );
 }

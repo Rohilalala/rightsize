@@ -327,3 +327,24 @@ test("an ordinary line shows no context meter: it appears only from a quarter of
     l.getByText("How much of GPT-6.3 Astra's maximum input one request uses."),
   ).toBeVisible();
 });
+
+test("pressing the demo's sentence opens the description box with that sentence selected, and never replaces typed text", async ({
+  page,
+}) => {
+  await openForm(page);
+  const demo = page.getByRole("region", { name: "Sample workloads" });
+  const sentence = demo.getByRole("button", {
+    name: "Click to write your own",
+  });
+  const box = page.getByRole("textbox", { name: "Describe your workload" });
+  await expect(box).toBeHidden();
+  await sentence.click();
+  await expect(box).toBeFocused();
+  await expect(box).toHaveValue(/^We run a .+ requests a month, .+\.$/);
+  // Selected: typing replaces the sample.
+  await page.keyboard.type("Mine");
+  await expect(box).toHaveValue("Mine");
+  await sentence.click();
+  await expect(box).toBeFocused();
+  await expect(box).toHaveValue("Mine");
+});

@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import { Bento } from "@/components/Bento";
+import { MorphBar } from "@/components/motion/MorphBar";
+import { RollingNumber } from "@/components/motion/RollingNumber";
 import type { EngineResult, Lever } from "@/engine";
 import type { Workload } from "@/schema/workload";
 import { formatUsd, isZeroUsd } from "./format";
@@ -10,6 +12,7 @@ import { LEVER_BG, LEVER_TEXT } from "./Swatch";
 import {
   figureSize,
   headline,
+  INTRO_MS,
   LEVER_NAMES,
   LEVERS,
   leverCut,
@@ -20,8 +23,9 @@ import {
 // report, so every tile's content can be selected again.
 // `wide` marks a tile that spans the grid's width on a phone, where the rest
 // sit two to a row (app/globals.css finds it with :has([data-wide])).
-const tile = (content: ReactNode, wide = false) => (
+const tile = (content: ReactNode, wide = false, lever?: Lever) => (
   <div
+    data-lever={lever}
     data-wide={wide ? "" : undefined}
     className="flex h-full min-h-0 flex-col select-text"
   >
@@ -56,21 +60,30 @@ function LeverTile(props: {
           className="whitespace-nowrap leading-[1.2]"
           style={{ fontSize: figureSize(figure, 34) }}
         >
-          <Money value={saving} saving />
+          {isZeroUsd(saving) ? (
+            <Money value={saving} saving />
+          ) : (
+            <RollingNumber value={figure} intro="load" delay={INTRO_MS + 100} />
+          )}
         </span>
         {!isZeroUsd(saving) && (
           <span className="text-sm font-normal text-muted">/month</span>
         )}
       </p>
-      <div
-        aria-hidden="true"
-        className="mt-3 h-[5px] overflow-hidden rounded-[5px] bg-hairline"
-      >
-        <div
-          className={`h-full rounded-[inherit] ${LEVER_BG[lever]}`}
-          style={{ width: `${cut?.kind === "cut" ? cut.share * 100 : 0}%` }}
-        />
-      </div>
+      <MorphBar
+        className="mt-3 h-[5px]"
+        intro="load"
+        delay={INTRO_MS + 200}
+        total={1}
+        segments={[
+          {
+            key: lever,
+            value: cut?.kind === "cut" ? cut.share : 0,
+            className: LEVER_BG[lever],
+          },
+        ]}
+      />
+
       <p className="mt-2 text-xs text-muted">
         {cut === null ? (
           "Nothing left to gain"
@@ -147,6 +160,8 @@ export function Summary(props: {
               saving={totals.savings[lever]}
               cut={leverCut(result, lever)}
             />,
+            false,
+            lever,
           ),
         })),
       ]}

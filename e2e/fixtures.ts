@@ -223,7 +223,8 @@ export async function createReport(
     await fillLine(page, i + 1, label, input);
   }
   await page.getByRole("button", { name: "Calculate" }).click();
-  await expect(page).toHaveURL(REPORT_URL);
+  // The suite's first report is made while every worker's browser starts.
+  await expect(page).toHaveURL(REPORT_URL, { timeout: 15_000 });
   await expect(
     page.getByRole("region", { name: "LLM spend grade" }),
   ).toBeVisible();

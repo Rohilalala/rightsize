@@ -28,6 +28,20 @@ Under it: Free. No sign-up, no API key.
 
 The button jumps to the form directly below the hero; there is no second page. The form's own submit button stays **Calculate**, because by then the reader is doing the work, not being invited to.
 
+## Live demo
+
+Under the hero, five sample workloads follow each other. Each is priced by the engine when the site is built, so no figure in it is typed by hand; `src/app/demo.test.ts` checks that each sentence states the workload that is priced.
+
+- We run a support bot on GPT-6.3 Astra, about 100,000 requests a month, and most of it can wait overnight.
+- We run a meeting summariser on Mistral Large 4, about 40,000 requests a month, with a long shared system prompt.
+- We run a docs Q&A bot on Claude Haiku 5.5, about 250,000 requests a month, with medium-length prompts.
+- We run a coding assistant on Claude Sonnet 5.5, about 100,000 requests a month, with medium-length prompts.
+- We run a sales chatbot on DeepSeek-V4-Pro, about 250,000 requests a month, with a long shared system prompt.
+
+Pressing the sentence (cue: "Click to write your own") opens the plain-English box in the form with that sentence selected, ready to be replaced.
+
+Around it: Today, Could be and Saved a year, with "/month" after the monthly figures and "/ 100" after the score; the bill's parts, Still paid, Model switch, Routing, Caching and Batch; the caption "Sample workloads, priced by the same engine as your report."; and controls named "Sample 1: support bot" and so on, "Pause the samples" and "Play the samples".
+
 ## Workload step
 
 The form sits in one card, the first of two steps (the report is the second, reached by **Calculate**). Above the form's rows:

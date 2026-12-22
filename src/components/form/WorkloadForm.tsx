@@ -3,6 +3,7 @@
 import { type FormEvent, type ReactNode, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { secondary } from "@/components/control";
+import { RollLabel } from "@/components/motion/RollLabel";
 import {
   type DraftLine,
   type DraftWorkload,
@@ -108,7 +109,7 @@ export function WorkloadForm(props: {
   const row = "p-[5px]";
   return (
     <form noValidate onSubmit={submit} className="flex flex-col gap-5">
-      <ul className="divide-y divide-hairline overflow-hidden rounded-surface shadow-surface">
+      <ul className="divide-y divide-hairline rounded-surface shadow-surface">
         {props.helper && <li className={row}>{props.helper}</li>}
         {draft.lines.map((line, i) => (
           <li key={line.id} className={row}>
@@ -166,7 +167,7 @@ export function WorkloadForm(props: {
           disabled={pending}
           className={`${button} bg-action text-on-action hover:bg-action-hover max-sm:w-full`}
         >
-          {pending ? "Calculating…" : "Calculate"}
+          <RollLabel>{pending ? "Calculating…" : "Calculate"}</RollLabel>
         </button>
       </div>
       {props.formError && (

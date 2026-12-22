@@ -2,9 +2,15 @@ import type { Metadata } from "next";
 import { Bento } from "@/components/Bento";
 import { Calculator } from "@/components/form/Calculator";
 import { modelChoices } from "@/components/form/draft";
+import { HeroDemo } from "@/components/home/HeroDemo";
+import { CursorGlow } from "@/components/motion/CursorGlow";
+import { DepthDial } from "@/components/motion/DepthDial";
+import { RollingNumber } from "@/components/motion/RollingNumber";
+import { RollLabel } from "@/components/motion/RollLabel";
 import { RiseIn } from "@/components/RiseIn";
 import { SiteHeader } from "@/components/SiteHeader";
 import { snapshot } from "@/data/snapshots/2026-12-20";
+import { DEMO_WORDS, demoSteps } from "./demo";
 import {
   CTA,
   CTA_NOTE,
@@ -46,11 +52,6 @@ const split =
   "grid gap-x-12 gap-y-8 border-t border-hairline py-20 max-lg:py-12 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]";
 const footLink =
   "inline-flex min-h-11 items-center underline underline-offset-2";
-// The meter's dial unrolled across the page: its segments, in its four data
-// colours, then unlit. Decorative, no figure behind it.
-const TICKS = 120;
-const TICK_COLOURS = ["bg-blue", "bg-violet", "bg-teal", "bg-amber"];
-const tick = (i: number) => TICK_COLOURS[Math.floor(i / 21)] ?? "bg-hairline";
 // The header's menu, in page order; the footer holds the sources.
 const sections = [
   { href: "#workload", label: MENU.grade },
@@ -64,31 +65,27 @@ export default function Home() {
     <>
       <SiteHeader name={SITE_NAME} links={sections} />
       <main className="mx-auto w-full max-w-[1760px] px-12 max-lg:px-6 max-[480px]:px-4">
-        <div className="grid items-end gap-x-12 gap-y-8 pt-20 pb-14 max-lg:pt-12 max-lg:pb-10 lg:grid-cols-[minmax(0,8fr)_minmax(0,4fr)]">
-          <h1 className="text-[clamp(2.75rem,7.4vw,8rem)]/[0.95] font-semibold tracking-[-0.055em] text-balance">
-            {HEADLINE}
-          </h1>
-          <div>
+        <div className="grid items-end gap-x-12 gap-y-8 pt-16 pb-12 max-lg:pt-12 max-lg:pb-10 lg:grid-cols-[minmax(0,8fr)_minmax(0,4fr)]">
+          <div className="sink [--depth:220px]">
+            <h1 className="headline text-[clamp(2.75rem,7.4vw,8rem)]/[0.95] font-semibold tracking-[-0.055em] text-balance">
+              {HEADLINE}
+            </h1>
+          </div>
+          <div className="sink [--depth:90px]">
             <p className="text-lg/7">{SUBHEADLINE}</p>
             <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2">
               <a
                 href="#workload"
                 className="inline-flex min-h-12 items-center justify-center rounded-full bg-action px-7 text-center font-name tracking-name text-on-action transition-[color,background-color] duration-150 hover:bg-action-hover motion-reduce:transition-none"
               >
-                {CTA}
+                <RollLabel>{CTA}</RollLabel>
               </a>
               <p className="text-sm text-muted">{CTA_NOTE}</p>
             </div>
           </div>
         </div>
-        <div aria-hidden="true" className="flex h-14 justify-between pb-0">
-          {Array.from({ length: TICKS }, (_, i) => (
-            <span
-              // biome-ignore lint/suspicious/noArrayIndexKey: fixed segments
-              key={i}
-              className={`w-1 rounded-full max-lg:w-0.5 ${i % 2 ? "max-sm:hidden" : ""} ${tick(i)}`}
-            />
-          ))}
+        <div className="over">
+          <HeroDemo steps={demoSteps()} words={DEMO_WORDS} />
         </div>
 
         {/* The workload step: its words beside the form's rows. Step 2 is the
@@ -120,8 +117,12 @@ export default function Home() {
 
         <section
           aria-labelledby="how"
-          className="border-t border-hairline py-20 max-lg:py-12"
+          className="relative isolate border-t border-hairline py-20 max-lg:py-12"
         >
+          <DepthDial
+            bleed
+            className="-top-24 -right-40 size-[720px] max-lg:size-[420px]"
+          />
           <h2 id="how" className={h2}>
             {HEADINGS.how}
           </h2>
@@ -130,7 +131,7 @@ export default function Home() {
               width: the narrowest three-column tile is 150 px (a 474 px
               grid); below 412 px the grid is one column and tiles take
               their content's height. */}
-          <div className="mt-10">
+          <div className="depth-tiles mt-10">
             <Bento
               columns={3}
               rowHeight={300}
@@ -138,8 +139,12 @@ export default function Home() {
                 id: s.title,
                 content: (
                   <div className="flex h-full flex-col justify-between gap-4 select-text">
-                    <p className="text-3xl/none font-medium tracking-[-0.05em] lg:text-8xl/none">
-                      {i + 1}
+                    <p className="text-3xl/none font-medium tracking-[-0.05em] lg:text-7xl/none xl:text-8xl/none">
+                      <RollingNumber
+                        value={String(i + 1)}
+                        intro="view"
+                        className="[--strip-align:start]"
+                      />
                     </p>
                     <div>
                       <h3 className="font-name tracking-name lg:text-2xl">
@@ -157,7 +162,7 @@ export default function Home() {
         </section>
 
         <section aria-labelledby="quotes" className={split}>
-          <div>
+          <div className="depth [--depth:-30px]">
             <h2
               id="quotes"
               className={`${h2} flex flex-wrap items-center gap-3`}
@@ -170,24 +175,32 @@ export default function Home() {
             <p className="mt-4 text-muted">{MOCKED_NOTE}</p>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
-            {QUOTES.map((q) => (
-              <figure
+            {QUOTES.map((q, i) => (
+              <div
                 key={q.who}
-                data-rise=""
-                className="rounded-surface border border-dashed border-control bg-surface p-6 max-[480px]:p-4"
+                className={`depth ${i % 2 ? "[--depth:110px]" : "[--depth:35px]"}`}
               >
-                <blockquote className="text-xl/8 tracking-name">
-                  <p>{q.text}</p>
-                </blockquote>
-                <figcaption className="mt-3 text-sm text-muted">
-                  {q.who}
-                </figcaption>
-              </figure>
+                <figure
+                  data-rise=""
+                  className="rounded-surface shadow-surface p-6 max-[480px]:p-4"
+                >
+                  <blockquote className="text-xl/8 tracking-name">
+                    <p>{q.text}</p>
+                  </blockquote>
+                  <figcaption className="mt-3 text-sm text-muted">
+                    {q.who}
+                  </figcaption>
+                </figure>
+              </div>
             ))}
           </div>
         </section>
 
-        <section aria-labelledby="faq" className={split}>
+        <section aria-labelledby="faq" className={`relative isolate ${split}`}>
+          <DepthDial
+            bleed
+            className="-bottom-[30rem] -left-64 size-[720px] max-lg:hidden"
+          />
           <h2 id="faq" className={h2}>
             {HEADINGS.faq}
           </h2>
@@ -221,6 +234,7 @@ export default function Home() {
         </p>
       </footer>
       <RiseIn />
+      <CursorGlow />
     </>
   );
 }

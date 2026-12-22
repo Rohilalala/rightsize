@@ -25,7 +25,7 @@ export function Report(props: {
   // The same decision the page gives the lead form, so the links match it.
   const lead = leadFormFor(result);
   return (
-    <div className="flex flex-col gap-6">
+    <div className="report flex flex-col gap-6">
       <section aria-labelledby={`${idPrefix}-grade`}>
         <Summary
           result={result}
@@ -52,7 +52,7 @@ export function Report(props: {
       >
         <h2
           id={`${idPrefix}-lines`}
-          className="mt-12 mb-2 text-[clamp(1.75rem,3.2vw,3rem)]/[1.05] font-semibold tracking-[-0.04em]"
+          className="depth mt-12 mb-2 [--depth:24px] text-[clamp(1.75rem,3.2vw,3rem)]/[1.05] font-semibold tracking-[-0.04em]"
         >
           Line by line
         </h2>

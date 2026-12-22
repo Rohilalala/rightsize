@@ -1,4 +1,5 @@
-import type { Figure as Fig } from "./view";
+import { RollingNumber } from "@/components/motion/RollingNumber";
+import { type Figure as Fig, INTRO_MS } from "./view";
 
 // One headline figure in its own tile, its label right above it. `headline()` (view.ts) picks which
 // figure leads (the annual saving from $50/month of savings, today's spend
@@ -13,7 +14,7 @@ export function Figure(props: { figure: Fig; size: string }) {
         className={`whitespace-nowrap font-medium leading-[1.1] tracking-figure tabular-nums ${accent ? "text-accent" : ""}`}
         style={{ fontSize: props.size }}
       >
-        {value}
+        <RollingNumber value={value} intro="load" delay={INTRO_MS} />
       </dd>
     </dl>
   );
