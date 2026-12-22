@@ -1755,8 +1755,11 @@ describe("a batch in use can give way to caching (real data)", () => {
     batchableShare: 1,
     usesBatch: true,
   };
-  const note =
+  const plain =
     "This plan stops the batch you run today: with caching on, sending these requests in real time costs less than batching them without it.";
+  const inside = (provider: string) =>
+    `${plain} ${provider} says cache prices also apply inside a batch, though hits there are not guaranteed, so try caching inside your batch first: it may cost less still.`;
+  const note = inside("Anthropic");
 
   it("stops the batch, says so, and saves as much as without one", () => {
     const r = runEngine({ lines: [line] }, engineData);
@@ -1768,14 +1771,46 @@ describe("a batch in use can give way to caching (real data)", () => {
     expect(r.grade.letter).not.toBe("A");
     expect(on.notes).toContain(note);
     expect(on.reason).toContain("caching in place of batch");
-    expect(off.notes).not.toContain(note);
+    expect(off.notes.join(" ")).not.toContain("stops the batch");
     expect(on.math.at(-1)?.inputs.batch).toBe("off");
+  });
+
+  it("names the provider of the model the plan runs, not today's", () => {
+    // Gemini 3 Flash Preview batched today, moved to GPT-6 Luna in real time.
+    const r = runLine(
+      {
+        ...line,
+        modelId: "gemini-3-flash-preview",
+        requestsPerMonth: 1_000_000,
+        inputTokens: 10_000,
+        outputTokens: 50,
+      },
+      engineData,
+    );
+    expect(r.recommendedModelId).toBe("gpt-6-luna");
+    expect(r.notes).toContain(inside("OpenAI"));
+  });
+
+  it("says only that the batch stops where no combined price is documented", () => {
+    // Big, 90% of 1,000 tokens repeated: cached in real time (100 × $10 + 900
+    // × $1 + 200 × $30) / 1M = $0.0079, batched at list $0.008.
+    const r = runLine(
+      {
+        ...base,
+        cachedPrefixShare: 0.9,
+        batchableShare: 1,
+        usesBatch: true,
+        requestsPerMonth: 10_000_000,
+      },
+      fixtureData,
+    );
+    expect(r.notes).toContain(plain);
   });
 
   it("keeps the batch where it is the cheaper of the two", () => {
     // No repeated prompt: batching is the only discount.
     const r = runLine({ ...line, cachedPrefixShare: 0 }, engineData);
-    expect(r.notes).not.toContain(note);
+    expect(r.notes.join(" ")).not.toContain("stops the batch");
     expect(r.math.at(-1)?.inputs.batch).toBe("on");
   });
 });

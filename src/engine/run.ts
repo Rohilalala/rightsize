@@ -536,7 +536,7 @@ export function runLine(line: WorkloadLine, data: EngineData): LineResult {
       options.length > 0,
       ruledOut,
       stanceOf(line, chosen.recommendedModelId, plan.opts, data, true),
-      stopsBatch,
+      stopsBatch ? plan.alloc.map((a) => modelOf(a.modelId, data)) : undefined,
       named && {
         modelId: named.recommendedModelId,
         cost: named.optimisedCost,

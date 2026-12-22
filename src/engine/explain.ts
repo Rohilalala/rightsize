@@ -1,4 +1,9 @@
-import { type EngineData, inputOnly, type ModelPrice } from "@/data/types";
+import {
+  type EngineData,
+  inputOnly,
+  type ModelPrice,
+  type Provider,
+} from "@/data/types";
 import {
   type Allocation,
   caches,
@@ -52,6 +57,31 @@ const LEVER_WORDS: Record<Lever, string> = {
 };
 const and = (xs: string[]) => new Intl.ListFormat("en").format(xs);
 const count = (n: number) => n.toLocaleString("en");
+// Providers whose own pages say cache prices apply inside a batch and that a
+// cache hit is not guaranteed (Anthropic: "best-effort" in batches). Read their
+// caching pages before adding one (src/data/snapshot.test.ts).
+export const BATCH_CACHE_PROVIDERS: Partial<Record<Provider, string>> = {
+  openai: "OpenAI",
+  anthropic: "Anthropic",
+  google: "Google",
+};
+// The note for a plan that drops the batch `models` (the plan's) run today. If
+// one of them gets cache prices inside a batch too, dropping it unsaid could
+// cost money: the estimate does not count that for a change.
+function stopNote(models: ModelPrice[]): string {
+  const note =
+    "This plan stops the batch you run today: with caching on, sending these requests in real time costs less than batching them without it.";
+  const both = models.find(
+    (m) =>
+      m.batchDiscount !== null &&
+      (m.caching.withBatch === "combines" ||
+        m.caching.withBatch === "cache_full_price"),
+  );
+  const who = both && BATCH_CACHE_PROVIDERS[both.provider];
+  return who
+    ? `${note} ${who} says cache prices also apply inside a batch, though hits there are not guaranteed, so try caching inside your batch first: it may cost less still.`
+    : note;
+}
 // What a requirement accepts, in words: "top tier", "strong or better".
 function accepts(quality: QualityReq) {
   const tiers = ALLOWED_TIERS[quality];
@@ -242,7 +272,8 @@ export function notesFor(
   hasOptions: boolean,
   ruledOut: boolean,
   recStance: Stance,
-  stopsBatch: boolean,
+  // The plan's models, when it drops the batch run today.
+  stoppedOn: ModelPrice[] | undefined,
   // Today's newer version, rated below the requirement, not chosen although its
   // best plan costs less than the chosen one.
   newer: { modelId: string; cost: number } | undefined,
@@ -287,10 +318,7 @@ export function notesFor(
       `${modelOf(newer.modelId, data).name}, the newer version of ${cur.name}, would cost ${formatUsd(newer.cost)} a month, but we rate it ${TIER_WORDS[rating]} for ${TASK_WORDS[line.task]}, below ${bar} this line asks for.`,
     );
   }
-  if (stopsBatch)
-    notes.push(
-      "This plan stops the batch you run today: with caching on, sending these requests in real time costs less than batching them without it.",
-    );
+  if (stoppedOn) notes.push(stopNote(stoppedOn));
   // Today's bill takes list where caching costs more (the lowest reading), so
   // the line only warns.
   const today = { batch: line.usesBatch, explicitCaching: line.usesCaching };

@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { snapshot } from "@/data/snapshots/2026-12-22";
 import type { Provider } from "@/data/types";
+import { BATCH_CACHE_PROVIDERS } from "@/engine/explain";
 
 const PROVIDERS: Provider[] = [
   "openai",
@@ -240,4 +241,18 @@ test("legacy models exist for at least four providers", () => {
     models.filter((m) => m.role === "legacy").map((m) => m.provider),
   );
   expect(legacy.size).toBeGreaterThanOrEqual(4);
+});
+
+// The "stops the batch" note quotes each of these providers on cache prices
+// inside a batch and on hits not being guaranteed.
+test("cache prices inside a batch are documented only for providers the note can name", () => {
+  const who = models.flatMap((m) =>
+    m.caching.withBatch === "combines" ||
+    m.caching.withBatch === "cache_full_price"
+      ? [m.provider]
+      : [],
+  );
+  expect([...new Set(who)].sort()).toEqual(
+    Object.keys(BATCH_CACHE_PROVIDERS).sort(),
+  );
 });
