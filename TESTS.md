@@ -10,7 +10,7 @@ npx vitest run src/engine/run.test.ts           # one file
 npx vitest run -t "levers are not double-counted"   # one test by name
 ```
 
-`npm test` runs more than 1,200 tests in a few seconds. CI runs it with lint and type-check on every push to `main` and on every pull request.
+`npm test` runs more than 1,200 tests in under a minute. CI runs it with lint and type-check on every push to `main` and on every pull request.
 
 The browser tests need a local Postgres and build the app first:
 

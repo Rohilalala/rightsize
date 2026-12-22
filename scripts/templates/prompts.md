@@ -37,17 +37,20 @@ The visitor's text is sent as the user message and never pasted into the instruc
 
 ## What I tried that did not work
 
-1. **Reading "a nightly job that tags 200k tickets" as 200k a month, without comment.** That sentence is in the brief. It could mean 200k each night, which is 6 million a month. The first version took the monthly reading and showed it as if the visitor had said so. I added `volumeAssumed`, so the number is kept as written and marked.
-2. **Counting users as requests.** "40k users a month" came through as 40,000 requests under an early rule that treated users like chats. A user count alone now gives null, unless the text also says how many requests each one makes.
+The first three were found by reading, before there was a key to test with. The rest broke on the real model.
+
+1. **"A count with no period is monthly."** The first prompt said so, which would have shown the brief's own "a nightly job that tags 200k tickets" as a plain 200k a month. It could be 200k each night, thirty times more. The number is now kept as written, and `volumeAssumed` marks it.
+2. **Letting a user count stand as a request count.** An early rule treated "40k users a month" like "40k chats a month". A user count alone now gives null, unless the text also says how many requests each one makes.
 3. **Trusting "do not guess".** A review pointed out that nothing checked it. That led to the tracing step above.
-4. **Fixing the nightly case too well.** In the first run on the real model, 15 of 17 descriptions passed. One failure was "we tag 200k tickets every night", which is not ambiguous at all, yet came back as 200k a month on every run. The model had copied the lesson from the example about "a nightly job". The prompt now says which words settle it: a, per, each and every tie the number to the day or night.
-5. **One long label rejecting everything.** The schema allowed 60 characters for a name, and one long name failed the whole answer. The schema now accepts 300 and code cuts it.
-6. **"Split evenly between these models".** With a stray model name left in dictated text, the model produced four lines instead of three and gave each one the wrong volume. The page now writes the number of models and their names into the sentence, and the prompt says such a list names every model.
-7. **A slip about once in 250.** The model sometimes wrote `gpt-6.1-terra` for "GPT-6.1 Sol". More prompt text did not seem worth it for a slip this rare, so code compares the answer with the names it reads in the text and corrects or marks it.
+4. **An example that taught too much.** In the first real run 15 of 17 descriptions passed. One failure was "We tag 200k tickets every night", which is not ambiguous at all, yet came back as 200k a month. The model had copied the answer from the "nightly job" example. The prompt now says which words settle it: a, per, each and every tie the number to the day or night.
+5. **"Split evenly between these models".** With a stray model name left in dictated text, the model gave four lines instead of three, each with the wrong volume. The page now writes the number of models and their names into the sentence, and the prompt says such a list names every model.
+6. **A slip about once in 250.** The model sometimes wrote `gpt-6.1-terra` for "GPT-6.1 Sol". More prompt text did not seem worth it for a slip this rare, so code compares the answer with the names it reads in the text and corrects or marks it.
+
+One more was a schema mistake, not a prompt one: a 60-character limit on names meant that one long name would have failed the whole answer. The schema now accepts 300 and code cuts it.
 
 ## How it is tested
 
-`scripts/intake-samples.json` holds {{SAMPLE_COUNT}} descriptions with the answer each must give: typical ones, dictated ones, ones in other languages, injected instructions, and texts with no workload. `npm run eval:intake` sends them to the real model. It prints the worst-case cost first and stops unless told to go on, and it never runs in CI. On 2026-12-22 all {{SAMPLE_COUNT}} passed. I also ran about 700 random descriptions that day, whose right answers were known because a script wrote them; the last 240 were all read correctly. The whole day cost at most $0.55.
+`scripts/intake-samples.json` holds {{SAMPLE_COUNT}} descriptions with the answer each must give: typical ones, dictated ones, ones in other languages, injected instructions, and texts with no workload. `npm run eval:intake` sends them to the real model. It prints the worst-case cost first and stops unless told to go on, and it never runs in CI. On 2026-12-22 all {{SAMPLE_COUNT}} passed. I also ran about 700 random descriptions that day from a script that is not in this repository. It wrote each description, so it knew the right answer; the last 240 were all read correctly. All of it cost well under a dollar.
 
 `npm test` covers everything around the call without a network: bad JSON, unknown models, numbers out of range, timeouts, a spent balance and a refused rate limit.
 

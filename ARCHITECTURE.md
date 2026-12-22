@@ -60,7 +60,7 @@ Each lever is priced on what the lever before it left behind: **model switch →
 - **Caching comes before batch** because a batched request gives up its cache discount here. Judging batch first once picked a plan that cost more than twice the best one ([RETRO.md](RETRO.md), question 2).
 - **Meterline's 20% comes last**, on what is left, on its own line and outside the headline.
 
-When a provider leaves something unpublished, such as a cache lifetime, today's bill gets the cheapest reading and the alternative a cautious one. That can miss a small saving, but it avoids inventing one. Two models from one provider that follow the same rule are read the same way, or a real saving between them would disappear.
+When a provider leaves something unpublished, such as a cache lifetime, today's bill gets the cheapest reading and the alternative a cautious one. That can miss a small saving, and it removes the largest way we found to overstate one. The cases that are left are in the FAQ. Two models from one provider that follow the same rule are read the same way, or a real saving between them would disappear.
 
 Each lever is decided in order, not by searching every combination, and batch is all or nothing per line. The remaining known limits are listed in [the design](docs/2026-12-18-design.md), points 14 and 22.
 
@@ -68,12 +68,12 @@ Each lever is decided in order, not by searching every combination, and batch is
 
 | Choice | Why | What I gave up |
 | --- | --- | --- |
-| Next.js 16, React 19, TypeScript | A shared link needs its preview tags and image in the first response, and this does both without a second service. I can also explain it line by line. | A smaller framework would ship less JavaScript. |
-| Postgres with Drizzle | Reports are JSON, leads are rows, and one database holds both. Row-level security is on with no policies, so the public API of a host such as Supabase cannot read either table. | Nothing yet. |
+| Next.js 16, React 19, TypeScript | A shared link needs its preview tags and image in the first response, and this does both without a second service. I have also built with it before. | A smaller framework would ship less JavaScript. |
+| Postgres with Drizzle | Reports are JSON, leads are rows, and one database holds both. Row-level security is on with no policies, so the public API of a host such as Supabase cannot read either table. | The speed of a key-value store, which we do not need. |
 | Upstash Redis | Serverless instances share no memory, so counters have to live outside them. | One more service, and one more thing that can be down. |
 | Zod | One schema checks the form, the AI's answer, the server's input and the row read back. | It is kept out of the report page's own scripts to keep them small. |
 | OpenAI, called directly | A prepaid balance is a spending limit the provider enforces. A Vercel AI Gateway key with a daily budget also works, by setting a different variable. | No automatic switch to another provider. |
-| Vitest, Playwright, Biome | Unit tests need no keys and no network, so anyone can run them after `npm install`. | |
+| Vitest, Playwright, Biome | Unit tests need no keys and no network, so anyone can run them after `npm install`. | Tests against the real services; those run by hand. |
 
 ## Keeping AI cost and latency bounded
 
@@ -84,7 +84,7 @@ Each lever is decided in order, not by searching every combination, and batch is
 | All visitors | 116 calls a day | "Reached its spending limit for now" |
 | Output | 1,500 tokens | Counts as a failed answer |
 | Time | 10 seconds, no retry | "Took too long" |
-| Prepaid balance | $4.98, auto-recharge off | Same message as the daily total |
+| Prepaid balance | Under $5, auto-recharge off | Same message as the daily total |
 
 116 is worked out, not picked. The most one call can cost is 25,000 input tokens at $0.125 per million plus 1,500 output tokens at $0.50, or $0.003875. So 116 calls cost at most $0.45, against the brief's $5. A test redoes this sum from the price file. If someone deploys a dearer model, the server works out its worst day and switches the helper off when it passes $0.45.
 
@@ -96,7 +96,7 @@ In practice a call costs about $0.0001 and takes one to two seconds: a full run 
 
 ## What I would change for 10,000 reports a day
 
-That is one every nine seconds on average, and perhaps ten times that at peak. I measured the parts first. Pricing a one-line workload takes under 1 ms and a ten-line one about 4 ms, so **compute is not the problem**.
+That is one every nine seconds on average, and perhaps ten times that at peak. I measured the parts first. Pricing a workload takes a few milliseconds, even with ten lines, so **compute is not the problem**.
 
 1. **AI spend breaks first.** 10,000 calls at the real cost is about $1 a day, but the limit counts every call at its worst case, so it would stop at 116. I would reserve the worst case before a call and give back the difference after it, using the tokens the API reports. The $5 promise holds, with far more calls inside it. I would also skip the model when the browser's own reader already has all nine facts.
 2. **Storage is next.** A stored report averages 6.7 KB compressed, so 10,000 a day is about 2 GB a month, and most of it is repeated formulas and source links. I would store the workload, the price file's ID and the engine's version, and rebuild the maths when someone opens it. That means keeping old engine versions runnable, which is why both IDs are already saved.
