@@ -223,12 +223,16 @@ function compiled(all: readonly NamedModel[]) {
   return value;
 }
 
-const NUMBERS = String.raw`(?:[\s-]*[a-z]?\d+(?:\.\d+)?(?:x\d+)?[a-z]?)`;
+// "3.1 70B", "8x7b". A separator between groups and short runs of digits: this
+// also runs on the server, and with optional separators a long number could be
+// cut up in more ways than there is time to try.
+const NUMBER = String.raw`[a-z]?\d{1,4}(?:\.\d{1,3})?(?:x\d{1,3})?[a-z]?`;
+const NUMBERS = String.raw`[\s-]{0,3}${NUMBER}(?:[\s-]{1,3}${NUMBER}){0,3}`;
 const OUTSIDE = [
-  `(?:llama|grok|qwen|gemma|mixtral|codestral|pixtral|devstral|glm|kimi|minimax|nemotron|jamba)${NUMBERS}*`,
-  String.raw`command[\s-]?(?:[ra]\+|r|a[\s-]*\d+)`,
-  `(?:phi|nova|muse)${NUMBERS}+`,
-  String.raw`nova[\s-]+(?:micro|lite|pro|premier)`,
+  `(?:llama|grok|qwen|gemma|mixtral|codestral|pixtral|devstral|glm|kimi|minimax|nemotron|jamba)(?:${NUMBERS})?`,
+  String.raw`command[\s-]?(?:[ra]\+|r|a[\s-]{0,3}\d{1,4})`,
+  `(?:phi|nova|muse)${NUMBERS}`,
+  String.raw`nova[\s-]{1,3}(?:micro|lite|pro|premier)`,
 ].join("|");
 
 const BRANDS: [RegExp, string][] = [

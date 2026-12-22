@@ -189,3 +189,18 @@ test("models we have no price for are named back, not ignored", () => {
   ])
     expect(read(text).unclear, text).toEqual([]);
 });
+
+// These patterns run on the server too (intake/grounding.ts). Before their
+// number groups needed a separator, 40 digits after "llama" took hours: here
+// that fails as a timeout.
+test("hostile text is read at once", () => {
+  const long = (unit: string) => unit.repeat(2000).slice(0, 1990);
+  for (const text of [
+    `llama ${"1".repeat(60)}é`,
+    `nova ${"1".repeat(60)}é`,
+    ...["1", "1.", "1 ", "a1", "- ", "(", "_", "claude-", "gpt 4 "].flatMap(
+      (unit) => [`llama ${long(unit)}é`, `claude opus ${long(unit)}é`],
+    ),
+  ])
+    expect(read(text).hits.length).toBeLessThan(3);
+});
