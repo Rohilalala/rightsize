@@ -46,6 +46,8 @@ They refuse to run against a database that is not on your own machine.
 | --- | --- |
 | `src/engine/cost.test.ts` | List price, cache hit rate from request volume, cache write premiums, minimum prefixes, batch discount |
 | `src/engine/run.test.ts` | Choosing the model, lever order, savings that add up, routing, long prompts, context limits, reasons and notes |
+| `src/engine/reading.test.ts` | Unpublished cache rules, read alike for two models from one provider |
+| `src/engine/trail.test.ts` | "See the math" shows the rates, sources and hit rates each step used |
 | `src/engine/grade.test.ts` | Score, letter bands, zero volume, the "already efficient" and Meterline thresholds |
 | `src/data/data.test.ts` | Every rated model has a tier and a source for all six tasks; ratios match the scores they quote |
 | `src/data/snapshot.test.ts` | Every price has a source and a date; six providers; sane discounts, cache rules and limits |
