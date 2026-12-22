@@ -21,8 +21,15 @@ const SUCCESS =
 export const CALL_SAVED =
   "Your call request is saved with your email. A person at Meterline follows up by email; nothing about the call is sent automatically.";
 
-const FAILURE: Record<Failure, string> = {
-  invalid: "Check the fields and try again.",
+const BAD_EMAIL: Outcome = {
+  kind: "error",
+  message: "Enter a valid email address",
+  focus: "email",
+};
+
+// "invalid" is not here: the email is the one field whose typed value the
+// server can still refuse (a@b..com), so it reads as the email's own error.
+const FAILURE: Record<Exclude<Failure, "invalid">, string> = {
   rate_limited: "Too many attempts from this network. Try again in an hour.",
   server:
     "Something went wrong on our side. Your report link still works; try again in a minute.",
@@ -70,9 +77,7 @@ function plausibleEmail(raw: string): boolean {
 
 // A bad email is caught before any request, and the email field takes focus.
 export function emailProblem(email: string): Outcome | null {
-  return plausibleEmail(email)
-    ? null
-    : { kind: "error", message: "Enter a valid email address", focus: "email" };
+  return plausibleEmail(email) ? null : BAD_EMAIL;
 }
 
 // What the form shows for the action's answer. A call that throws (offline,
@@ -86,7 +91,7 @@ export async function leadOutcome(
   } catch {
     answer = { ok: false, error: "server" };
   }
-  return answer.ok
-    ? { kind: "success", message: SUCCESS }
-    : { kind: "error", message: FAILURE[answer.error], focus: "alert" };
+  if (answer.ok) return { kind: "success", message: SUCCESS };
+  if (answer.error === "invalid") return BAD_EMAIL;
+  return { kind: "error", message: FAILURE[answer.error], focus: "alert" };
 }

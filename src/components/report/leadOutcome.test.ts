@@ -24,13 +24,22 @@ describe("leadOutcome: what the form shows for an answer", () => {
   });
 
   test.each([
-    ["invalid", "Check the fields and try again."],
     ["rate_limited", "Too many attempts from this network"],
     ["server", "Something went wrong on our side"],
   ] as const)("%s shows its message in the alert, which takes focus", async (error, phrase) => {
     const outcome = await leadOutcome(async () => ({ ok: false, error }));
     expect(outcome).toMatchObject({ kind: "error", focus: "alert" });
     expect(outcome.message).toContain(phrase);
+  });
+
+  test("an address only the server refuses is the email field's error", async () => {
+    await expect(
+      leadOutcome(async () => ({ ok: false, error: "invalid" })),
+    ).resolves.toEqual({
+      kind: "error",
+      message: "Enter a valid email address",
+      focus: "email",
+    });
   });
 
   test("a call that throws (offline, request failed) is the server case", async () => {

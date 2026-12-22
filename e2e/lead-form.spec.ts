@@ -240,7 +240,7 @@ test("an email the browser can tell is wrong shows the error under the field, ma
   expect(sent).toEqual([]);
 });
 
-test("an email only the server refuses shows the check-the-fields alert, focused, keeps what was typed and stores nothing", async ({
+test("an email only the server refuses is named at the email field, which takes focus; what was typed stays and nothing is stored", async ({
   page,
   sql,
   marker,
@@ -256,9 +256,10 @@ test("an email only the server refuses shows the check-the-fields alert, focused
     .selectOption({ label: "$1,000 to $10,000" });
   await form.getByRole("button", { name: "Send me the report" }).click();
 
-  const alert = form.getByRole("alert");
-  await expect(alert).toHaveText("Check the fields and try again.");
-  await expect(alert).toBeFocused();
+  await expect(field(form, "Email")).toBeFocused();
+  await expect(field(form, "Email")).toHaveAccessibleDescription(
+    "Enter a valid email address",
+  );
   await expect(field(form, "Email")).toHaveValue("ana@example.");
   await expect(field(form, "Company (optional)")).toHaveValue(`Acme ${marker}`);
   await expect(field(form, "Role (optional)")).toHaveValue("CTO");
