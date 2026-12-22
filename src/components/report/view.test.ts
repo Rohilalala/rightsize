@@ -14,6 +14,7 @@ import {
   type WorkloadLine,
 } from "@/schema/workload";
 import { EfficientBlock } from "./HonestBlocks";
+import { Report } from "./Report";
 import { Summary } from "./Summary";
 import {
   changeComing,
@@ -1042,4 +1043,28 @@ test("the verdict names a change briefly; the list stays for the block", () => {
   expect(savings("gpt-4o-mini", "gemini-3.6-flash")).toContain(
     "you asked for. 2 of your models are changing: see below.",
   );
+});
+
+test("the report tells the block about a change, and labels what an option costs", () => {
+  const workload: Workload = {
+    lines: [
+      line({
+        modelId: "gpt-4o-mini",
+        requestsPerMonth: 1_000,
+        task: "chat",
+        quality: "frontier",
+        batchableShare: 0,
+      }),
+    ],
+  };
+  const html = renderToStaticMarkup(
+    createElement(Report, {
+      result: runEngine(workload, engineData),
+      workload,
+      modelNames: modelNamesFrom(engineData.snapshot),
+      idPrefix: "p",
+    }),
+  );
+  expect(html).toContain("Nothing to save, but a change is coming</h2>");
+  expect(html).toContain("Monthly cost, with all changes");
 });

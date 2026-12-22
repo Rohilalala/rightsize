@@ -715,6 +715,10 @@ test("real data: Qwen3.5 9B, with a 262,144-token window, is not chosen for 301,
   const cheapest = runLine({ ...line, quality: "cheapest" }, engineData);
   expect(cheapest.currentCost).toBeCloseTo(6_100, 6);
   expect(cheapest.recommendedModelId).toBe("gpt-6-luna");
+  // The recommended model charges its band too, and the line says so.
+  expect(cheapest.notes).toContain(
+    "GPT-6 Luna charges its long-prompt rate for prompts over 272,000 input tokens, and this line's are 300,000, so the higher rate is used.",
+  );
   expect(cheapest.options.map((o) => [o.modelId, o.monthlyCost])).toEqual([
     ["gpt-6-luna", expect.closeTo(607.5, 6)],
     ["gemini-3.5-flash-lite", expect.closeTo(861.5, 6)],
