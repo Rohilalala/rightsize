@@ -1,4 +1,4 @@
-import type { EngineData, ModelPrice } from "@/data/types";
+import { type EngineData, inputOnly, type ModelPrice } from "@/data/types";
 import {
   type Allocation,
   caches,
@@ -232,9 +232,9 @@ export function notesFor(
   // When every model is ruled out by length the reason says why the model
   // was kept, so the facts stay and the "kept because" sentence goes.
   const because = (sentence: string) => (ruledOut ? "" : sentence);
-  if (kept && (cur.role === "legacy" || tier === undefined))
+  if (kept && (inputOnly(cur) || tier === undefined))
     notes.push(
-      `No public tier evidence exists for ${cur.name} on ${TASK_WORDS[line.task]}${because("; it was kept because no rated model that meets the requirement costs less")}.`,
+      `We have not rated ${cur.name} for ${TASK_WORDS[line.task]}${because("; it was kept because no rated model that meets the requirement costs less")}.`,
     );
   else if (kept && tier !== undefined && !allowed.includes(tier)) {
     const need = accepts(line.quality);

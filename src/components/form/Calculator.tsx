@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { flushSync } from "react-dom";
 import { createReport } from "@/app/actions";
-import type { DraftLine, DraftWorkload, Workload } from "@/schema/workload";
+import type { DraftWorkload, Workload } from "@/schema/workload";
 import { clearUnknownModels, emptyLine, type ModelChoice } from "./draft";
 import { useFill } from "./fill";
 import { filledMessage, mergeLines } from "./merge";

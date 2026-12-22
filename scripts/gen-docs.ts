@@ -116,7 +116,12 @@ function batchLine(m: ModelPrice): string {
 }
 
 function modelBlock(m: ModelPrice): string {
-  const older = m.role === "legacy" ? " (older model)" : "";
+  const older =
+    m.role === "legacy"
+      ? " (older model)"
+      : m.role === "other"
+        ? " (not rated)"
+        : "";
   const lines = [
     `- ${m.name} (${code(m.id)}): input ${money(m.inputPerM)} / output ${money(m.outputPerM)} per 1M tokens ${cite(m.sourceUrl, m)}`,
     ...cachingLines(m),

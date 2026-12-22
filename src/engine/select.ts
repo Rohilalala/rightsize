@@ -1,4 +1,9 @@
-import type { EngineData, ModelPrice, Tier } from "@/data/types";
+import {
+  type EngineData,
+  inputOnly,
+  type ModelPrice,
+  type Tier,
+} from "@/data/types";
 import { overLimit } from "@/schema/fit";
 import type { QualityReq, TaskType, WorkloadLine } from "@/schema/workload";
 
@@ -41,7 +46,7 @@ export const meetsTier = (
   line: WorkloadLine,
   data: EngineData,
 ) =>
-  m.role !== "legacy" &&
+  !inputOnly(m) &&
   ALLOWED_TIERS[line.quality].includes(tierOf(m.id, line.task, data) ?? "none");
 
 // Whether a model can take the line at the prices the engine knows: not past

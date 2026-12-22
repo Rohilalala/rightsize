@@ -7,6 +7,7 @@ import {
   readoutId,
   Unconfirmed,
 } from "@/components/formParts";
+import { byFamily } from "@/schema/family";
 import { QUALITY_TEXT, TASK_LABELS } from "@/schema/labels";
 import { QUALITIES, type QualityReq, TASKS } from "@/schema/workload";
 import { type ModelChoice, wholeNumber } from "./draft";
@@ -173,22 +174,17 @@ export function QualityField(props: {
   );
 }
 
-// Current models first, then older ones in their own group.
+// One group per family ("Sol", "Opus"), as people look for a model.
 export function ModelOptions({ models }: { models: ModelChoice[] }) {
-  const option = (m: ModelChoice) => (
-    <option key={m.id} value={m.id}>
-      {m.name}
-    </option>
-  );
-  const older = models.filter((m) => m.legacy);
-  return (
-    <>
-      {models.filter((m) => !m.legacy).map(option)}
-      {older.length > 0 && (
-        <optgroup label="Older models">{older.map(option)}</optgroup>
-      )}
-    </>
-  );
+  return byFamily(models).map(([family, versions]) => (
+    <optgroup key={family} label={family}>
+      {versions.map((m) => (
+        <option key={m.id} value={m.id}>
+          {m.name}
+        </option>
+      ))}
+    </optgroup>
+  ));
 }
 
 export function TaskOptions() {

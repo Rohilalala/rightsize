@@ -116,9 +116,9 @@ describe("modelChoices", () => {
   const choices = modelChoices(snapshot);
   const byId = (id: string) => choices.find((c) => c.id === id);
 
-  it("lists every model, 9 of them older", () => {
-    expect(choices).toHaveLength(31);
-    expect(choices.filter((c) => c.legacy)).toHaveLength(9);
+  it("lists every model, 22 of them rated", () => {
+    expect(choices).toHaveLength(92);
+    expect(choices.filter((c) => !c.legacy)).toHaveLength(22);
   });
 
   it("labels each provider", () => {

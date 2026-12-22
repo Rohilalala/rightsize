@@ -1,13 +1,13 @@
 import { expect, test } from "vitest";
 import { engineData } from "@/data";
-import type { Tier } from "@/data/types";
+import { inputOnly, type Tier } from "@/data/types";
 import { TASKS, type TaskType } from "@/schema/workload";
 
 const { snapshot, tiers, routingEasyShare } = engineData;
 const roles = new Map(snapshot.models.map((m) => [m.id, m.role]));
-const current = snapshot.models.filter((m) => m.role !== "legacy");
+const current = snapshot.models.filter((m) => !inputOnly(m));
 
-test("one tier entry per (current model, task) pair: 22 x 6 = 132, no duplicates", () => {
+test("one tier entry per (rated model, task) pair: 22 x 6 = 132, no duplicates", () => {
   const pairs = tiers.map((t) => `${t.modelId} ${t.task}`);
   expect(tiers).toHaveLength(132);
   expect(new Set(pairs).size).toBe(tiers.length);
@@ -16,10 +16,10 @@ test("one tier entry per (current model, task) pair: 22 x 6 = 132, no duplicates
   );
 });
 
-test("no tier entry names a legacy model or an ID missing from the snapshot", () => {
+test("no tier entry names an older or unrated model or an ID missing from the snapshot", () => {
   for (const t of tiers) {
     expect(roles.has(t.modelId), t.modelId).toBe(true);
-    expect(roles.get(t.modelId), t.modelId).not.toBe("legacy");
+    expect(["legacy", "other"], t.modelId).not.toContain(roles.get(t.modelId));
   }
 });
 

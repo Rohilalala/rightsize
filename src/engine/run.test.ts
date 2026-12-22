@@ -1173,7 +1173,7 @@ test("a kept current model with no tier entry gets no 'below' note", () => {
   expect(r.recommendedModelId).toBe("old");
   expect(r.notes.join(" ")).not.toMatch(/below/i);
   expect(r.notes).toContain(
-    "No public tier evidence exists for Old on classification or extraction; it was kept because no rated model that meets the requirement costs less.",
+    "We have not rated Old for classification or extraction; it was kept because no rated model that meets the requirement costs less.",
   );
 });
 

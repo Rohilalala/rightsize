@@ -79,18 +79,22 @@ test("an assumed cache minimum is 1,024 tokens and the model's note says so", ()
 });
 
 // Pins the transcription of the pricing pages read on 2026-12-21.
-test("long-prompt bands: GPT-6.x above 272,000 tokens, Haiku 5.5 above 100,000, no other", () => {
+test("long-prompt bands: GPT-5.4 and later above 272,000 tokens, Haiku 5.5 above 100,000, Gemini Pro above 200,000, no other", () => {
   const banded = Object.fromEntries(
     models
       .filter((m) => m.longPromptAbove !== undefined)
       .map((m) => [m.id, m.longPromptAbove]),
   );
+  // The small GPT-5.4 models and GPT-5.3 Codex take 272,000 at most.
+  const gpt = models.filter(
+    (m) =>
+      /^gpt-(5\.[456]|6)/.test(m.id) && !/^gpt-5\.4-(mini|nano)$/.test(m.id),
+  );
+  expect(gpt).toHaveLength(15);
   expect(banded).toEqual({
-    "gpt-6.3-astra": 272_000,
-    "gpt-6.2-sol": 272_000,
-    "gpt-6.1-terra": 272_000,
-    "gpt-6-luna": 272_000,
+    ...Object.fromEntries(gpt.map((m) => [m.id, 272_000])),
     "claude-haiku-5-5": 100_000,
+    "gemini-3.1-pro-preview": 200_000,
   });
   // The model's own note describes the same band.
   for (const m of models)
@@ -98,13 +102,26 @@ test("long-prompt bands: GPT-6.x above 272,000 tokens, Haiku 5.5 above 100,000, 
       expect(m.note, m.id).toContain(m.longPromptAbove.toLocaleString("en"));
 });
 
-test("GPT-6.3 Astra and GPT-6.2 Sol cap input at 922,000 tokens, below their window; no other model has a cap", () => {
+test("input caps below the window, from each model's own page; no other model has one", () => {
   const capped = Object.fromEntries(
     models
       .filter((m) => m.maxInputTokens !== undefined)
       .map((m) => [m.id, m.maxInputTokens]),
   );
-  expect(capped).toEqual({ "gpt-6.3-astra": 922_000, "gpt-6.2-sol": 922_000 });
+  expect(capped).toEqual({
+    "gpt-6.3-astra": 922_000,
+    "gpt-6.2-astra": 922_000,
+    "gpt-6-astra": 922_000,
+    "gpt-6.2-sol": 922_000,
+    "gpt-6.1-sol": 922_000,
+    "gpt-6-sol": 922_000,
+    "gpt-5.6-sol": 922_000,
+    "gpt-5.6-terra": 922_000,
+    "gpt-5.6-luna": 922_000,
+    "gpt-5.4-mini": 272_000,
+    "gpt-5.4-nano": 272_000,
+    "gpt-5.3-codex": 272_000,
+  });
   for (const id of Object.keys(capped)) {
     const m = models.find((x) => x.id === id);
     expect(m?.maxInputTokens ?? 0, id).toBeLessThan(m?.contextWindow ?? 0);
@@ -153,11 +170,11 @@ test("a context figure given as an input limit or as a rounded number says so", 
   );
   for (const [id, text] of Object.entries(rounded))
     expect(text, id).toMatch(/^\d+[MK]( tokens)?$/);
-  expect(models.filter((m) => m.contextIsInputLimit).map((m) => m.id)).toEqual([
-    "gemini-3.5-flash-lite",
-    "gemini-3-flash-preview",
-    "gemini-2.5-flash-lite",
-  ]);
+  // Google gives "Input token limit" for all but Gemini 4, whose pages give
+  // one window.
+  expect(models.filter((m) => m.contextIsInputLimit).map((m) => m.id)).toEqual(
+    models.filter((m) => /^gemini-[23]/.test(m.id)).map((m) => m.id),
+  );
 });
 
 test("context windows are positive whole token counts", () => {

@@ -1,5 +1,5 @@
 import { TOKEN_DEFAULTS } from "@/data/defaults";
-import type { PriceSnapshot, Provider } from "@/data/types";
+import { inputOnly, type PriceSnapshot, type Provider } from "@/data/types";
 import { bindingLimit, overLimit } from "@/schema/fit";
 import {
   type DraftLine,
@@ -40,7 +40,7 @@ export function modelChoices(snapshot: PriceSnapshot): ModelChoice[] {
     name: m.name,
     provider: m.provider,
     providerLabel: PROVIDER_LABELS[m.provider],
-    legacy: m.role === "legacy",
+    legacy: inputOnly(m),
     caching: m.caching.kind,
     batch: m.batchDiscount !== null,
     contextWindow: m.contextWindow,

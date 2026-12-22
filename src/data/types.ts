@@ -14,7 +14,9 @@ export interface ModelPrice {
   provider: Provider;
   name: string;
   host?: string; // host for open_weight
-  role: "flagship" | "mid" | "small" | "legacy"; // legacy = input-only
+  // `legacy` (the provider has a newer version) and `other` (current, but we
+  // have not rated it) can be entered as today's model, never recommended.
+  role: "flagship" | "mid" | "small" | "legacy" | "other";
   inputPerM: number; // USD per 1M tokens
   outputPerM: number; // USD per 1M tokens
   caching: {
@@ -78,3 +80,7 @@ export interface EngineData {
   routingSourceUrl: string;
   meterlineDiscount: number;
 }
+
+// Can be entered as what someone runs today, but is never recommended.
+export const inputOnly = (m: Pick<ModelPrice, "role">): boolean =>
+  m.role === "legacy" || m.role === "other";
