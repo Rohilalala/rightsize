@@ -17,13 +17,18 @@ const TOO_LARGE = Symbol("too large");
 const models = modelChoices(snapshot);
 const modelIds = models.map((m) => m.id);
 
-// The body as JSON (null if it is not JSON), or TOO_LARGE. A declared length
-// over the cap is refused unread; an undeclared or understated one is read
-// only up to the cap, so an endless body is never buffered.
+// The body as JSON (null if it is not JSON, or not sent as JSON), or
+// TOO_LARGE. A declared length over the cap is refused unread; an undeclared or
+// understated one is read only up to the cap, so an endless body is never
+// buffered.
 async function readJson(request: Request): Promise<unknown> {
   if (Number(request.headers.get("content-length")) > MAX_BODY_BYTES) {
     return TOO_LARGE;
   }
+  // Another site can make a visitor's browser send text/plain or a form type
+  // without asking first (no preflight); application/json it cannot.
+  const type = request.headers.get("content-type") ?? "";
+  if (!/^application\/json(?=$|;|\s)/i.test(type)) return null;
   const reader = request.body?.getReader();
   if (!reader) return null;
   const decoder = new TextDecoder();

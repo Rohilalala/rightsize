@@ -182,6 +182,50 @@ describe("POST /api/intake wiring", () => {
   });
 });
 
+describe("POST /api/intake content type", () => {
+  const send = (type?: string) =>
+    route.POST(
+      new Request(URL, {
+        method: "POST",
+        headers: type === undefined ? {} : { "content-type": type },
+        // Bytes, so that Request does not add a type of its own.
+        body: new TextEncoder().encode(
+          JSON.stringify({ description: text["support-bot"] }),
+        ),
+      }),
+    );
+
+  it.each([
+    "text/plain",
+    "application/x-www-form-urlencoded",
+    "multipart/form-data; boundary=x",
+    "application/jsonp",
+    "text/plain; x=application/json",
+    "application/json-seq",
+    "application/json+x",
+    "application/json, text/plain",
+    undefined,
+  ])("reads %s as not JSON, before the limiter and the model", async (type) => {
+    const response = await send(type);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await read(response)).toEqual({
+      status: 400,
+      body: { ok: false, reason: "empty" },
+    });
+    expect(limit).not.toHaveBeenCalled();
+    expect(total).not.toHaveBeenCalled();
+    expect(call).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    "application/json; charset=utf-8",
+    "Application/JSON",
+  ])("accepts %s", async (type) => {
+    expect((await send(type)).status).toBe(200);
+    expect(call).toHaveBeenCalledOnce();
+  });
+});
+
 describe("POST /api/intake with an OpenAI key", () => {
   it("calls the model with only OPENAI_API_KEY set, and answers disabled once it is blank", async () => {
     vi.stubEnv("AI_GATEWAY_API_KEY", "");
@@ -221,7 +265,10 @@ describe("POST /api/intake body size", () => {
     const response = await route.POST(
       new Request(URL, {
         method: "POST",
-        headers: { "content-length": "16385" },
+        headers: {
+          "content-type": "application/json",
+          "content-length": "16385",
+        },
         body,
         duplex: "half",
       } as RequestInit),
@@ -248,6 +295,7 @@ describe("POST /api/intake body size", () => {
     const response = await route.POST(
       new Request(URL, {
         method: "POST",
+        headers: { "content-type": "application/json" },
         body: endless,
         duplex: "half",
       } as RequestInit),
@@ -275,6 +323,7 @@ describe("POST /api/intake body size", () => {
     const response = await route.POST(
       new Request(URL, {
         method: "POST",
+        headers: { "content-type": "application/json" },
         body: stream,
         duplex: "half",
       } as RequestInit),
