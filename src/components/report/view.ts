@@ -1,5 +1,5 @@
 import { engineData } from "@/data";
-import type { PriceSnapshot } from "@/data/types";
+import type { ModelPrice, PriceSnapshot } from "@/data/types";
 import {
   EFFICIENT_BELOW,
   type EngineResult,
@@ -8,6 +8,7 @@ import {
   PROMINENT_SAVINGS_ABOVE,
   type Totals,
 } from "@/engine";
+import { ending } from "@/engine/select";
 import { percentOf } from "@/schema/figures";
 import type { Workload, WorkloadLine } from "@/schema/workload";
 import { formatUsd, isZeroUsd } from "./format";
@@ -33,34 +34,90 @@ export function standing({ grade, flags, totals }: EngineResult): Standing {
   return flags.efficient ? "small-stakes" : "savings";
 }
 
-// A model a line keeps that is shut down, or about to be: "nothing to change"
-// would then be untrue. The sentence naming them, or null when none is.
-export function changeComing(result: EngineResult): string | null {
-  // Kept, or left only because it is ending: a switch that saves nothing.
-  const kept = new Set(
-    result.lines
-      .filter(
-        (l) =>
-          l.recommendedModelId === l.currentModelId ||
-          isZeroUsd(l.currentCost - l.optimisedCost),
-      )
-      .map((l) => l.currentModelId),
-  );
-  const going = engineData.snapshot.models.filter(
-    (m) => kept.has(m.id) && (m.retiresOn || m.retired),
-  );
-  const [first] = going;
-  if (!first) return null;
-  if (going.length === 1)
-    return first.retired
-      ? `${first.name} has already been retired by its provider, so pick its replacement now.`
-      : `${first.name} shuts down on ${first.retiresOn}, so pick its replacement now.`;
-  const each = going.map(
-    (m) =>
-      `${m.name} (${m.retired ? "already retired" : `shuts down on ${m.retiresOn}`})`,
-  );
-  return `${new Intl.ListFormat("en").format(each)} are going away, so pick their replacements now.`;
+// One line of the grade tile at 820 px, after the longest verdict.
+const BRIEF = 45;
+function briefChange(
+  changing: { m: ModelPrice; kept: boolean; what: string }[],
+  allEnding: boolean,
+): string {
+  const [first] = changing;
+  if (changing.length === 1) {
+    const { m, kept, what } = first;
+    if (m.retired)
+      return `${m.name} is retired: ${kept ? "replace it" : "switch"} now.`;
+    return m.retiresOn ? `${m.name} ${what}.` : `${m.name} gets ${what}.`;
+  }
+  const how = allEnding ? "ending" : "changing";
+  const names = `${new Intl.ListFormat("en").format(changing.map(({ m }) => m.name))} are ${how}.`;
+  return names.length <= BRIEF
+    ? names
+    : `${changing.length} of your models are ${how}: see below.`;
 }
+
+// Today's model on each line, where its provider is ending it (or, on a line
+// that keeps it, is about to charge more): "nothing to change" would then be
+// untrue. One sentence naming them, or null when none is. `brief` is for the
+// grade tile, which has room for a short one only.
+export function changeComing(
+  result: EngineResult,
+  brief = false,
+): string | null {
+  // Model ID → whether any line keeps it.
+  const today = new Map<string, boolean>();
+  for (const l of result.lines)
+    today.set(
+      l.currentModelId,
+      today.get(l.currentModelId) === true ||
+        l.recommendedModelId === l.currentModelId,
+    );
+  const changing = engineData.snapshot.models.flatMap((m) => {
+    const kept = today.get(m.id);
+    if (kept === undefined) return [];
+    if (ending(m))
+      return [
+        {
+          m,
+          kept,
+          what: m.retired ? "already retired" : `shuts down on ${m.retiresOn}`,
+        },
+      ];
+    // A price change matters only to a line that stays on the model.
+    const from = m.priceChange?.match(/\d{4}-\d{2}-\d{2}/)?.[0];
+    return kept && m.priceChange
+      ? [{ m, kept, what: `dearer on ${from}` }]
+      : [];
+  });
+  const [first] = changing;
+  if (!first) return null;
+  const allEnding = changing.every(({ m }) => ending(m));
+  if (brief) return briefChange(changing, allEnding);
+  if (changing.length === 1) {
+    const { m, kept } = first;
+    const replace = "pick its replacement now";
+    if (m.retired)
+      return `${m.name} has already been retired by its provider, so ${kept ? replace : "make the switch now"}.`;
+    if (m.retiresOn)
+      return `${m.name} shuts down on ${m.retiresOn}, so ${kept ? replace : "make the switch before then"}.`;
+    return m.priceChange ?? null;
+  }
+  const names = new Intl.ListFormat("en").format(
+    changing.map(({ m, what }) => `${m.name} (${what})`),
+  );
+  if (!allEnding) return `${names} are changing, so plan ahead now.`;
+  return changing.every(({ kept }) => kept)
+    ? `${names} are going away, so pick their replacements now.`
+    : `${names} are going away, so plan their replacements now.`;
+}
+
+// Whether some line keeps a model that is ending.
+export const keepsEnding = (result: EngineResult): boolean =>
+  result.lines.some(
+    (l) =>
+      l.recommendedModelId === l.currentModelId &&
+      engineData.snapshot.models.some(
+        (m) => m.id === l.currentModelId && ending(m),
+      ),
+  );
 
 // One honest sentence under the grade. The score is rounded, so a cut that
 // rounds to 0% while money is still left reads "under 1%".
@@ -73,6 +130,8 @@ export function changeComing(result: EngineResult): string | null {
 // more than "cheapest that works" (or its input cannot be found). The other
 // exception is a line whose older, unrated model moves to its own newer
 // version (`newerVersion`).
+// A change that is coming is named once: by the block under the summary where
+// there is one, else at the end of the verdict.
 export function verdict(result: EngineResult, workload: Workload): string {
   const { grade, totals } = result;
   const cut = 100 - grade.score;
@@ -86,30 +145,44 @@ export function verdict(result: EngineResult, workload: Workload): string {
         : `about ${cut}%`;
   const left = formatUsd(totals.monthlySavings);
   const coming = changeComing(result);
+  const also = coming ? " A change is coming." : "";
   switch (standing(result)) {
     case "efficient":
       return coming
-        ? `Nothing to save, but a change is coming: ${coming}`
+        ? "Nothing to save, but a change is coming."
         : "Already efficient: there is nothing meaningful left to fix yourself.";
     case "nearly":
-      return `Nearly efficient: ${pct} of this spend, ${left}/month, is still left to save.${coming ? ` ${coming}` : ""}`;
+      return `Nearly efficient: ${pct} of this spend, ${left}/month, is still left to save.${also}`;
     case "small-stakes":
-      return `This setup could cost ${pct} less, but only ${left}/month is at stake, so it is not worth your time yet.`;
+      return `This setup could cost ${pct} less, but only ${left}/month is at stake${coming ? "." : ", so it is not worth your time yet."}${also}`;
     case "savings": {
       const routesBelow = result.lines.some(
         (line, i) =>
           line.routedModelId !== null &&
           inputFor(workload, line.lineId, i)?.quality !== "cheapest",
       );
+      // With a change to name, the same facts in fewer words: the grade tile
+      // has one line to spare at 820 px.
       const apart = [
         ...(result.lines.some((l) => l.newerVersion)
-          ? ["an older model moving to its own newer version"]
+          ? [
+              coming
+                ? "an older model's move to its newer version"
+                : "an older model moving to its own newer version",
+            ]
           : []),
         ...(routesBelow
-          ? ["easy requests that routing sends to a cheaper one"]
+          ? [
+              coming
+                ? "easy requests routed to a cheaper one"
+                : "easy requests that routing sends to a cheaper one",
+            ]
           : []),
       ].join(" and ");
-      return `${pct.charAt(0).toUpperCase()}${pct.slice(1)} of this spend can go without moving any request to a model below the quality you asked for${apart ? `, apart from ${apart}` : ""}.`;
+      const how = coming
+        ? "without dropping below the quality you asked for"
+        : "without moving any request to a model below the quality you asked for";
+      return `${pct.charAt(0).toUpperCase()}${pct.slice(1)} of this spend can go ${how}${apart ? `, apart from ${apart}` : ""}.${coming ? ` ${changeComing(result, true)}` : ""}`;
     }
   }
 }

@@ -1,6 +1,7 @@
 import { GradeLetter, GradeRing } from "@/components/motion/GradeRing";
 import { RollingNumber } from "@/components/motion/RollingNumber";
 import type { Grade } from "@/engine";
+import { keepDates } from "./dates";
 import { INTRO_MS } from "./view";
 
 // The grade tile: the heading and score, a segmented dial lit to the score
@@ -56,7 +57,7 @@ export function GradeBadge(props: {
           />
         </GradeRing>
       </div>
-      <p className="xl:self-end xl:text-lg">{props.verdict}</p>
+      <p className="xl:self-end xl:text-lg">{keepDates(props.verdict)}</p>
     </div>
   );
 }

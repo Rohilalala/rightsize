@@ -382,3 +382,41 @@ describe("no user text in anything shared", () => {
     for (const out of outputs) expect(out).not.toContain(MARK);
   });
 });
+
+it("a kept model that is ending: the card does not say 'Already efficient', and names no model", () => {
+  const on = (modelId: string, quality: "frontier" | "cheapest") =>
+    runEngine(
+      {
+        lines: [
+          {
+            id: "a",
+            label: "",
+            modelId,
+            requestsPerMonth: 1_000,
+            inputTokens: 1_000,
+            outputTokens: 200,
+            task: "chat",
+            quality,
+            cachedPrefixShare: 0,
+            batchableShare: 0,
+            usesCaching: false,
+            usesBatch: false,
+          },
+        ],
+      },
+      engineData,
+    );
+  const ending = on("gpt-4o-mini", "frontier");
+  expect(shareSummary(ending).headline).toBe("Nothing to save today");
+  expect(shareText(ending)).toBe(
+    "My LLM bill got an A: nothing to save today. Graded with Rightsize.",
+  );
+  const title = String(reportMetadata(ending, "https://x.test/r/1").title);
+  expect(title).toBe("Grade A: Nothing to save today | Rightsize");
+  expect(
+    JSON.stringify(reportMetadata(ending, "https://x.test/r/1")),
+  ).not.toContain("GPT");
+  expect(shareSummary(on("gpt-6-luna", "cheapest")).headline).toBe(
+    "Already efficient",
+  );
+});

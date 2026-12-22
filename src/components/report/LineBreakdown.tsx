@@ -2,6 +2,7 @@ import { Fragment } from "react";
 import type { LineResult } from "@/engine";
 import { QUALITY_TEXT, TASK_LABELS } from "@/schema/labels";
 import type { WorkloadLine } from "@/schema/workload";
+import { keepDates } from "./dates";
 import { formatPct, isZeroUsd, plural } from "./format";
 import { foldSummary, MathDetails } from "./MathDetails";
 import { Money } from "./Money";
@@ -106,7 +107,7 @@ export function LineBreakdown(props: {
               of requests to {name(line.routedModelId)}.
             </p>
           )}
-          <p className="mt-4 max-w-[75ch]">{line.reason}</p>
+          <p className="mt-4 max-w-[75ch]">{keepDates(line.reason)}</p>
 
           {notes.length > 0 && (
             <div className="mt-5">
@@ -117,7 +118,7 @@ export function LineBreakdown(props: {
                     key={note}
                     className="rounded-row bg-warning-tint px-3 py-2 text-sm"
                   >
-                    {note}
+                    {keepDates(note)}
                   </li>
                 ))}
               </ul>

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { EngineResult, MathStep } from "@/engine";
+import { keepDates } from "./dates";
 import { formatInput } from "./format";
 import { constantTables, inputLabel, splitInputs, stepRows } from "./inputs";
 import { Swatch } from "./Swatch";
@@ -216,7 +217,7 @@ export function MathDetails(props: {
             <h4 className={subhead}>Pricing notes for these models</h4>
             <ul className="flex max-w-[75ch] list-disc flex-col gap-2 pl-5">
               {props.priceNotes.map((note) => (
-                <li key={note}>{note}</li>
+                <li key={note}>{keepDates(note)}</li>
               ))}
             </ul>
           </div>

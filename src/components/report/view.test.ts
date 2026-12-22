@@ -75,6 +75,11 @@ const graded = (
   monthlySavings: number,
 ): EngineResult => ({
   ...mixed,
+  // Line a runs GPT-4o, which is shutting down: here it runs a model that is
+  // not, so these cases are about the state's own words.
+  lines: mixed.lines.map((l, i) =>
+    i === 0 ? { ...l, currentModelId: "gpt-6.2-sol" } : l,
+  ),
   grade: { ...mixed.grade, letter, score },
   flags: { efficient, meterlineProminent: false },
   totals: { ...mixed.totals, monthlySavings },
@@ -815,23 +820,60 @@ test("a kept model that is ending is named in place of 'nothing to change'", () 
   const said =
     "GPT-4o mini shuts down on 2027-01-14, so pick its replacement now.";
   expect(changeComing(one)).toBe(said);
+  // The block below says it, so the verdict does not repeat the sentence.
   expect(verdict(one, mixedWorkload)).toBe(
-    `Nothing to save, but a change is coming: ${said}`,
+    "Nothing to save, but a change is coming.",
   );
   expect(
     verdict(keeping(graded("A", 95, true, 60), "gpt-4o-mini"), mixedWorkload),
-  ).toContain(`$60.00/month, is still left to save. ${said}`);
+  ).toContain("$60.00/month, is still left to save. A change is coming.");
+  const small = verdict(
+    keeping(graded("B", 80, true, 30), "gpt-4o-mini"),
+    mixedWorkload,
+  );
+  expect(small).toContain("only $30.00/month is at stake. A change is coming.");
+  expect(small).not.toContain("worth your time");
+  // With savings there is no block: the verdict carries the sentence.
+  expect(
+    verdict(
+      routedOn(keeping(graded("B", 80, false, 400), "gpt-4o-mini"), []),
+      mixedWorkload,
+    ),
+  ).toContain("you asked for. GPT-4o mini shuts down on 2027-01-14.");
   expect(
     changeComing(keeping(efficient, "gpt-4o-mini", "gemini-2.5-pro")),
   ).toBe(
     "GPT-4o mini (shuts down on 2027-01-14) and Gemini 2.5 Pro (already retired) are going away, so pick their replacements now.",
   );
   expect(changeComing(keeping(efficient, "gpt-6-luna"))).toBeNull();
-  // A line that moves off the model is not keeping it.
-  const [line0] = one.lines;
-  const moved = { ...line0, recommendedModelId: "gpt-6-luna" };
-  expect(changeComing({ ...one, lines: [moved] })).toBeNull();
-  const block = (standing: "efficient" | "nearly") =>
+  // A line that moves off the model still has to make the move in time.
+  const off = (id: string) => ({
+    ...one,
+    lines: [{ ...one.lines[0], currentModelId: id }],
+  });
+  const moved = (id: string) =>
+    changeComing({
+      ...one,
+      lines: [{ ...off(id).lines[0], recommendedModelId: "gpt-6-luna" }],
+    });
+  expect(moved("gpt-4o-mini")).toBe(
+    "GPT-4o mini shuts down on 2027-01-14, so make the switch before then.",
+  );
+  expect(moved("gemini-2.5-pro")).toBe(
+    "Gemini 2.5 Pro has already been retired by its provider, so make the switch now.",
+  );
+  // A kept model that only gets dearer says when and by how much; a moved one
+  // needs nothing said.
+  expect(changeComing(keeping(efficient, "gemini-3.6-flash"))).toBe(
+    "Google doubles the price of Gemini 3.6 Flash on 2027-01-01, to $1.50 input, $7.50 output and $0.15 cached input per 1M tokens.",
+  );
+  expect(moved("gemini-3.6-flash")).toBeNull();
+  expect(
+    changeComing(keeping(efficient, "gpt-4o-mini", "gemini-3.6-flash")),
+  ).toBe(
+    "GPT-4o mini (shuts down on 2027-01-14) and Gemini 3.6 Flash (dearer on 2027-01-01) are changing, so plan ahead now.",
+  );
+  const block = (standing: "efficient" | "nearly" | "small-stakes") =>
     renderToStaticMarkup(
       createElement(EfficientBlock, { standing, coming: said, idPrefix: "p" }),
     );
@@ -840,6 +882,14 @@ test("a kept model that is ending is named in place of 'nothing to change'", () 
   );
   expect(block("efficient")).not.toContain("needs changing");
   expect(block("nearly")).toContain("Nearly efficient, and a change is coming");
+  expect(block("small-stakes")).toContain(
+    "Small savings, but a change is coming",
+  );
+  expect(block("small-stakes")).not.toContain("Not worth your time");
+  // The date does not break across lines on a phone.
+  expect(block("efficient")).toContain(
+    '<span class="whitespace-nowrap">2027-01-14</span>',
+  );
 });
 
 test("verdict and tiles: nearly all reads 'over 99%', and a switch used by a later step says so", () => {
@@ -899,7 +949,7 @@ test("a line that leaves an ending model without saving is still a change coming
     ],
   };
   expect(changeComing(moved)).toBe(
-    "GPT-4o mini shuts down on 2027-01-14, so pick its replacement now.",
+    "GPT-4o mini shuts down on 2027-01-14, so make the switch before then.",
   );
   // No later step uses a switch that saves nothing at all.
   const text = renderToStaticMarkup(
@@ -910,4 +960,86 @@ test("a line that leaves an ending model without saving is still a change coming
     }),
   );
   expect(text).not.toContain("a later step uses it");
+});
+
+// The two reports the reviewer read: neither may say there is nothing to
+// change, or that it is not worth the time, without naming the shutdown.
+test.each([
+  [
+    "gpt-4o-mini",
+    "2027-01-14",
+    { requestsPerMonth: 40_000, inputTokens: 1_200, outputTokens: 300 },
+    { quality: "good_enough", cachedPrefixShare: 0 },
+  ],
+  [
+    "claude-sonnet-4-20250514",
+    "retired",
+    { requestsPerMonth: 100_000, inputTokens: 3_000, outputTokens: 400 },
+    {
+      quality: "frontier",
+      cachedPrefixShare: 0.5,
+      usesBatch: true,
+      usesCaching: true,
+    },
+  ],
+] as const)("real data: a report on %s names the shutdown", (modelId, when, size, more) => {
+  const workload: Workload = {
+    lines: [
+      line({ modelId, task: "chat", batchableShare: 1, ...size, ...more }),
+    ],
+  };
+  const result = runEngine(workload, engineData);
+  const plan = leadFormFor(result);
+  const page = [
+    verdict(result, workload),
+    plan.variant === "price_alert"
+      ? renderToStaticMarkup(
+          createElement(EfficientBlock, {
+            standing: plan.standing,
+            coming: changeComing(result),
+            idPrefix: "p",
+          }),
+        )
+      : "",
+  ].join(" ");
+  expect(page).toContain(when);
+  expect(page).not.toMatch(/needs changing|not worth your time/i);
+});
+
+// With savings there is no block, so the grade tile carries the sentence: it
+// has room for a short one only (measured at 820 px).
+test("the verdict names a change briefly; the list stays for the block", () => {
+  const savings = (...ids: string[]) =>
+    verdict(
+      routedOn(keeping(graded("B", 80, false, 400), ...ids), []),
+      mixedWorkload,
+    );
+  expect(savings("gpt-4o-mini", "gemini-2.5-pro")).toContain(
+    "you asked for. GPT-4o mini and Gemini 2.5 Pro are ending.",
+  );
+  expect(savings("gpt-4o", "gpt-4o-mini", "gemini-2.5-pro")).toContain(
+    "you asked for. 3 of your models are ending: see below.",
+  );
+  expect(savings("gpt-4o", "gpt-4.1")).toContain(
+    "you asked for. GPT-4.1 and GPT-4o are ending.",
+  );
+  expect(savings("gemini-2.5-pro")).toContain(
+    "you asked for. Gemini 2.5 Pro is retired: replace it now.",
+  );
+  expect(savings("gpt-4o-mini")).toContain(
+    "you asked for. GPT-4o mini shuts down on 2027-01-14.",
+  );
+  expect(
+    savings("claude-sonnet-4-5-20250929", "gemini-3.1-flash-lite"),
+  ).toContain("you asked for. 2 of your models are ending: see below.");
+  // The savings sentence itself is said in fewer words, to leave that room.
+  expect(savings("gemini-2.5-pro")).toContain(
+    "of this spend can go without dropping below the quality you asked for.",
+  );
+  expect(savings("gemini-3.6-flash")).toContain(
+    "you asked for. Gemini 3.6 Flash gets dearer on 2027-01-01.",
+  );
+  expect(savings("gpt-4o-mini", "gemini-3.6-flash")).toContain(
+    "you asked for. 2 of your models are changing: see below.",
+  );
 });

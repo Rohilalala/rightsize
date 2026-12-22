@@ -1,4 +1,5 @@
 import { METERLINE_DISCOUNT } from "@/data/defaults";
+import { keepDates } from "./dates";
 import { formatPct, formatUsd } from "./format";
 import type { meterlineCase, Standing } from "./view";
 
@@ -23,19 +24,29 @@ const EFFICIENT: Record<
   },
 };
 
+// Titles where a model is ending or getting dearer.
+const COMING_TITLES: Record<Exclude<Standing, "savings">, string> = {
+  efficient: "Nothing to save, but a change is coming",
+  nearly: "Nearly efficient, and a change is coming",
+  "small-stakes": "Small savings, but a change is coming",
+};
+
 export function EfficientBlock(props: {
   standing: Exclude<Standing, "savings">;
   coming?: string | null; // view.ts changeComing
   idPrefix: string;
 }) {
+  const { coming } = props;
   let { title, body } = EFFICIENT[props.standing];
-  if (props.coming && props.standing === "efficient") {
-    title = "Nothing to save, but a change is coming";
-    body = props.coming;
-  } else if (props.coming && props.standing === "nearly") {
-    // Something is left to save, so this one does not say otherwise.
-    title = "Nearly efficient, and a change is coming";
-    body = `${body} ${props.coming}`;
+  if (coming) {
+    title = COMING_TITLES[props.standing];
+    // "Nothing needs changing" would be untrue; the other bodies stay true.
+    body =
+      props.standing === "efficient"
+        ? coming
+        : props.standing === "nearly"
+          ? `${body} ${coming}`
+          : `${coming} ${body}`;
   }
   return (
     <section
@@ -50,9 +61,9 @@ export function EfficientBlock(props: {
         {title}
       </h2>
       <p className="mt-2">
-        {body} Prices change often. Below you can leave a request to be told
-        when they drop for the models you use; those emails are not automated
-        yet.
+        {keepDates(body)} Prices change often. Below you can leave a request to
+        be told when they drop for the models you use; those emails are not
+        automated yet.
       </p>
       <a
         href={`#${props.idPrefix}-save`}

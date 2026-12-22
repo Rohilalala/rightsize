@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { formatUsd } from "@/components/report/format";
+import { keepsEnding } from "@/components/report/view";
 import { EFFICIENT_BELOW, type EngineResult, type Letter } from "@/engine";
 
 // The words a shared report shows: on its preview card, in its link preview
@@ -33,7 +34,10 @@ export function shareSummary(result: EngineResult): ShareSummary {
           letter,
           score,
           standing: "efficient",
-          headline: "Already efficient",
+          // Nothing to save is not "efficient" when a kept model is ending.
+          headline: keepsEnding(result)
+            ? "Nothing to save today"
+            : "Already efficient",
           sub: `${year} a year left to save · ${today}`,
         };
   return worthActing
@@ -86,7 +90,7 @@ export function shareText(result: EngineResult): string {
   const said = {
     savings: `${got}: ${year} a year could be saved.`,
     nearly: `${got}: nearly efficient, ${year} a year still to save.`,
-    efficient: `${got}: already efficient.`,
+    efficient: `${got}: ${s.headline.charAt(0).toLowerCase()}${s.headline.slice(1)}.`,
     small: `${got}, but only ${year} a year is at stake.`,
   }[s.standing];
   return `${said} Graded with Rightsize.`;
