@@ -468,32 +468,32 @@ export function runLine(line: WorkloadLine, data: EngineData): LineResult {
     )
     .map(best)
     .sort(byCost(line, data));
-  // No model that meets the requirement costs less than an older model we
-  // have not rated: its own newer version, if that is rated adequate or better
-  // and costs less, still beats changing nothing.
-  // Of two newer versions at one cost, the higher-rated one.
-  const upgrade =
-    runs[0].recommendedModelId === line.modelId
-      ? alone
-          .filter((r) => newerVersion(r.recommendedModelId, line, data))
-          .map(best)
-          .sort(byCostThenTier(line, data))
-          .find(
-            (r) =>
-              runs[0].optimisedCost - r.optimisedCost >
-              tolerance(runs[0].optimisedCost),
-          )
-      : undefined;
+  // An older model we have not rated: its own newer version may be rated below
+  // the requirement. It is recommended only when no model that meets the
+  // requirement costs less than today and it costs less than keeping the older
+  // one; otherwise a cheaper one is only named (notesFor). Of two newer
+  // versions at one cost, the higher-rated one.
+  const newer = alone
+    .filter(
+      (r) =>
+        !pool.includes(r.recommendedModelId) &&
+        newerVersion(r.recommendedModelId, line, data),
+    )
+    .map(best)
+    .sort(byCostThenTier(line, data))
+    .find(
+      (r) =>
+        runs[0].optimisedCost - r.optimisedCost >
+        tolerance(runs[0].optimisedCost),
+    );
+  const meets = runs.some(
+    (r) =>
+      pool.includes(r.recommendedModelId) &&
+      r.currentCost - r.optimisedCost > tolerance(r.currentCost),
+  );
+  const upgrade = meets ? undefined : newer;
+  const named = meets ? newer : undefined;
   if (upgrade) runs.unshift(upgrade);
-  // Taking the newer version gives up the rating asked for: say what keeping it
-  // would cost, where that is still less than today.
-  const meeting = upgrade
-    ? runs.find(
-        (r) =>
-          pool.includes(r.recommendedModelId) &&
-          r.currentCost - r.optimisedCost > tolerance(r.currentCost),
-      )
-    : undefined;
   const { raw, plan, ...chosen } = runs[0];
   const { savings, carry, paidOffBy } = settle(raw);
   // The chosen run costs no more than the current model's own run, and routing
@@ -537,9 +537,9 @@ export function runLine(line: WorkloadLine, data: EngineData): LineResult {
       ruledOut,
       stanceOf(line, chosen.recommendedModelId, plan.opts, data, true),
       stopsBatch,
-      meeting && {
-        modelId: meeting.recommendedModelId,
-        cost: meeting.optimisedCost,
+      named && {
+        modelId: named.recommendedModelId,
+        cost: named.optimisedCost,
       },
       data,
     ),

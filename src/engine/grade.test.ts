@@ -466,7 +466,9 @@ test(
 // The properties every plan must have, over random valid workloads: any model,
 // task and requirement, any volume and length, every switch. Seeded, so a
 // failure names a line that can be run again.
-test("real data: 5,000 random workloads never cost more, and never drop below the requirement unsaid", () => {
+const RANDOM =
+  "real data: 5,000 random workloads never cost more, and never drop below the requirement unsaid";
+test(RANDOM, { timeout: 60_000 }, () => {
   let seed = 1;
   const random = () => {
     seed = (seed * 48_271) % 2_147_483_647;

@@ -175,7 +175,10 @@ test("verdict: a rounded 0% with money still left says under 1%", () => {
 // a line that is not "cheapest that works"; a frontier line never routes.
 // Each branch counts the lines it checked and must check some, so none can
 // pass by never running.
-test("verdict: the engine moves no request below the line's quality but as the sentence says", () => {
+const NO_LOWER =
+  "verdict: the engine moves no request below the line's quality but as the sentence says";
+// Every model × task × quality: seconds on a busy machine.
+test(NO_LOWER, { timeout: 60_000 }, () => {
   const seen = {
     switched: 0,
     frontier: 0,

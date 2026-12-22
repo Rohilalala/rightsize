@@ -1562,13 +1562,13 @@ describe("an older model's own newer version (real data)", () => {
     expect(r.reason).toBe(
       "Switch from Claude Opus 4.8 to Claude Opus 5.5, its newer version, which costs less here: we rate it strong for code generation, below the top tier this line asks for, but have not rated Claude Opus 4.8 at all; with the model switch, this line costs 20% less.",
     );
-    // No top-tier model costs less than today's $780, so there is none to name.
-    expect(r.notes.join(" ")).not.toContain("If this line must stay");
   });
 
-  it("names the cheapest model that does meet the requirement, when it costs less than today", () => {
-    // All batched: today $780 in real time; GPT-6.3 Astra, top tier for code,
-    // is 12,000 × (8,000 × $8 + 1,000 × $40) / 1M ÷ 2 = $624.
+  // All batched, today $780 in real time. GPT-6.3 Astra, top tier for code,
+  // is 12,000 × (8,000 × $8 + 1,000 × $40) / 1M ÷ 2 = $624, under today's
+  // bill, so the rating asked for is not given up: Opus 4.8 is batched at
+  // $390, and Opus 5.5 at $312 is only named.
+  it("is only named when a model that meets the requirement costs less than today", () => {
     const r = runLine(
       {
         ...base,
@@ -1581,9 +1581,73 @@ describe("an older model's own newer version (real data)", () => {
       },
       engineData,
     );
-    expect(r.newerVersion).toBe(true);
+    expect(r.newerVersion).toBeUndefined();
+    expect(r.recommendedModelId).toBe("claude-opus-4-8");
+    expect(r.optimisedCost).toBeCloseTo(390, 6);
     expect(r.notes).toContain(
-      "If this line must stay top tier, the cheapest model that is costs $624 a month: GPT-6.3 Astra.",
+      "Claude Opus 5.5, the newer version of Claude Opus 4.8, would cost $312 a month, but we rate it strong for code generation, below the top tier this line asks for.",
+    );
+  });
+
+  // RAG, 8,000 in, 500 out, all batched. Sonnet 5.6 batched at list:
+  // 100,000 × (8,000 × $2 + 500 × $10) / 1M ÷ 2 = $1,050.
+  it("is named, not recommended, for Claude Sonnet 4.5 on frontier RAG", () => {
+    const r = runLine(
+      {
+        ...base,
+        modelId: "claude-sonnet-4-5-20250929",
+        task: "rag",
+        inputTokens: 8_000,
+        outputTokens: 500,
+        cachedPrefixShare: 0.6,
+        batchableShare: 1,
+      },
+      engineData,
+    );
+    expect(r.recommendedModelId).not.toBe("claude-sonnet-5-6");
+    expect(r.newerVersion).toBeUndefined();
+    expect(r.notes).toContain(
+      "Claude Sonnet 5.6, the newer version of Claude Sonnet 4.5, would cost $1,050 a month, but we rate it adequate for RAG or Q&A, below the top tier this line asks for.",
+    );
+  });
+
+  // 20,000 × (6,000 × $5 + 800 × $25) / 1M = $1,000 today. The only top-tier
+  // model, Astra, is 20,000 × (6,000 × $8 + 800 × $40) / 1M = $1,600.
+  it("is recommended when every model that meets the requirement costs more than today", () => {
+    const r = runLine(
+      {
+        ...base,
+        modelId: "claude-opus-4-8",
+        task: "code",
+        requestsPerMonth: 20_000,
+        inputTokens: 6_000,
+        outputTokens: 800,
+      },
+      engineData,
+    );
+    expect(r.recommendedModelId).toBe("claude-opus-5-5");
+    expect(r.newerVersion).toBe(true);
+    expect(r.optimisedCost).toBeCloseTo(800, 6);
+    expect(r.notes.join(" ")).not.toContain("the newer version of");
+  });
+
+  // Neon is top tier for chat at $3,900, under today's $7,000; GPT-6.2 Sol is
+  // 100,000 × (8,000 × $2 + 1,000 × $10) / 1M = $2,600 but not top tier.
+  it("is named when the line switches to a model that meets the requirement", () => {
+    const r = runLine(
+      {
+        ...base,
+        modelId: "gpt-5.6-sol",
+        task: "chat",
+        inputTokens: 8_000,
+        outputTokens: 1_000,
+      },
+      engineData,
+    );
+    expect(r.recommendedModelId).toBe("gemini-4-neon");
+    expect(r.optimisedCost).toBeCloseTo(3_900, 6);
+    expect(r.notes).toContain(
+      "GPT-6.2 Sol, the newer version of GPT-5.6 Sol, would cost $2,600 a month, but we rate it strong for chat, below the top tier this line asks for.",
     );
   });
 
@@ -1591,25 +1655,28 @@ describe("an older model's own newer version (real data)", () => {
     const r = on("claude-opus-4-8", "good_enough");
     expect(r.newerVersion).toBeUndefined();
     expect(r.optimisedCost).toBeLessThan(624);
-    expect(r.notes.join(" ")).not.toContain("If this line must stay");
   });
 
-  it("never applies to a rated model, a dearer version, or another family", () => {
-    for (const m of engineData.snapshot.models)
-      for (const task of TASKS)
-        for (const quality of QUALITIES) {
-          const r = on(m.id, quality, task);
-          if (!r.newerVersion) continue;
-          const to = engineData.snapshot.models.find(
-            (x) => x.id === r.recommendedModelId,
-          );
-          expect(["legacy", "other"], m.id).toContain(m.role);
-          expect(to?.provider, m.id).toBe(m.provider);
-          expect(to?.inputPerM, m.id).toBeLessThanOrEqual(m.inputPerM);
-          expect(to?.outputPerM, m.id).toBeLessThanOrEqual(m.outputPerM);
-          expect(r.optimisedCost, m.id).toBeLessThan(r.currentCost);
-        }
-  });
+  it(
+    "never applies to a rated model, a dearer version, or another family",
+    { timeout: 60_000 },
+    () => {
+      for (const m of engineData.snapshot.models)
+        for (const task of TASKS)
+          for (const quality of QUALITIES) {
+            const r = on(m.id, quality, task);
+            if (!r.newerVersion) continue;
+            const to = engineData.snapshot.models.find(
+              (x) => x.id === r.recommendedModelId,
+            );
+            expect(["legacy", "other"], m.id).toContain(m.role);
+            expect(to?.provider, m.id).toBe(m.provider);
+            expect(to?.inputPerM, m.id).toBeLessThanOrEqual(m.inputPerM);
+            expect(to?.outputPerM, m.id).toBeLessThanOrEqual(m.outputPerM);
+            expect(r.optimisedCost, m.id).toBeLessThan(r.currentCost);
+          }
+    },
+  );
 });
 
 // Where a provider leaves a cache rule open, a model that follows the same

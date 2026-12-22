@@ -243,9 +243,9 @@ export function notesFor(
   ruledOut: boolean,
   recStance: Stance,
   stopsBatch: boolean,
-  // Set with a newer version below the line's rating: the cheapest model that
-  // does meet it, where that costs less than today.
-  meeting: { modelId: string; cost: number } | undefined,
+  // Today's newer version, rated below the requirement, not chosen although its
+  // best plan costs less than the chosen one.
+  newer: { modelId: string; cost: number } | undefined,
   data: EngineData,
 ) {
   const recId = r.recommendedModelId;
@@ -258,18 +258,18 @@ export function notesFor(
   // When every model is ruled out by length the reason says why the model
   // was kept, so the facts stay and the "kept because" sentence goes.
   const because = (sentence: string) => (ruledOut ? "" : sentence);
+  // The requirement as a bar to be below: "the top tier".
+  const bar =
+    allowed.length === 1
+      ? `the ${accepts(line.quality)}`
+      : `the ${accepts(line.quality).replaceAll(" ", "-")} rating`;
   if (kept && (inputOnly(cur) || tier === undefined))
     notes.push(
       `We have not rated ${cur.name} for ${TASK_WORDS[line.task]}${because("; it was kept because no rated model that meets the requirement costs less")}.`,
     );
   else if (kept && tier !== undefined && !allowed.includes(tier)) {
-    const need = accepts(line.quality);
-    const below =
-      allowed.length === 1
-        ? `the ${need}`
-        : `the ${need.replaceAll(" ", "-")} rating`;
     notes.push(
-      `${cur.name} is rated ${TIER_WORDS[tier]} for ${TASK_WORDS[line.task]}, below ${below} this line asks for.${because(` It was kept because no model that meets the requirement costs less.${hasOptions ? " The options listed for this line show the cheapest one that does." : ""}`)}`,
+      `${cur.name} is rated ${TIER_WORDS[tier]} for ${TASK_WORDS[line.task]}, below ${bar} this line asks for.${because(` It was kept because no model that meets the requirement costs less.${hasOptions ? " The options listed for this line show the cheapest one that does." : ""}`)}`,
     );
   }
   const by = and(paid.by.map((l) => LEVER_WORDS[l]));
@@ -281,10 +281,12 @@ export function notesFor(
     notes.push(
       `Routing the easy share to ${modelOf(r.routedModelId, data).name} costs more before the other levers, and pays off through ${by}.`,
     );
-  if (meeting)
+  if (newer) {
+    const rating = tierOf(newer.modelId, line.task, data) ?? "none";
     notes.push(
-      `If this line must stay ${accepts(line.quality)}, the cheapest model that is costs ${formatUsd(meeting.cost)} a month: ${modelOf(meeting.modelId, data).name}.`,
+      `${modelOf(newer.modelId, data).name}, the newer version of ${cur.name}, would cost ${formatUsd(newer.cost)} a month, but we rate it ${TIER_WORDS[rating]} for ${TASK_WORDS[line.task]}, below ${bar} this line asks for.`,
     );
+  }
   if (stopsBatch)
     notes.push(
       "This plan stops the batch you run today: with caching on, sending these requests in real time costs less than batching them without it.",
