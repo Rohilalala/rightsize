@@ -42,7 +42,7 @@ export function reportEmail(p: {
           "You asked to be told when a price change would move this report. We keep that request with your email; price-change emails are not automated yet.",
         ]
       : []),
-    `You asked for this at ${new URL(p.reportUrl).host}. We will not email you about anything else, except about the call, if you asked for one.`,
+    `You asked for this at ${new URL(p.reportUrl).host}. We will not email you about anything else, except about the call, if you asked for one. If you did not ask for this, someone typed your address by mistake; you can ignore this email.`,
   ];
   const para = (s: string, style = "margin:0 0 16px") =>
     `<p style="${style}">${escapeHtml(s)}</p>`;
