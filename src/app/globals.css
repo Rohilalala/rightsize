@@ -906,19 +906,21 @@ input[type="checkbox"]:disabled {
   pointer-events: none;
 }
 
-/* Hovering a lever on the report picks it out everywhere: the other levers
-   step back. */
+/* Hovering a lever on the report picks it out in the tables: the other levers'
+   rows step back. The summary tiles never dim: the pointer may already be
+   resting on one when the report opens. */
 .report:has([data-lever="downgrade"]:hover)
-[data-lever]:not([data-lever="downgrade"]),
+tr[data-lever]:not([data-lever="downgrade"]),
 .report:has([data-lever="routing"]:hover)
-  [data-lever]:not([data-lever="routing"]),
+  tr[data-lever]:not([data-lever="routing"]),
 .report:has([data-lever="caching"]:hover)
-  [data-lever]:not([data-lever="caching"]),
-.report:has([data-lever="batch"]:hover) [data-lever]:not([data-lever="batch"]) {
+  tr[data-lever]:not([data-lever="caching"]),
+.report:has([data-lever="batch"]:hover)
+  tr[data-lever]:not([data-lever="batch"]) {
   opacity: 0.35;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .report [data-lever] {
+  .report tr[data-lever] {
     transition: opacity 200ms;
   }
 }

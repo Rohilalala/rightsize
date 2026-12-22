@@ -364,3 +364,23 @@ test("the cost section splits today's bill by lever, and fits 320 px", async ({
       .evaluate((e) => e.scrollWidth - e.clientWidth),
   ).toBeLessThanOrEqual(0);
 });
+
+test("a pointer resting on a summary tile does not dim the other tiles", async ({
+  page,
+  marker,
+}) => {
+  await createReport(page, [`Dim ${marker}`]);
+  const tile = page.locator('div[data-lever="downgrade"]').first();
+  await tile.hover();
+  await expect(page.locator('div[data-lever="routing"]').first()).toHaveCSS(
+    "opacity",
+    "1",
+  );
+  // In the tables the other levers still step back.
+  await page.getByText("Savings by lever").first().click();
+  await page.locator('tr[data-lever="downgrade"]').first().hover();
+  await expect(page.locator('tr[data-lever="routing"]').first()).toHaveCSS(
+    "opacity",
+    "0.35",
+  );
+});
