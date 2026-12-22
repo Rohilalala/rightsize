@@ -391,6 +391,20 @@ test(
                 if (modelId === m.id) return TODAY;
                 if (!first || x.provider !== m.provider || x.host !== m.host)
                   return CHANGE;
+                // A dearer list price, at the band the line pays, shares nothing.
+                const list = (p: typeof x) => {
+                  const band =
+                    p.longPrompt && line.inputTokens > p.longPrompt.above
+                      ? p.longPrompt
+                      : undefined;
+                  return [
+                    p.inputPerM * (band?.inputX ?? 1),
+                    p.outputPerM * (band?.outputX ?? 1),
+                  ];
+                };
+                const [mine, theirs] = [list(x), list(m)];
+                if (mine[0] > theirs[0] + 1e-9 || mine[1] > theirs[1] + 1e-9)
+                  return CHANGE;
                 const c = m.caching;
                 const stated = c.withBatch;
                 return {

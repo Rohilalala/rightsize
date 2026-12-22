@@ -5,6 +5,7 @@ import {
   type CostOptions,
   costOf,
   hitRate,
+  pricesFor,
   type Reading,
   TODAY,
 } from "@/engine/cost";
@@ -177,11 +178,20 @@ function sharedReading(m: ModelPrice, today: ModelPrice): Reading {
   };
 }
 
+// Whether `m` lists no dearer than `today` on input and on output, at the band
+// this line pays. A dearer model can only win on cache hits we have assumed.
+function noDearer(m: ModelPrice, today: ModelPrice, line: WorkloadLine) {
+  const a = pricesFor(m, line);
+  const b = pricesFor(today, line);
+  return a.inputPerM <= b.inputPerM && a.outputPerM <= b.outputPerM;
+}
+
 // The share of a config on today's model with today's switches is the
 // visitor's own traffic, the same bill they pay now: today's reading. The
-// recommended model's share (`first`), from today's provider and host and on
-// today's switches, takes the cheap reading point by point, so one unknown is
-// not read two ways. Every other share is a change: all cautious.
+// recommended model's share (`first`), from today's provider and host, at list
+// prices no higher and on today's switches, takes the cheap reading point by
+// point, so one unknown is not read two ways. Every other share is a change:
+// all cautious.
 function readingOf(
   line: WorkloadLine,
   modelId: string,
@@ -192,7 +202,11 @@ function readingOf(
   const m = modelOf(modelId, data);
   const today = modelOf(line.modelId, data);
   const own = modelId === line.modelId;
-  const near = first && m.provider === today.provider && m.host === today.host;
+  const near =
+    first &&
+    m.provider === today.provider &&
+    m.host === today.host &&
+    noDearer(m, today, line);
   if (!own && !near) return CHANGE;
   if (differ(m, line, opts, todayOpts(line))) return CHANGE;
   return own ? TODAY : sharedReading(m, today);

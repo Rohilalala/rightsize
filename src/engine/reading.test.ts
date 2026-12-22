@@ -45,9 +45,12 @@ describe("one open rule at a time (real data)", () => {
     // newer-version rule (design point 39) Sonnet 5.6 is recommended.
     expect(r.recommendedModelId).toBe("claude-sonnet-5-6");
     expect(r.optimisedCost).toBeCloseTo(780, 0);
+    // Opus 5.6 lists dearer than Sonnet 4.5 ($4 against $3), so it shares no
+    // cheap reading: batched at list it is dearer than in real time, where
+    // (2,000 × $4 + 8,000 × $0.20 + 300 × $20) / 1M × 200,000 = $3,120.
     expect(
       r.options.map((o) => [o.modelId, Math.round(o.monthlyCost)]),
-    ).toContainEqual(["claude-opus-5-6", 1_560]);
+    ).toContainEqual(["claude-opus-5-6", 3_120]);
   });
 
   it("moves Claude Sonnet 4 to Sonnet 5.6 for agentic work", () => {
@@ -97,4 +100,21 @@ describe("one open rule at a time (real data)", () => {
     const afterSwitch = r.math.find((m) => m.step === "downgrade")?.inputs.cost;
     expect(Number(afterSwitch)).toBeCloseTo(730, -1);
   });
+});
+
+// A model that lists dearer can only win on cache hits we have assumed, so it
+// shares no cheap reading. Gemini 3.1 Pro Preview is $2 and $12, Neon $3 and
+// $15: at 80% hits the "14% saving" of a switch would cost 13% more.
+it("real data: a dearer list price is never read today's way", () => {
+  const r = run({
+    modelId: "gemini-3.1-pro-preview",
+    requestsPerMonth: 380_110,
+    inputTokens: 13_324,
+    outputTokens: 347,
+    cachedPrefixShare: 0.95,
+    batchableShare: 1,
+    usesBatch: true,
+  });
+  expect(r.recommendedModelId).not.toBe("gemini-4-neon");
+  expect(r.optimisedCost).toBeLessThanOrEqual(r.currentCost);
 });
