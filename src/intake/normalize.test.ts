@@ -16,6 +16,7 @@ import unknownModel from "./fixtures/unknown-model.json";
 import vagueModel from "./fixtures/vague-model.json";
 import { namedModels } from "./grounding";
 import { CAN_WAIT_SHARE, normalize, SHARED_PREFIX_SHARE } from "./normalize";
+import { readIntakeResponse } from "./shared";
 
 const modelIds = snapshot.models.map((m) => m.id);
 const fieldOrder = lineSchema.keyof().options;
@@ -481,4 +482,20 @@ describe("normalize: a model the description does not name", () => {
       [null, false],
     ]);
   });
+});
+
+// A label the browser's schema refuses would lose a result already paid for.
+it.each([
+  ["a line break", "Support\nbot", "Support bot"],
+  ["control characters", "\u0000Support\t\u007f bot\r\n", "Support bot"],
+  ["lone surrogates", "Support\ud800 bot\udc00", "Support bot"],
+  ["an emoji", "Support bot \u{1F916}", "Support bot \u{1F916}"],
+])("a label with %s still reaches the browser", (_, label, expected) => {
+  const result = normalize(
+    { lines: [{ ...stated, label }] },
+    modelIds,
+    statedText,
+  );
+  const read = readIntakeResponse(JSON.parse(JSON.stringify(result)));
+  expect(read.ok && read.lines[0]?.label).toBe(expected);
 });

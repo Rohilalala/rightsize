@@ -34,6 +34,14 @@ function cut(text: string, max: number): string {
   return out;
 }
 
+// The browser's schema refuses control characters and lone surrogates, after
+// the call is paid for.
+const clean = (label: string) =>
+  label
+    .replace(/\p{Cs}/gu, "")
+    .replace(/[\s\p{Cc}]+/gu, " ")
+    .trim();
+
 // Model output → draft form lines. Every value the user did not state is
 // filled from a fixed default and listed in `inferred`; a missing volume or an
 // unknown model stays null for the user to fill. A number the model returned is
@@ -115,7 +123,7 @@ export function normalize(
 
     return {
       id: newId(),
-      label: cut((l.label ?? "").trim(), LIMITS.label).trimEnd(),
+      label: cut(clean(l.label ?? ""), LIMITS.label).trimEnd(),
       modelId,
       requestsPerMonth: l.requestsPerMonth,
       inputTokens,

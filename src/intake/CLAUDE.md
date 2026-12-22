@@ -44,7 +44,7 @@ Turns a language model's reading of a visitor's workload description into draft 
 - `inferred` is always in `lineSchema` field order; a test checks every result.
 - Model IDs match the catalogue case-insensitively and the catalogue's exact ID is stored.
 - `buildPrompt([])` throws: the examples need at least one catalogue model.
-- Labels: the schema accepts up to 300 characters and `normalize` trims and cuts them to `LIMITS.label` UTF-16 units without splitting a code point (an emoji), so one long name never rejects the result. Any other out-of-range value still rejects everything.
+- Labels: the schema accepts up to 300 characters and `normalize` turns control characters and runs of blank space into one space, drops lone surrogates (the browser refuses both), trims and cuts them to `LIMITS.label` UTF-16 units without splitting a code point (an emoji), so one long name never rejects the result. Any other out-of-range value still rejects everything.
 - No network in tests, and no model SDK import outside `call.ts`.
 - Never type a model ID in `prompt.ts`; the examples take IDs from the catalogue passed in, so a catalogue change cannot leave a stale ID in the prompt.
 - An unknown model ID becomes null (the user chooses); it never fails the result.
